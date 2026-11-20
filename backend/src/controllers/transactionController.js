@@ -12,8 +12,15 @@ async function getTransactions(req, res, next) {
     let params = [];
 
     if (type) {
-      params.push(type);
-      whereClauses.push(`rt.type = $${params.length}`);
+      const typeUpper = String(type).trim().toUpperCase();
+      if (typeUpper === 'CREDIT') {
+        whereClauses.push(`UPPER(rt.type) IN ('CREDIT', 'DEPOSIT', 'TRANSFER_IN')`);
+      } else if (typeUpper === 'DEBIT') {
+        whereClauses.push(`UPPER(rt.type) IN ('DEBIT', 'TRANSFER_OUT', 'WITHDRAWAL')`);
+      } else {
+        params.push(type);
+        whereClauses.push(`(rt.type = $${params.length} OR UPPER(rt.type) = UPPER($${params.length}))`);
+      }
     }
 
     if (search) {
@@ -39,9 +46,19 @@ async function getTransactions(req, res, next) {
     params.push(parseInt(limit, 10), offset);
     const result = await db.query(query, params);
 
+    const enrichedTransactions = result.rows.map(tx => {
+      const normType = String(tx.type || '').trim().toUpperCase();
+      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+      return {
+        ...tx,
+        direction: isCredit ? 'CREDIT' : 'DEBIT',
+        is_credit: isCredit
+      };
+    });
+
     res.json({
       success: true,
-      transactions: result.rows,
+      transactions: enrichedTransactions,
       pagination: {
         total,
         page: parseInt(page, 10),

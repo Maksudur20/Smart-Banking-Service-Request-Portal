@@ -259,12 +259,22 @@ async function getMyTransactions(req, res, next) {
       [customer.id]
     );
 
+    const enriched = result.rows.map(tx => {
+      const normType = String(tx.type || '').trim().toUpperCase();
+      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+      return {
+        ...tx,
+        direction: isCredit ? 'CREDIT' : 'DEBIT',
+        is_credit: isCredit
+      };
+    });
+
     res.json({
       success: true,
       account_number: customer.account_number,
       current_balance: parseFloat(customer.balance || 0),
-      count: result.rows.length,
-      transactions: result.rows
+      count: enriched.length,
+      transactions: enriched
     });
   } catch (err) {
     next(err);

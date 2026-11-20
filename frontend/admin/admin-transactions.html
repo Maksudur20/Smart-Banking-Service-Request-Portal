@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>লাইভ লেনদেন খতিয়ান - Smart Banking PLC Admin</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=3.8">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=3.9">
 </head>
 <body>
   <div class="app-layout">
@@ -63,9 +63,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=3.9"></script>
+  <script src="/assets/js/auth.js?v=3.9"></script>
+  <script src="/assets/js/common.js?v=3.9"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('transactions');
@@ -89,7 +89,14 @@
         }
 
         tbody.innerHTML = list.map(t => {
-          const isCredit = t.type === 'CREDIT' || t.type === 'DEPOSIT';
+          const normType = String(t.type || '').trim().toUpperCase();
+          const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+          let badgeText = isCredit ? (isBn ? 'ক্রেডিট / জমা' : 'Credit / Deposit') : (isBn ? 'ডেবিট / ট্রান্সফার' : 'Debit / Transfer');
+          if (normType === 'DEPOSIT') badgeText = isBn ? 'ডিপোজিট (ক্রেডিট)' : 'Deposit (Credit)';
+          else if (normType === 'TRANSFER_IN') badgeText = isBn ? 'ফান্ড প্রাপ্তি (ক্রেডিট)' : 'Fund In (Credit)';
+          else if (normType === 'TRANSFER_OUT') badgeText = isBn ? 'ফান্ড ট্রান্সফার (ডেবিট)' : 'Fund Out (Debit)';
+          else if (normType === 'WITHDRAWAL') badgeText = isBn ? 'নগদ উত্তোলন (ডেবিট)' : 'Cash Out (Debit)';
+
           return `
             <tr>
               <td><code>${t.transaction_number}</code></td>
@@ -99,15 +106,15 @@
               </td>
               <td>
                 <span class="badge ${isCredit ? 'badge-approved' : 'badge-rejected'}">
-                  ${isCredit ? (isBn ? 'ক্রেডিট / জমা' : 'Credit / Deposit') : (isBn ? 'ডেবিট / ট্রান্সফার' : 'Debit / Transfer')}
+                  ${badgeText}
                 </span>
               </td>
               <td style="font-weight:800; color:${isCredit ? '#059669' : '#e11d48'}; font-size:0.95rem;">
-                ${isCredit ? '+' : '-'}${Number(t.amount).toLocaleString('en-US', {minimumFractionDigits: 2})} BDT
+                ${isCredit ? '+' : '-'}${Number(t.amount).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT
               </td>
               <td style="font-size:0.86rem; color:#334155; font-weight:500;">${t.counterparty_name || t.counterparty_account || '-'}</td>
               <td style="font-size:0.82rem; color:#64748b;">${t.reference || '-'}</td>
-              <td style="font-weight:700; color:#0f172a;">${Number(t.balance_after).toLocaleString('en-US', {minimumFractionDigits: 2})} BDT</td>
+              <td style="font-weight:700; color:#0f172a;">${Number(t.balance_after).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT</td>
               <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(t.created_at).toLocaleString()}</td>
             </tr>
           `;

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ফান্ড ট্রান্সফার - Smart Banking PLC</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=3.8">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=3.9">
   <style>
     .transfer-layout {
       display: grid;
@@ -109,9 +109,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=3.9"></script>
+  <script src="/assets/js/auth.js?v=3.9"></script>
+  <script src="/assets/js/common.js?v=3.9"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('transfer');
@@ -182,21 +182,41 @@
               </thead>
               <tbody>
                 ${list.map(t => {
-                  const isCredit = t.type === 'CREDIT' || t.type === 'DEPOSIT';
+                  const normType = String(t.type || '').trim().toUpperCase();
+                  const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+                  let badgeText = isBn ? 'আউটগোয়িং ট্রান্সফার' : 'Outgoing Transfer';
+                  let badgeClass = 'badge-rejected';
+
+                  if (normType === 'DEPOSIT') {
+                    badgeText = isBn ? 'ব্যাংক ডিপোজিট' : 'Deposit';
+                    badgeClass = 'badge-approved';
+                  } else if (normType === 'TRANSFER_IN') {
+                    badgeText = isBn ? 'ইনকামিং / ক্রেডিট' : 'Incoming / Credit';
+                    badgeClass = 'badge-approved';
+                  } else if (isCredit) {
+                    badgeText = isBn ? 'ক্রেডিট' : 'Credit';
+                    badgeClass = 'badge-approved';
+                  }
+
+                  let counterpartyText = t.counterparty_name || t.counterparty_account || '-';
+                  if (t.counterparty_name && t.counterparty_account) {
+                    counterpartyText = `${t.counterparty_name} (${t.counterparty_account})`;
+                  }
+
                   return `
                     <tr>
                       <td><code>${t.transaction_number}</code></td>
                       <td>
-                        <span class="badge ${isCredit ? 'badge-approved' : 'badge-rejected'}">
-                          ${isCredit ? (isBn ? 'ইনকামিং / ক্রেডিট' : 'Incoming / Credit') : (isBn ? 'আউটগোয়িং ট্রান্সফার' : 'Outgoing Transfer')}
+                        <span class="badge ${badgeClass}">
+                          ${badgeText}
                         </span>
                       </td>
                       <td style="font-weight:800; color:${isCredit ? '#059669' : '#e11d48'}; font-size:0.95rem;">
-                        ${isCredit ? '+' : '-'}${Number(t.amount).toLocaleString('en-US', {minimumFractionDigits: 2})} BDT
+                        ${isCredit ? '+' : '-'}${Number(t.amount).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT
                       </td>
-                      <td style="font-size:0.86rem; color:#334155; font-weight:500;">${t.counterparty_name || t.counterparty_account || '-'}</td>
-                      <td style="font-weight:700; color:#0f172a;">${Number(t.balance_after).toLocaleString('en-US', {minimumFractionDigits: 2})} BDT</td>
-                      <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(t.created_at).toLocaleDateString()}</td>
+                      <td style="font-size:0.86rem; color:#334155; font-weight:500;">${counterpartyText}</td>
+                      <td style="font-weight:700; color:#0f172a;">${Number(t.balance_after).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT</td>
+                      <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(t.created_at).toLocaleString()}</td>
                     </tr>
                   `;
                 }).join('')}
