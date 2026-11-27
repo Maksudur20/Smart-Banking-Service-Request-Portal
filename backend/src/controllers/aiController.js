@@ -208,12 +208,14 @@ CRITICAL CONVERSATIONAL RULES (কথোপকথনের নিয়মাবল
           { role: 'user', content: message.trim() }
         ];
 
-        // Candidate Gemini models
+        // Candidate LLM models (Gemma 4 26B as primary)
+        const preferredModel = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it';
         const modelsToTry = [
+          preferredModel,
+          'google/gemma-4-26b-a4b-it',
+          'google/gemma-4-31b-it:free',
           'google/gemini-2.5-flash-lite',
-          'google/gemini-2.5-flash',
-          DEFAULT_MODEL,
-          'google/gemma-4-31b-it:free'
+          'google/gemini-2.5-flash'
         ];
         const uniqueModels = [...new Set(modelsToTry)];
 

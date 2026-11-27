@@ -7,7 +7,7 @@ const isOpenRouterConfigured = Boolean(
 );
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
+const DEFAULT_MODEL = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it';
 
 if (!isOpenRouterConfigured) {
   console.warn('[OpenRouter] Running with mock/unconfigured API key. AI reviews will use safe fallback simulation mode.');
