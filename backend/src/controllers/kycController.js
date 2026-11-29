@@ -75,11 +75,15 @@ async function reuploadKYCDocument(req, res, next) {
       return res.status(400).json({ success: false, message: 'Document type is required.' });
     }
 
-    const custRes = await db.query('SELECT id, account_number FROM customers WHERE user_id = $1', [req.user.id]);
+    const custRes = await db.query('SELECT id, account_number, kyc_status FROM customers WHERE user_id = $1', [req.user.id]);
     if (custRes.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Customer not found.' });
     }
     const customer = custRes.rows[0];
+
+    if (customer.kyc_status === 'Approved') {
+      return res.status(400).json({ success: false, message: 'আপনার কেওয়াইসি ইতিমধ্যে অনুমোদিত রয়েছে। নতুন করে নথি আপলোডের প্রয়োজন নেই।' });
+    }
 
     // Upload to Cloudinary
     const uploadRes = await uploadFileBuffer(file.buffer, file.originalname, 'Smart-Banking-Service-Request-Portal/kyc');
@@ -267,6 +271,14 @@ async function reviewKYCApplication(req, res, next) {
 
     const customer = custRes.rows[0];
     const adminId = req.user.admin_id;
+
+    if (customer.kyc_status === 'Approved') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'এই গ্রাহকের কেওয়াইসি ইতিমধ্যে অনুমোদিত (Approved)। অনুমোদিত কেওয়াইসি আবেদন বাতিল করা সম্ভব নয়।'
+      });
+    }
 
     let newKycStatus = 'Pending';
     let newOpStatus = customer.account_operational_status;

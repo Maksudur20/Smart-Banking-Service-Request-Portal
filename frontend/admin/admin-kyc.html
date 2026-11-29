@@ -152,26 +152,9 @@
           <!-- Docs injected by JS -->
         </div>
 
-        <!-- Decision Form -->
-        <div style="border-top:1px solid #e2e8f0; padding-top:16px; margin-top:20px;">
-          <h4 style="margin:0 0 10px 0; font-size:0.95rem; color:#0f172a;" data-bn="অ্যাডমিন সিদ্ধান্ত ও ভেরিফিকেশন:" data-en="Admin Decision & Verification:">অ্যাডমিন সিদ্ধান্ত ও ভেরিফিকেশন:</h4>
-          
-          <div class="form-group">
-            <label class="form-label" data-bn="মন্তব্য বা বাতিলের কারণ:" data-en="Remarks or Reason:">মন্তব্য বা বাতিলের কারণ:</label>
-            <textarea id="adminRemarks" class="form-control" rows="2" placeholder="বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার ক্ষেত্রে কারণ উল্লেখ আবশ্যক" data-bn="বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার ক্ষেত্রে কারণ উল্লেখ আবশ্যক" data-en="Reason is mandatory when rejecting or requesting additional documents"></textarea>
-          </div>
-
-          <div style="display:flex; gap:12px; justify-content:flex-end; flex-wrap:wrap;">
-            <button onclick="makeDecision('REJECT')" class="btn btn-secondary" style="background:#fef2f2; color:#dc2626; border-color:#fca5a5;" data-bn="❌ আবেদন বাতিল করুন" data-en="❌ Reject Application">
-              ❌ আবেদন বাতিল করুন
-            </button>
-            <button onclick="makeDecision('REQUEST_DOCS')" class="btn btn-secondary" style="background:#fffbeb; color:#d97706; border-color:#fde68a;" data-bn="⚠️ অতিরিক্ত ডকুমেন্ট তলব করুন" data-en="⚠️ Request Additional Docs">
-              ⚠️ অতিরিক্ত ডকুমেন্ট তলব করুন
-            </button>
-            <button onclick="makeDecision('APPROVE')" class="btn btn-primary" style="background:#059669; border-color:#059669;" data-bn="✅ কেওয়াইসি অনুমোদন ও অ্যাকাউন্ট সক্রিয় করুন" data-en="✅ Approve KYC & Activate">
-              ✅ কেওয়াইসি অনুমোদন ও অ্যাকাউন্ট সক্রিয় করুন
-            </button>
-          </div>
+        <!-- Decision Form Container (Dynamically rendered based on KYC status) -->
+        <div id="modalDecisionSection" style="border-top:1px solid #e2e8f0; padding-top:16px; margin-top:20px;">
+          <!-- Dynamically populated by openReviewModal -->
         </div>
       </div>
     </div>
@@ -256,8 +239,8 @@ async function loadApplications() {
                       <td><span class="badge ${badgeClass}">${app.kyc_status}</span></td>
                       <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(app.created_at).toLocaleDateString()}</td>
                       <td>
-                        <button onclick="openReviewModal(${app.customer_id || app.id})" class="table-action-btn primary">
-                          ${isBn ? 'যাচাই করুন &rarr;' : 'Review &rarr;'}
+                        <button onclick="openReviewModal(${app.customer_id || app.id})" class="table-action-btn ${app.kyc_status === 'Approved' ? 'secondary' : 'primary'}">
+                          ${app.kyc_status === 'Approved' ? (isBn ? 'বিবরণ দেখুন ↗' : 'View Details ↗') : (isBn ? 'যাচাই করুন &rarr;' : 'Review &rarr;')}
                         </button>
                       </td>
                     </tr>
@@ -278,7 +261,6 @@ async function loadApplications() {
     async function openReviewModal(customerId) {
       if (!customerId || customerId === 'undefined' || customerId === 'null') return;
       selectedCustomerId = customerId;
-      document.getElementById('adminRemarks').value = '';
 
       const lang = window.UI ? window.UI.getLanguage() : 'bn';
       const isBn = lang === 'bn';
@@ -338,6 +320,65 @@ async function loadApplications() {
           }).join('');
         }
 
+        // Render Decision Section based on KYC status
+        const decisionSection = document.getElementById('modalDecisionSection');
+        if (c.kyc_status === 'Approved') {
+          // If already Approved, do NOT allow rejection or duplicate approval
+          decisionSection.innerHTML = `
+            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:18px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <div style="font-size:2.2rem; line-height:1;">✅</div>
+                <div>
+                  <div style="font-weight:800; color:#15803d; font-size:1.02rem;">
+                    ${isBn ? 'কেওয়াইসি ইতিমধ্যে অনুমোদিত ও সক্রিয়' : 'KYC Officially Approved & Active'}
+                  </div>
+                  <div style="font-size:0.83rem; color:#166534; margin-top:3px; line-height:1.5;">
+                    ${isBn 
+                      ? 'এই গ্রাহকের কেওয়াইসি ভেরিফিকেশন ইতিমধ্যে সফলভাবে সম্পন্ন হয়েছে। ফান্ড ট্রান্সফার এবং ডিজিটাল ব্যাংকিং অ্যাকাউন্ট বর্তমানে সম্পূর্ণ সক্রিয় রয়েছে। অনুমোদিত অ্যাকাউন্টের ক্ষেত্রে বাতিলের কোনো অপশন নেই।' 
+                      : 'This customer KYC verification has already been successfully approved. Outgoing transfers and full digital banking privileges are active. No rejection option is available for an approved account.'}
+                  </div>
+                  <div style="margin-top:6px; font-size:0.78rem; color:#15803d; font-weight:600;">
+                    ${c.reviewed_by_staff ? `👮 ${isBn ? 'অনুমোদনকারী কর্মকর্তা:' : 'Reviewed by:'} <strong>${c.reviewed_by_staff}</strong>` : ''}
+                    ${c.kyc_reviewed_at ? ` &bull; 🕒 ${new Date(c.kyc_reviewed_at).toLocaleString()}` : ''}
+                  </div>
+                </div>
+              </div>
+              <div>
+                <button onclick="closeModal()" class="btn btn-secondary" style="background:#ffffff; border-color:#cbd5e1; font-weight:700; color:#334155; padding:8px 18px;">
+                  ${isBn ? 'বন্ধ করুন' : 'Close'}
+                </button>
+              </div>
+            </div>
+          `;
+        } else {
+          // Pending, Submitted, Documents Required, or Rejected
+          decisionSection.innerHTML = `
+            <h4 style="margin:0 0 10px 0; font-size:0.95rem; color:#0f172a;">
+              ${isBn ? 'অ্যাডমিন সিদ্ধান্ত ও ভেরিফিকেশন:' : 'Admin Decision & Verification:'}
+            </h4>
+            
+            <div class="form-group">
+              <label class="form-label">
+                ${isBn ? 'মন্তব্য বা বাতিলের কারণ:' : 'Remarks or Reason:'}
+              </label>
+              <textarea id="adminRemarks" class="form-control" rows="2" 
+                placeholder="${isBn ? 'বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার ক্ষেত্রে কারণ উল্লেখ আবশ্যক' : 'Reason is mandatory when rejecting or requesting additional documents'}"></textarea>
+            </div>
+
+            <div style="display:flex; gap:12px; justify-content:flex-end; flex-wrap:wrap;">
+              <button onclick="makeDecision('REJECT')" class="btn btn-secondary" style="background:#fef2f2; color:#dc2626; border-color:#fca5a5;">
+                ${isBn ? '❌ আবেদন বাতিল করুন' : '❌ Reject Application'}
+              </button>
+              <button onclick="makeDecision('REQUEST_DOCS')" class="btn btn-secondary" style="background:#fffbeb; color:#d97706; border-color:#fde68a;">
+                ${isBn ? '⚠️ অতিরিক্ত ডকুমেন্ট তলব করুন' : '⚠️ Request Additional Docs'}
+              </button>
+              <button onclick="makeDecision('APPROVE')" class="btn btn-primary" style="background:#059669; border-color:#059669;">
+                ${isBn ? '✅ কেওয়াইসি অনুমোদন ও অ্যাকাউন্ট সক্রিয় করুন' : '✅ Approve KYC & Activate'}
+              </button>
+            </div>
+          `;
+        }
+
         document.getElementById('kycModal').classList.add('open');
       } catch (err) {
         window.showToast(err.message || 'গ্রাহক তথ্য লোড করা যায়নি।', 'error');
@@ -351,7 +392,8 @@ async function loadApplications() {
 
     async function makeDecision(decision) {
       if (!selectedCustomerId) return;
-      const remarks = document.getElementById('adminRemarks').value.trim();
+      const remarksEl = document.getElementById('adminRemarks');
+      const remarks = remarksEl ? remarksEl.value.trim() : '';
 
       if ((decision === 'REJECT' || decision === 'REQUEST_DOCS') && !remarks) {
         window.showToast('বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার জন্য অবশ্যই কারণ/মন্তব্য উল্লেখ করুন।', 'error');

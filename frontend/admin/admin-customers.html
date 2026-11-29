@@ -101,8 +101,8 @@
               <td><span class="badge ${badgeClass}">${c.kyc_status || 'Pending'}</span></td>
               <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(c.created_at).toLocaleDateString()}</td>
               <td>
-                <a href="/admin/admin-kyc.html?customerId=${custId}" class="table-action-btn primary">
-                  ${isBn ? 'কেওয়াইসি রিভিউ &rarr;' : 'Review KYC &rarr;'}
+                <a href="/admin/admin-kyc.html?customerId=${custId}" class="table-action-btn ${c.kyc_status === 'Approved' ? 'secondary' : 'primary'}">
+                  ${c.kyc_status === 'Approved' ? (isBn ? 'কেওয়াইসি বিবরণ ↗' : 'View KYC ↗') : (isBn ? 'কেওয়াইসি রিভিউ &rarr;' : 'Review KYC &rarr;')}
                 </a>
               </td>
             </tr>
