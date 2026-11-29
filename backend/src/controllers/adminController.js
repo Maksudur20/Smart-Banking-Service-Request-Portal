@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const reportService = require('../services/reportService');
 const notificationService = require('../services/notificationService');
+const emailService = require('../services/emailService');
 
 /**
  * Admin Dashboard statistics
@@ -232,10 +233,10 @@ async function makeDecision(req, res, next) {
     const { decision, remarks } = req.body;
     // decision must be: 'APPROVE', 'REJECT', or 'CORRECTION_REQUIRED'
 
-    if (!['APPROVE', 'REJECT', 'CORRECTION_REQUIRED'].includes(decision)) {
+    if (!['APPROVE', 'REJECT', 'CORRECTION_REQUIRED', 'DELIVER', 'DISPATCH'].includes(decision)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid decision. Must be APPROVE, REJECT, or CORRECTION_REQUIRED.',
+        message: 'Invalid decision. Must be APPROVE, REJECT, CORRECTION_REQUIRED, or DELIVER.',
       });
     }
 
@@ -246,11 +247,14 @@ async function makeDecision(req, res, next) {
       });
     }
 
-    // Fetch current request
+    // Fetch current request with full customer and service information
     const findReq = await client.query(
-      `SELECT sr.*, c.user_id AS customer_user_id, s.name AS service_name
+      `SELECT sr.*, c.user_id AS customer_user_id, c.account_number,
+              u.email AS customer_email, u.full_name AS customer_name,
+              s.service_code, s.name AS service_name
        FROM service_requests sr
        JOIN customers c ON c.id = sr.customer_id
+       JOIN users u ON u.id = c.user_id
        JOIN services s ON s.id = sr.service_id
        WHERE sr.id = $1`,
       [requestId]
@@ -270,6 +274,49 @@ async function makeDecision(req, res, next) {
       newStatus = 'Approved';
       notificationTitle = 'Service Request Approved';
       notificationMsg = `Your request (${currentReq.request_number}) for "${currentReq.service_name}" has been approved. Remarks: ${remarks || 'All verifications passed.'}`;
+
+      // Automatically apply profile updates for ACC_UPDATE (Account Information Update)
+      if (currentReq.service_code === 'ACC_UPDATE') {
+        try {
+          const det = currentReq.details || '';
+          const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
+          const phoneMatch = det.match(/\[NEW_PHONE:\s*([^\]]+)\]/i);
+          const addressMatch = det.match(/\[NEW_ADDRESS:\s*([^\]]+)\]/i);
+          const nomineeMatch = det.match(/\[NEW_NOMINEE:\s*([^\]]+)\]/i);
+
+          if (nameMatch && nameMatch[1]) {
+            await client.query('UPDATE users SET full_name = $1, updated_at = NOW() WHERE id = $2', [nameMatch[1].trim(), currentReq.customer_user_id]);
+          }
+          if (phoneMatch && phoneMatch[1]) {
+            await client.query('UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2', [phoneMatch[1].trim(), currentReq.customer_user_id]);
+          }
+          if (addressMatch && addressMatch[1]) {
+            await client.query('UPDATE customers SET present_address = $1, address = $1, updated_at = NOW() WHERE id = $2', [addressMatch[1].trim(), currentReq.customer_id]);
+          }
+          if (nomineeMatch && nomineeMatch[1]) {
+            await client.query('UPDATE customers SET nominee_name = $1, updated_at = NOW() WHERE id = $2', [nomineeMatch[1].trim(), currentReq.customer_id]);
+          }
+          notificationMsg += ' Your profile records have been officially updated.';
+        } catch (updateErr) {
+          console.error('[ACC_UPDATE Error]:', updateErr.message);
+        }
+      }
+    } else if (decision === 'DELIVER' || decision === 'DISPATCH') {
+      newStatus = 'Delivered';
+      notificationTitle = 'Physical Item Dispatched / Delivered';
+      notificationMsg = `Your requested item for "${currentReq.service_name}" (Account: ${currentReq.account_number}) has been dispatched and delivered. Remarks: ${remarks || 'Item ready at branch or delivered via courier.'}`;
+
+      // Send real delivery email
+      try {
+        await emailService.sendDeliveryEmail(
+          currentReq.customer_email,
+          currentReq.customer_name,
+          currentReq.service_name,
+          currentReq.account_number
+        );
+      } catch (mailErr) {
+        console.error('[Delivery Email Error]:', mailErr.message);
+      }
     } else if (decision === 'REJECT') {
       newStatus = 'Rejected';
       notificationTitle = 'Service Request Rejected';
@@ -323,6 +370,36 @@ async function makeDecision(req, res, next) {
       ]
     );
 
+    // Automatically apply profile updates for ACC_UPDATE (Account Information Update)
+    if (decision === 'APPROVE' && currentReq.service_code === 'ACC_UPDATE') {
+      try {
+        const det = currentReq.details || '';
+        const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
+        const phoneMatch = det.match(/\[NEW_PHONE:\s*([^\]]+)\]/i);
+        const addressMatch = det.match(/\[NEW_(?:PRESENT_)?ADDRESS:\s*([^\]]+)\]/i);
+        const permAddressMatch = det.match(/\[NEW_PERMANENT_ADDRESS:\s*([^\]]+)\]/i);
+        const nomineeMatch = det.match(/\[NEW_NOMINEE:\s*([^\]]+)\]/i);
+
+        if (nameMatch && nameMatch[1]) {
+          await client.query('UPDATE users SET full_name = $1, updated_at = NOW() WHERE id = $2', [nameMatch[1].trim(), currentReq.customer_user_id]);
+        }
+        if (phoneMatch && phoneMatch[1]) {
+          await client.query('UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2', [phoneMatch[1].trim(), currentReq.customer_user_id]);
+        }
+        if (addressMatch && addressMatch[1]) {
+          await client.query('UPDATE customers SET address = $1, updated_at = NOW() WHERE id = $2', [addressMatch[1].trim(), currentReq.customer_id]);
+        }
+        if (permAddressMatch && permAddressMatch[1]) {
+          await client.query('UPDATE customers SET permanent_address = $1, updated_at = NOW() WHERE id = $2', [permAddressMatch[1].trim(), currentReq.customer_id]);
+        }
+        if (nomineeMatch && nomineeMatch[1]) {
+          await client.query('UPDATE customers SET nominee_name = $1, updated_at = NOW() WHERE id = $2', [nomineeMatch[1].trim(), currentReq.customer_id]);
+        }
+      } catch (errProfile) {
+        console.error('[ACC_UPDATE Profile Sync Error]:', errProfile.message);
+      }
+    }
+
     await client.query('COMMIT');
 
     res.json({
@@ -338,11 +415,61 @@ async function makeDecision(req, res, next) {
   }
 }
 
+/**
+ * Admin: Reset / Purge all test data (Customers, Requests, Transactions, Documents)
+ * Preserves Admin accounts, Services Catalog, and Fee Schedules
+ */
+async function resetAllTestData(req, res, next) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    // Delete customer transactions & requests
+    await client.query('DELETE FROM real_transactions');
+    await client.query('DELETE FROM cash_withdrawals');
+    await client.query('DELETE FROM deposits');
+    await client.query('DELETE FROM account_closure_documents');
+    await client.query('DELETE FROM account_closure_requests');
+    await client.query('DELETE FROM request_status_history');
+    await client.query('DELETE FROM ai_validations');
+    await client.query('DELETE FROM request_documents');
+    await client.query('DELETE FROM service_requests');
+    await client.query('DELETE FROM kyc_documents');
+    await client.query('DELETE FROM notifications');
+    await client.query('DELETE FROM complaint_history');
+    await client.query('DELETE FROM complaints');
+
+    // Delete customer records and customer users
+    await client.query('DELETE FROM customers');
+    await client.query("DELETE FROM users WHERE role = 'CUSTOMER'");
+
+    // Record Audit Log
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details)
+       VALUES ($1, 'DATABASE_RESET_TEST_DATA', 'system', '0', $2)`,
+      [req.user.id, JSON.stringify({ reset_by: req.user.email, timestamp: new Date().toISOString() })]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'সকল টেস্ট কাস্টমার ও ট্রানজ্যাকশন ডেটা স্থায়ীভাবে ডিলিট করা হয়েছে। সিস্টেম এখন ফ্রেশ টেস্টের জন্য প্রস্তুত।'
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   getDashboard,
   getCustomers,
   getAdminRequests,
   getAdminRequestDetails,
   makeDecision,
+  resetAllTestData
 };
 

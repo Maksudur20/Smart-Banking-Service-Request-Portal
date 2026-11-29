@@ -13,10 +13,10 @@
     <div class="main-wrapper">
       <header class="top-navbar">
         <div class="top-nav-left">
-          <h1 class="page-heading">My Service Requests</h1>
+          <h1 class="page-heading" data-bn="আমার সার্ভিস রিকোয়েস্টসমূহ" data-en="My Service Requests">আমার সার্ভিস রিকোয়েস্টসমূহ</h1>
         </div>
         <div class="top-nav-right">
-          <a href="/customer/service-request.html" class="btn btn-primary btn-sm">+ New Request</a>
+          <a href="/customer/service-request.html" class="btn btn-primary btn-sm" data-bn="+ নতুন আবেদন" data-en="+ New Request">+ New Request</a>
         </div>
       </header>
 
@@ -24,8 +24,8 @@
         <div class="card">
           <div class="card-header" style="flex-wrap:wrap; gap:12px;">
             <div>
-              <h3 class="card-title">All Submitted Applications</h3>
-              <p class="card-subtitle">Filter by status to track current progress</p>
+              <h3 class="card-title" data-bn="সকল জমাকৃত আবেদন" data-en="All Submitted Applications">সকল জমাকৃত আবেদন</h3>
+              <p class="card-subtitle" data-bn="সর্বশেষ অবস্থা দেখতে স্ট্যাটাস অনুযায়ী ফিল্টার করুন" data-en="Filter by status to track current progress">Filter by status to track current progress</p>
             </div>
             <div style="display:flex; gap:10px; align-items:center;">
               <select id="statusFilter" class="form-control" style="width: auto; padding: 6px 12px; font-size:0.85rem;">
@@ -45,13 +45,13 @@
             <table class="table">
               <thead>
                 <tr>
-                  <th>Request #</th>
-                  <th>Service</th>
-                  <th>Subject</th>
-                  <th>Date Submitted</th>
-                  <th>Attached Files</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th data-bn="রিকোয়েস্ট #" data-en="Request #">Request #</th>
+                  <th data-bn="সেবা" data-en="Service">Service</th>
+                  <th data-bn="বিষয়" data-en="Subject">Subject</th>
+                  <th data-bn="আবেদনের তারিখ" data-en="Date Submitted">Date Submitted</th>
+                  <th data-bn="সংযুক্ত ফাইল" data-en="Attached Files">Attached Files</th>
+                  <th data-bn="স্ট্যাটাস" data-en="Status">Status</th>
+                  <th data-bn="অ্যাকশন" data-en="Actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="requestsListBody">
@@ -100,11 +100,11 @@
             <td><strong style="color:#0369a1;">${r.service_name}</strong></td>
             <td style="color:#1e293b; font-weight:500;">${r.subject}</td>
             <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${window.UI.formatDateTime(r.created_at)}</td>
-            <td><span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;">📂 ${r.document_count} files</span></td>
+            <td><span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;">📂 ${r.document_count} ${(window.UI && window.UI.getLanguage() === 'bn') ? 'টি ফাইল' : 'files'}</span></td>
             <td>${window.UI.renderStatusBadge(r.status)}</td>
             <td>
               <a href="/customer/request-details.html?id=${r.id}" class="table-action-btn primary">
-                বিস্তারিত ও আপলোড &rarr;
+                ${(window.UI && window.UI.getLanguage() === 'bn') ? 'বিস্তারিত ও আপলোড &rarr;' : 'Details & Upload &rarr;'}
               </a>
             </td>
           </tr>

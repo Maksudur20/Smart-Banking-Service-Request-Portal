@@ -18,37 +18,69 @@
     </div>
 
     <form id="adminLoginForm">
-      <div class="form-group">
-        <label class="form-label required" data-bn="অফিসার ইমেইল" data-en="Officer Email">অফিসার ইমেইল</label>
-        <input type="email" id="email" class="form-control" placeholder="admin@smartbank.com" required autofocus>
+      <!-- Step 1: Email and Password -->
+      <div id="credentialSection">
+        <div class="form-group">
+          <label class="form-label required" data-bn="অফিসার ইমেইল" data-en="Officer Email">অফিসার ইমেইল</label>
+          <input type="email" id="email" class="form-control" placeholder="20maksudur00@gmail.com" required autofocus>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label required" data-bn="পাসওয়ার্ড" data-en="Password">পাসওয়ার্ড</label>
+          <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-block btn-lg" style="background:#0284c7; font-weight:700; margin-top:20px;" data-bn="🛡️ অফিসার পোর্টালে প্রবেশ করুন" data-en="🛡️ Access Officer Portal">
+          🛡️ অফিসার পোর্টালে প্রবেশ করুন
+        </button>
       </div>
 
-      <div class="form-group">
-        <label class="form-label required" data-bn="পাসওয়ার্ড" data-en="Password">পাসওয়ার্ড</label>
-        <input type="password" id="password" class="form-control" placeholder="••••••••" required>
-      </div>
+      <!-- Step 2: 2FA Email OTP Verification -->
+      <div id="otpSection" style="display:none;">
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:16px; margin-bottom:16px; text-align:center;">
+          <div style="font-size:2rem; margin-bottom:6px;">✉️</div>
+          <div style="font-weight:700; color:#1e40af; font-size:0.95rem;">২-ফ্যাক্টর নিরাপত্তা ওটিপি ভেরিফিকেশন</div>
+          <div style="font-size:0.83rem; color:#3b82f6; margin-top:4px;">
+            একটি ৬-ডিজিটের নিরাপত্তা কোড পাঠানো হয়েছে:<br><strong id="otpEmailDisplay" style="color:#1d4ed8;">20maksudur00@gmail.com</strong>
+          </div>
+        </div>
 
-      <button type="submit" id="submitBtn" class="btn btn-primary btn-block btn-lg" style="background:#0284c7; font-weight:700; margin-top:20px;" data-bn="🛡️ অফিসার পোর্টালে প্রবেশ করুন" data-en="🛡️ Access Officer Portal">
-        🛡️ অফিসার পোর্টালে প্রবেশ করুন
-      </button>
+        <div class="form-group">
+          <label class="form-label required" style="font-weight:700; color:#0f172a;">৬-ডিজিট ওটিপি কোড (Enter 6-Digit OTP)</label>
+          <input type="text" id="otpCode" class="form-control" maxlength="6" placeholder="• • • • • •" style="font-size:1.4rem; letter-spacing:6px; text-align:center; font-weight:700; height:50px;">
+          <div class="form-hint" style="text-align:center; margin-top:6px; color:#64748b;">
+            আপনার জিমেইল ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন। কোডটির মেয়াদ ১০ মিনিট।
+          </div>
+        </div>
+
+        <button type="button" id="btnVerifyOTP" class="btn btn-primary btn-block btn-lg" style="background:#059669; border-color:#059669; font-weight:700; margin-top:16px;">
+          🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন
+        </button>
+
+        <button type="button" id="btnBackToCreds" class="btn btn-secondary btn-block" style="margin-top:10px;">
+          &larr; পুনরায় ইমেইল/পাসওয়ার্ড লিখুন
+        </button>
+      </div>
     </form>
-    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center;">
-      <strong data-bn="পরীক্ষামূলক ব্যাংক অফিসার ক্রেডেনশিয়াল:" data-en="Demo Bank Officer Credentials:">পরীক্ষামূলক ব্যাংক অফিসার ক্রেডেনশিয়াল:</strong><br>
-      Email: <code>admin@smartbank.com</code> &bull; Password: <code>Password123!</code>
-    </div>
 
+    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center;">
+      <strong data-bn="সুপার অ্যাডমিন ক্রেডেনশিয়াল (2FA ইমেইল ওটিপি সহ):" data-en="Super Admin Credentials (with 2FA Email OTP):">সুপার অ্যাডমিন ক্রেডেনশিয়াল (2FA ইমেইল ওটিপি সহ):</strong><br>
+      Email: <code>20maksudur00@gmail.com</code> &bull; Password: <code>December@2026</code>
+    </div>
 
     <div class="auth-footer" style="margin-top:24px;">
       <a href="/login.html" style="color:#64748b; font-size:0.85rem;" data-bn="&larr; গ্রাহক ইন্টারনেট ব্যাংকিং লগইন পেজে ফিরে যান" data-en="&larr; Return to Customer Banking Login">&larr; গ্রাহক ইন্টারনেট ব্যাংকিং লগইন পেজে ফিরে যান</a>
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=3.9"></script>
+  <script src="/assets/js/auth.js?v=3.9"></script>
+  <script src="/assets/js/common.js?v=3.9"></script>
   <script>
     window.Auth.redirectIfAuthenticated();
     if (window.UI) window.UI.applyPortalTranslations();
+
+    let pendingAdminEmail = '';
 
     document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -59,10 +91,28 @@
 
       try {
         btn.disabled = true;
-        btn.innerText = isBn ? 'যাচাই করা হচ্ছে...' : 'Verifying...';
+        btn.innerText = isBn ? 'যাচাই করা হচ্ছে...' : 'Verifying credentials...';
 
         const res = await window.api.post('/api/auth/login', { email, password });
 
+        if (res.require_otp) {
+          // 2FA OTP Required
+          pendingAdminEmail = res.email || email;
+          document.getElementById('otpEmailDisplay').innerText = pendingAdminEmail;
+          document.getElementById('credentialSection').style.display = 'none';
+          document.getElementById('otpSection').style.display = 'block';
+          document.getElementById('otpCode').value = '';
+          document.getElementById('otpCode').focus();
+
+          if (res.dev_otp) {
+            console.log('%c[Smart Banking Security OTP]: ' + res.dev_otp, 'color:#059669; font-size:16px; font-weight:bold;');
+          }
+
+          window.showToast(res.message || 'আপনার ইমেইলে ওটিপি কোড পাঠানো হয়েছে।', 'info');
+          return;
+        }
+
+        // Direct login if not admin 2FA
         if (res.user.role !== 'ADMIN') {
           throw new Error(isBn ? 'অ্যাক্সেস প্রত্যাখ্যান করা হয়েছে। এই অ্যাকাউন্টে ব্যাংক অফিসারের অনুমোদন নেই।' : 'Access denied. Account is not authorized as a bank officer.');
         }
@@ -80,6 +130,60 @@
         btn.disabled = false;
         btn.innerHTML = btn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '🛡️ অফিসার পোর্টালে প্রবেশ করুন' : '🛡️ Access Officer Portal');
       }
+    });
+
+    // Verify OTP Button Handler
+    document.getElementById('btnVerifyOTP').addEventListener('click', async () => {
+      const otpBtn = document.getElementById('btnVerifyOTP');
+      const otp = document.getElementById('otpCode').value.trim();
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+
+      if (!otp || otp.length !== 6) {
+        window.showToast(isBn ? 'অনুগ্রহ করে সঠিক ৬-সংখ্যার ওটিপি কোড লিখুন।' : 'Please enter the 6-digit OTP code.', 'error');
+        document.getElementById('otpCode').focus();
+        return;
+      }
+
+      try {
+        otpBtn.disabled = true;
+        otpBtn.innerText = isBn ? 'ওটিপি যাচাই হচ্ছে...' : 'Verifying OTP...';
+
+        const res = await window.api.post('/api/auth/verify-otp', {
+          email: pendingAdminEmail,
+          otp
+        });
+
+        window.api.setToken(res.token);
+        window.api.setUser(res.user);
+
+        window.showToast(res.message || '✅ অফিসার ২-স্টেপ প্রমাণীকরণ সফল হয়েছে!', 'success');
+
+        setTimeout(() => {
+          window.location.href = '/admin/admin-dashboard.html';
+        }, 600);
+      } catch (err) {
+        window.showToast(err.message || 'ভুল ওটিপি কোড। আবার চেষ্টা করুন।', 'error');
+        otpBtn.disabled = false;
+        otpBtn.innerText = '🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন';
+      }
+    });
+
+    // Allow Enter key to submit OTP
+    document.getElementById('otpCode').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnVerifyOTP').click();
+      }
+    });
+
+    // Back to credentials
+    document.getElementById('btnBackToCreds').addEventListener('click', () => {
+      document.getElementById('otpSection').style.display = 'none';
+      document.getElementById('credentialSection').style.display = 'block';
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = false;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+      btn.innerHTML = btn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '🛡️ অফিসার পোর্টালে প্রবেশ করুন' : '🛡️ Access Officer Portal');
     });
   </script>
 </body>

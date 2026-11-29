@@ -44,6 +44,31 @@
               </div>
 
               <div class="form-group">
+              <!-- Dynamic Account Info Update Form (Shown when ACC_UPDATE is selected) -->
+              <div id="accountUpdateBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:16px; margin-bottom:20px;">
+                <h4 style="font-size:0.95rem; font-weight:700; color:#0369a1; margin-bottom:12px;">
+                  ✏️ যে তথ্যটি পরিবর্তন করতে চান নির্বাচন করুন (Select Information to Update):
+                </h4>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label class="form-label required">পরিবর্তনের বিষয় (Update Target)</label>
+                  <select id="updateTargetField" class="form-control">
+                    <option value="NAME">পূর্ণ নাম সংশোধন (Full Name Correction)</option>
+                    <option value="PHONE">মোবাইল নম্বর পরিবর্তন (Mobile Number Update)</option>
+                    <option value="PRESENT_ADDRESS">বর্তমান ঠিকানা পরিবর্তন (Present Address)</option>
+                    <option value="PERMANENT_ADDRESS">স্থায়ী ঠিকানা পরিবর্তন (Permanent Address)</option>
+                    <option value="NOMINEE">নমিনি তথ্য হালনাগাদ (Nominee Update)</option>
+                    <option value="PHOTO_SIGNATURE">ছবি / স্বাক্ষর পরিবর্তন (Photo or Signature Update)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label class="form-label required" id="updateNewValLabel">নতুন সংশোধিত নাম (New Corrected Name)</label>
+                  <input type="text" id="updateNewValue" class="form-control" placeholder="জাতীয় পরিচয়পত্র অনুযায়ী সঠিক নাম লিখুন">
+                </div>
+                <div class="form-hint" style="color:#0284c7;">
+                  💡 টিপস: নাম, মোবাইল বা ঠিকানা পরিবর্তনের ক্ষেত্রে অবশ্যই সাপোর্টিং ডকুমেন্ট (যেমন: NID বা ইউটিলিটি বিল) পরবর্তী ধাপে আপলোড করতে হবে।
+                </div>
+              </div>
+
                 <label class="form-label required">Request Subject</label>
                 <input type="text" id="subject" class="form-control" placeholder="e.g. Application for Savings Account with Debit Card" required>
               </div>
@@ -147,9 +172,44 @@
         }
 
         box.style.display = 'block';
+
+        // Check if Account Information Update
+        const updateBox = document.getElementById('accountUpdateBox');
+        const selectedService = allServices.find(s => String(s.id) === String(serviceId));
+        const isUpdateService = selectedService && (selectedService.service_code === 'ACC_UPDATE' || (selectedService.name && (selectedService.name.includes('Update') || selectedService.name.includes('Information'))));
+        if (updateBox) {
+          updateBox.style.display = isUpdateService ? 'block' : 'none';
+          if (isUpdateService && !document.getElementById('subject').value) {
+            document.getElementById('subject').value = 'Account Information Update';
+          }
+        }
       } catch (err) {
         console.error(err);
       }
+    }
+
+    // Dynamic field labels and placeholders for Account Update
+    const updateTargetEl = document.getElementById('updateTargetField');
+    if (updateTargetEl) {
+      updateTargetEl.addEventListener('change', (e) => {
+        const val = e.target.value;
+        const lbl = document.getElementById('updateNewValLabel');
+        const inp = document.getElementById('updateNewValue');
+        if (!lbl || !inp) return;
+
+        const map = {
+          NAME: { label: 'নতুন সংশোধিত নাম (New Corrected Name)', placeholder: 'জাতীয় পরিচয়পত্র অনুযায়ী সঠিক নাম লিখুন' },
+          PHONE: { label: 'নতুন মোবাইল নম্বর (New Mobile Number)', placeholder: 'যেমন: 018xxxxxxxx বা 017xxxxxxxx' },
+          PRESENT_ADDRESS: { label: 'নতুন বর্তমান ঠিকানা (New Present Address)', placeholder: 'বাসা/ফ্ল্যাট নং, রোড, থানা, জেলা' },
+          PERMANENT_ADDRESS: { label: 'নতুন স্থায়ী ঠিকানা (New Permanent Address)', placeholder: 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা, জেলা' },
+          NOMINEE: { label: 'নতুন নমিনির নাম ও সম্পর্ক (New Nominee Details)', placeholder: 'নমিনির পূর্ণ নাম ও গ্রাহকের সাথে সম্পর্ক' },
+          PHOTO_SIGNATURE: { label: 'ছবি/স্বাক্ষর পরিবর্তনের কারণ ও বিবরণ (Photo/Signature Change Details)', placeholder: 'পরিবর্তনের কারণ লিখুন এবং পরবর্তী পেজে নতুন ছবি/স্বাক্ষর আপলোড করুন' }
+        };
+
+        const config = map[val] || map.NAME;
+        lbl.innerText = config.label;
+        inp.placeholder = config.placeholder;
+      });
     }
 
     document.getElementById('newRequestForm').addEventListener('submit', async (e) => {
@@ -158,7 +218,19 @@
 
       const service_id = document.getElementById('serviceSelect').value;
       const subject = document.getElementById('subject').value;
-      const details = document.getElementById('details').value;
+      let details = document.getElementById('details').value || '';
+
+      const updateBox = document.getElementById('accountUpdateBox');
+      if (updateBox && updateBox.style.display !== 'none') {
+        const targetField = document.getElementById('updateTargetField').value;
+        const newVal = document.getElementById('updateNewValue').value.trim();
+        if (!newVal) {
+          window.showToast('অনুগ্রহ করে সংশোধিত নতুন তথ্যটি লিখুন (Please specify the new updated value).', 'error');
+          return;
+        }
+        const tag = `[NEW_${targetField}: ${newVal}]`;
+        details = `${tag}\n${details}`.trim();
+      }
 
       try {
         btn.disabled = true;

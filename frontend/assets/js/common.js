@@ -63,11 +63,37 @@ const UI = {
       case 'Cleared':
         badgeClass = 'badge-completed';
         break;
+      case 'Dispatched':
+        badgeClass = 'badge-doc-review';
+        break;
+      case 'Delivered':
+        badgeClass = 'badge-approved';
+        break;
       default:
         badgeClass = 'badge-draft';
     }
 
-    return `<span class="badge ${badgeClass}">${s}</span>`;
+    const isBn = (localStorage.getItem('smartbank_portal_lang') || 'bn') === 'bn';
+    const statusMap = {
+      'Draft': { bn: 'খসড়া', en: 'Draft' },
+      'Submitted': { bn: 'জমা হয়েছে', en: 'Submitted' },
+      'Document Review': { bn: 'ডকুমেন্ট রিভিউ', en: 'Document Review' },
+      'AI Validation': { bn: 'এআই ভ্যালিডেশন', en: 'AI Validation' },
+      'Pending Admin Review': { bn: 'অফিসার রিভিউ অপেক্ষমাণ', en: 'Pending Admin Review' },
+      'Approved': { bn: 'অনুমোদিত', en: 'Approved' },
+      'Completed': { bn: 'সম্পন্ন', en: 'Completed' },
+      'Correction Required': { bn: 'সংশোধন আবশ্যক', en: 'Correction Required' },
+      'Rejected': { bn: 'বাতিল', en: 'Rejected' },
+      'Cancelled': { bn: 'বাতিলকৃত', en: 'Cancelled' },
+      'In Review': { bn: 'পর্যালোচনাধীন', en: 'In Review' },
+      'Resolved': { bn: 'সমাধানকৃত', en: 'Resolved' },
+      'Closed': { bn: 'বন্ধ', en: 'Closed' },
+      'Dispatched': { bn: 'ডেলিভারিতে প্রেরিত', en: 'Dispatched' },
+      'Delivered': { bn: 'ডেলিভারি সম্পন্ন', en: 'Delivered' }
+    };
+    const displayLabel = statusMap[s] ? (isBn ? statusMap[s].bn : statusMap[s].en) : s;
+
+    return `<span class="badge ${badgeClass}" data-status="${s}">${displayLabel}</span>`;
   },
 
   formatDateTime(isoString) {
@@ -737,6 +763,30 @@ const UI = {
     this.applyPortalTranslations();
   },
 
+  confirmPurgeTestData: async function() {
+    const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+    const promptMsg = isBn 
+      ? '⚠️ জরুরি সতর্কবার্তা!\n\nএটি সমস্ত টেস্ট গ্রাহক (Customers), ট্রানজ্যাকশন, ডিপোজিট, উইথড্রয়াল, সার্ভিস রিকোয়েস্ট ও কেওয়াইসি ডকুমেন্ট স্থায়ীভাবে মুছে ফেলবে।\n\nঅ্যাডমিন অ্যাকাউন্ট ও সার্ভিস ক্যাটালগ অক্ষুণ্ণ থাকবে।\n\nআপনি কি নিশ্চিত? নিশ্চিত করতে "RESET" টাইপ করুন:'
+      : '⚠️ Critical Warning!\n\nThis will permanently delete all test customers, transactions, deposits, withdrawals, service requests, and KYC documents.\n\nAdmin accounts and the service catalog will be preserved.\n\nType "RESET" to confirm:';
+
+    const confirmation = prompt(promptMsg);
+    if (!confirmation || confirmation.trim().toUpperCase() !== 'RESET') {
+      if (confirmation !== null) {
+        window.showToast(isBn ? 'সঠিক কোড ("RESET") টাইপ না করায় অপারেশন বাতিল হয়েছে।' : 'Operation canceled: "RESET" was not entered.', 'info');
+      }
+      return;
+    }
+
+    try {
+      window.showToast(isBn ? '⏳ টেস্ট ডেটা মোছা হচ্ছে, অপেক্ষা করুন...' : '⏳ Purging all test data...', 'info');
+      const res = await window.api.post('/api/admin/system/reset-data');
+      alert(res.message || (isBn ? '✅ সকল টেস্ট ডেটা সফলভাবে ডিলিট করা হয়েছে!' : '✅ All test data has been successfully purged!'));
+      window.location.reload();
+    } catch (err) {
+      window.showToast(err.message || 'ডেটা রিসেট করতে সমস্যা হয়েছে।', 'error');
+    }
+  },
+
   /**
    * Renders Admin Sidebar into container with id="app-sidebar"
    */
@@ -799,6 +849,12 @@ const UI = {
         <a href="/admin/admin-audit-logs.html" class="nav-item ${activePage === 'audit' ? 'active' : ''}">
           <span>🛡️</span> ${isBn ? 'নিরাপত্তা ও অডিট লগ' : 'Security & Audit Logs'}
         </a>
+
+        <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+          <a href="javascript:void(0)" onclick="window.confirmPurgeTestData()" class="nav-item" style="color:#ef4444; font-weight:700;">
+            <span>🗑️</span> ${isBn ? 'টেস্ট ডেটা রিসেট' : 'Purge Test Data'}
+          </a>
+        </div>
       </div>
       <div class="sidebar-footer">
         <div class="user-mini-profile">
@@ -817,6 +873,30 @@ const UI = {
     this.initFloatingAIAssistant();
     this.mountLanguageSwitcher();
     this.applyPortalTranslations();
+  },
+
+  confirmPurgeTestData: async function() {
+    const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+    const promptMsg = isBn 
+      ? '⚠️ জরুরি সতর্কবার্তা!\n\nএটি সমস্ত টেস্ট গ্রাহক (Customers), ট্রানজ্যাকশন, ডিপোজিট, উইথড্রয়াল, সার্ভিস রিকোয়েস্ট ও কেওয়াইসি ডকুমেন্ট স্থায়ীভাবে মুছে ফেলবে।\n\nঅ্যাডমিন অ্যাকাউন্ট ও সার্ভিস ক্যাটালগ অক্ষুণ্ণ থাকবে।\n\nআপনি কি নিশ্চিত? নিশ্চিত করতে "RESET" টাইপ করুন:'
+      : '⚠️ Critical Warning!\n\nThis will permanently delete all test customers, transactions, deposits, withdrawals, service requests, and KYC documents.\n\nAdmin accounts and the service catalog will be preserved.\n\nType "RESET" to confirm:';
+
+    const confirmation = prompt(promptMsg);
+    if (!confirmation || confirmation.trim().toUpperCase() !== 'RESET') {
+      if (confirmation !== null) {
+        window.showToast(isBn ? 'সঠিক কোড ("RESET") টাইপ না করায় অপারেশন বাতিল হয়েছে।' : 'Operation canceled: "RESET" was not entered.', 'info');
+      }
+      return;
+    }
+
+    try {
+      window.showToast(isBn ? '⏳ টেস্ট ডেটা মোছা হচ্ছে, অপেক্ষা করুন...' : '⏳ Purging all test data...', 'info');
+      const res = await window.api.post('/api/admin/system/reset-data');
+      alert(res.message || (isBn ? '✅ সকল টেস্ট ডেটা সফলভাবে ডিলিট করা হয়েছে!' : '✅ All test data has been successfully purged!'));
+      window.location.reload();
+    } catch (err) {
+      window.showToast(err.message || 'ডেটা রিসেট করতে সমস্যা হয়েছে।', 'error');
+    }
   },
 
   async updateNotificationBadge() {
@@ -1175,6 +1255,11 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
 };
 
 window.UI = UI;
+window.confirmPurgeTestData = function() {
+  if (window.UI && typeof window.UI.confirmPurgeTestData === 'function') {
+    window.UI.confirmPurgeTestData();
+  }
+};
 
 // Automatically initialize Floating AI Assistant & Language Switcher on every page
 if (typeof document !== 'undefined') {

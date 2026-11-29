@@ -92,7 +92,7 @@
             </div>
 
             <div id="correctionAlert" style="display:none;" class="ai-warning-box">
-              <strong>?? Action Required by Bank Officer:</strong>
+              <strong>⚠️ Action Required by Bank Officer:</strong>
               <div id="correctionRemarks" style="margin-top:4px;"></div>
             </div>
           </div>
@@ -147,7 +147,7 @@
           </div>
 
           <div style="font-size:0.82rem; background:var(--info-bg); padding:10px; border-radius:var(--radius-sm); color:var(--navy);">
-            ?? Your document will be securely stored in protected cloud storage and automatically analyzed by our AI verification assistant.
+            🔒 Your document will be securely stored in protected cloud storage and automatically analyzed by our AI verification assistant.
           </div>
         </div>
         <div class="modal-footer">
@@ -238,11 +238,11 @@
               </div>
               <div style="display:flex; gap:8px;">
                 <button onclick="previewDocument(${uploaded.id})" class="btn btn-secondary btn-sm">
-                  ?? View Document
+                  👁️ View Document
                 </button>
                 ${(isEditable && (uploaded.verification_status === 'Rejected' || requestStatus === 'Correction Required')) ? `
                   <button onclick="openReplaceModal(${uploaded.id}, '${r.document_name}')" class="btn btn-warning btn-sm">
-                    ?? Replace File
+                    🔄 Replace File
                   </button>
                 ` : ''}
               </div>

@@ -169,6 +169,26 @@
                 🖨️ ক্লোজার কনফার্মেশন প্রিন্ট / ডাউনলোড
               </button>
             </div>
+
+            <!-- Re-open / Open New Account with Same Customer ID -->
+            <div style="margin-top:28px; padding:20px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; max-width:620px; margin-left:auto; margin-right:auto; text-align:left;">
+              <h4 style="margin:0 0 8px 0; font-size:1rem; color:#0f172a; font-weight:700;">
+                🔄 একই গ্রাহক আইডিতে নতুন অ্যাকাউন্ট খুলুন (Open New Account with Same Customer ID)
+              </h4>
+              <p style="margin:0 0 14px 0; font-size:0.85rem; color:#64748b; line-height:1.5;">
+                আপনার ইউনিক গ্রাহক রেফারেন্স (<strong id="closedCustRefDisplay">CUST-xxxx</strong>) এবং পূর্বে যাচাইকৃত কেওয়াইসি প্রোফাইল অপরিবর্তিত থাকবে। শুধুমাত্র নতুন লেনদেনের জন্য একটি সক্রিয় অ্যাকাউন্ট নম্বর প্রদান করা হবে।
+              </p>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <select id="reopenAccountType" class="form-control" style="max-width:220px;">
+                  <option value="Savings">Savings Account (সঞ্চয়ী)</option>
+                  <option value="Current">Current Account (চলতি)</option>
+                  <option value="Student">Student Account (শিক্ষার্থী)</option>
+                </select>
+                <button onclick="reopenAccount()" id="btnReopenAccount" class="btn btn-primary" style="background:#0284c7; border-color:#0284c7; font-weight:700;">
+                  🔄 নতুন অ্যাকাউন্ট চালু করুন
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -344,6 +364,8 @@
           statusBadge.className = 'badge badge-rejected';
           document.getElementById('closedCertificateContainer').style.display = 'block';
           document.getElementById('closureFormCard').style.display = 'none';
+          const refEl = document.getElementById('closedCustRefDisplay');
+          if (refEl) refEl.innerText = user.customer_reference || currentCustomer.customer_reference || 'N/A';
         } else {
           statusBadge.innerText = 'Account Active';
           statusBadge.className = 'badge badge-approved';
@@ -514,6 +536,41 @@
 
     function printClosureCertificate() {
       window.print();
+    }
+
+    async function reopenAccount() {
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+      if (!confirm(isBn ? 'আপনি কি একই কাস্টমার আইডিতে একটি নতুন অ্যাকাউন্ট খুলতে চান?' : 'Are you sure you want to open a new account with your existing customer ID?')) {
+        return;
+      }
+      const btn = document.getElementById('btnReopenAccount');
+      const account_type = document.getElementById('reopenAccountType').value;
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.innerText = isBn ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'Creating account...';
+        }
+        const res = await window.api.post('/api/account-closure/reopen', { account_type });
+        window.showToast(res.message || (isBn ? 'নতুন অ্যাকাউন্ট সফলভাবে সক্রিয় হয়েছে!' : 'New account activated successfully!'), 'success');
+        
+        // Update user session with new account number
+        const currentUser = window.Auth.getUser();
+        if (currentUser && res.customer) {
+          currentUser.account_number = res.customer.account_number;
+          currentUser.account_operational_status = res.customer.account_operational_status;
+          localStorage.setItem('smart_bank_user', JSON.stringify(currentUser));
+        }
+
+        setTimeout(() => {
+          window.location.href = '/customer/dashboard.html';
+        }, 1200);
+      } catch (err) {
+        window.showToast(err.message || 'অ্যাকাউন্ট পুনরায় খুলতে সমস্যা হয়েছে।', 'error');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = isBn ? '🔄 নতুন অ্যাকাউন্ট চালু করুন' : '🔄 Open New Account';
+        }
+      }
     }
 
     loadAccountData();

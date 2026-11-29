@@ -36,6 +36,7 @@ router.use(authenticateToken);
 
 // Customer endpoints
 router.post('/', closureUploadFields, closureController.submitClosureRequest);
+router.post('/reopen', closureController.reopenAccount);
 router.get('/my', closureController.getMyClosureRequests);
 router.get('/:id', closureController.getClosureRequestById);
 

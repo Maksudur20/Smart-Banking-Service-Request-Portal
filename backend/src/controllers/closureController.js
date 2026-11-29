@@ -635,6 +635,115 @@ async function adminUpdateFeeSchedule(req, res, next) {
   }
 }
 
+/**
+ * Customer: Re-open Account after closure
+ * Keeps the customer's unique customer_reference intact and assigns a fresh active account number
+ */
+async function reopenAccount(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const userId = req.user.id;
+    const { account_type } = req.body;
+
+    const custRes = await client.query(
+      `SELECT c.*, u.full_name, u.email 
+       FROM customers c 
+       JOIN users u ON u.id = c.user_id 
+       WHERE c.user_id = $1`,
+      [userId]
+    );
+
+    if (custRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+    }
+
+    const customer = custRes.rows[0];
+
+    if (customer.account_operational_status !== 'Closed') {
+      return res.status(400).json({
+        success: false,
+        message: 'শুধুমাত্র বন্ধ (Closed) থাকা অ্যাকাউন্ট পুনরায় সক্রিয় করা সম্ভব।'
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // Generate new unique 10-digit account number (starting with 2026)
+    let newAccNum;
+    let isUnique = false;
+    while (!isUnique) {
+      newAccNum = `2026${Math.floor(100000 + Math.random() * 900000)}`;
+      const existing = await client.query('SELECT id FROM customers WHERE account_number = $1', [newAccNum]);
+      if (existing.rows.length === 0) isUnique = true;
+    }
+
+    const chosenAccountType = account_type || customer.account_type || 'Savings';
+
+    // Update customer: Keep customer_reference, update account_number, balance 0, operational status Active
+    const updatedCustRes = await client.query(
+      `UPDATE customers
+       SET account_number = $1,
+           account_type = $2,
+           account_operational_status = 'Active',
+           balance = 0.00,
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING *`,
+      [newAccNum, chosenAccountType, customer.id]
+    );
+
+    const updatedCustomer = updatedCustRes.rows[0];
+
+    // Notification
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message)
+       VALUES ($1, $2, $3)`,
+      [
+        userId,
+        'অ্যাকাউন্ট সফলভাবে পুনরায় সক্রিয় হয়েছে',
+        `অভিনন্দন! আপনার নতুন ${chosenAccountType} অ্যাকাউন্ট (নম্বর: ${newAccNum}) সফলভাবে চালু করা হয়েছে। আপনার পূর্বের ইউনিক গ্রাহক আইডি (${customer.customer_reference}) অপরিবর্তিত রয়েছে।`
+      ]
+    );
+
+    // Audit Log
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'ACCOUNT_REOPENED', 'customers', $2, $3, $4)`,
+      [
+        userId,
+        String(customer.id),
+        JSON.stringify({
+          previous_account_number: customer.account_number,
+          new_account_number: newAccNum,
+          customer_reference: customer.customer_reference,
+          account_type: chosenAccountType
+        }),
+        req.ip || '127.0.0.1'
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'আপনার নতুন অ্যাকাউন্ট সফলভাবে চালু করা হয়েছে। আপনার পূর্বের ইউনিক গ্রাহক আইডি অপরিবর্তিত রয়েছে।',
+      customer: {
+        customer_id: updatedCustomer.id,
+        customer_reference: updatedCustomer.customer_reference,
+        account_number: updatedCustomer.account_number,
+        account_type: updatedCustomer.account_type,
+        account_operational_status: updatedCustomer.account_operational_status,
+        balance: 0.00
+      }
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   submitClosureRequest,
   getMyClosureRequests,
@@ -643,6 +752,7 @@ module.exports = {
   adminUpdateChecklist,
   adminDecideClosure,
   getFeeSchedules,
-  adminUpdateFeeSchedule
+  adminUpdateFeeSchedule,
+  reopenAccount
 };
 

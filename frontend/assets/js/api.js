@@ -62,15 +62,16 @@ class ApiClient {
 
       if (response.status === 401) {
         const isEn = (localStorage.getItem('smartbank_portal_lang') === 'en');
-        if (endpoint.includes('/auth/login')) {
+        if (endpoint.includes('/auth/login') || endpoint.includes('/auth/verify-otp')) {
           let errData = {};
           try { errData = await response.json(); } catch (e) {}
-          throw new Error(errData.message || (isEn ? 'Invalid email or password.' : 'ভুল ইমেইল বা পাসওয়ার্ড।'));
+          throw new Error(errData.message || (isEn ? 'Invalid credentials or verification code.' : 'ভুল তথ্য বা ওটিপি কোড।'));
         }
         this.clearSession();
         // Redirect to login if on protected page
-        if (!window.location.pathname.includes('login') && !window.location.pathname.includes('register')) {
-          window.location.href = window.location.pathname.includes('/admin/') ? '/admin-login.html' : '/login.html';
+        const path = window.location.pathname;
+        if (!path.includes('login') && !path.includes('register') && path !== '/' && !path.endsWith('index.html')) {
+          window.location.replace(path.includes('/admin/') ? '/admin-login.html' : '/login.html');
         }
         throw new Error(isEn ? 'Session expired. Please log in again.' : 'সেশন মেয়াদোত্তীর্ণ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।');
       }

@@ -287,6 +287,22 @@
       if (!banner) return;
 
       const isBn = window.UI ? window.UI.getLanguage() === 'bn' : true;
+
+      if (currentCustomer && currentCustomer.account_operational_status === 'Closed') {
+        badge.className = 'badge badge-rejected';
+        badge.innerText = isBn ? 'অ্যাকাউন্ট বন্ধ (Closed)' : 'Account Closed';
+        banner.innerHTML = `
+          <div class="kyc-banner rejected" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <strong>${isBn ? '🏛️ আপনার এই ব্যাংক অ্যাকাউন্টটি বন্ধ (Closed) রয়েছে' : '🏛️ This bank account is officially Closed'}</strong><br>
+              <span style="font-size:0.85rem;">${isBn ? `আপনার গ্রাহক আইডি (${currentCustomer.customer_reference || '-'}) সংরক্ষিত রয়েছে। আপনি চাইলে একই কাস্টমার আইডিতে নতুন একটি অ্যাকাউন্ট চালু করতে পারেন।` : `Your customer ID (${currentCustomer.customer_reference || '-'}) is preserved. You can re-open an account under this ID anytime.`}</span>
+            </div>
+            <a href="/customer/account-closure.html" class="btn btn-primary btn-sm" style="background:#0284c7; border:none; font-weight:700;">${isBn ? '🔄 নতুন অ্যাকাউন্ট চালু করুন' : '🔄 Re-open Account'}</a>
+          </div>
+        `;
+        return;
+      }
+
       const normStatus = String(status || '').trim().toLowerCase();
 
       if (normStatus === 'approved') {

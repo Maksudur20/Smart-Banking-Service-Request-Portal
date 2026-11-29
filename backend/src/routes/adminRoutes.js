@@ -13,6 +13,7 @@ router.get('/customers', adminController.getCustomers);
 router.get('/requests', adminController.getAdminRequests);
 router.get('/requests/:requestId', adminController.getAdminRequestDetails);
 router.post('/requests/:requestId/decision', adminController.makeDecision);
+router.post('/system/reset-data', adminController.resetAllTestData);
 
 module.exports = router;
 

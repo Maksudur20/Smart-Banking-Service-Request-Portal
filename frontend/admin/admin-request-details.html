@@ -52,7 +52,7 @@
               </p>
             </div>
             <button onclick="generateAISummary()" id="aiSummaryBtn" class="btn btn-secondary btn-sm" style="border-color:var(--purple); color:var(--purple); font-weight:700;">
-              ? Generate AI Summary
+              ✨ Generate AI Summary
             </button>
           </div>
         </div>
@@ -122,13 +122,16 @@
 
                 <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
                   <button onclick="submitDecision('APPROVE')" id="btnApprove" class="btn btn-success btn-block">
-                    ? Approve Application
+                    ✅ Approve Application
+                  </button>
+                  <button onclick="submitDecision('DELIVER')" id="btnDeliver" class="btn btn-primary btn-block" style="background:#0284c7; border-color:#0284c7; display:none;">
+                    📦 Mark as Delivered (Send Delivery Email)
                   </button>
                   <button onclick="submitDecision('CORRECTION_REQUIRED')" id="btnCorrection" class="btn btn-warning btn-block">
-                    ?? Request Document Correction
+                    ⚠️ Request Document Correction
                   </button>
                   <button onclick="submitDecision('REJECT')" id="btnReject" class="btn btn-danger btn-block">
-                    ? Reject Application
+                    ❌ Reject Application
                   </button>
                 </div>
               </div>
@@ -169,6 +172,16 @@
         document.getElementById('cSubject').innerText = r.subject;
         document.getElementById('cDetails').innerText = r.details || 'None provided.';
 
+        const isPhysical = ['CHEQUE_BOOK', 'CARD_NEW', 'CARD_REPLACE'].includes(r.service_code) || (r.service_name && (r.service_name.includes('Card') || r.service_name.includes('Cheque')));
+        const btnDeliver = document.getElementById('btnDeliver');
+        if (btnDeliver) {
+          if (isPhysical && r.status !== 'Delivered' && r.status !== 'Rejected') {
+            btnDeliver.style.display = 'block';
+          } else {
+            btnDeliver.style.display = 'none';
+          }
+        }
+
         renderEvidence(docs);
       } catch (err) {
         window.showToast('Failed to load request details.', 'error');
@@ -193,14 +206,14 @@
               </div>
             </div>
             <button onclick="previewDoc(${d.id})" class="btn btn-secondary btn-sm">
-              ?? Inspect File in New Tab
+              🔍 Inspect File in New Tab
             </button>
           </div>
 
           <!-- AI Assistant Output Card -->
           <div class="ai-review-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span class="ai-badge">?? AI Analysis Report</span>
+              <span class="ai-badge">🤖 AI Analysis Report</span>
               <span style="font-size:0.75rem; color:var(--text-muted);">Model: <code>${d.model_id || 'vision-agent'}</code></span>
             </div>
 
@@ -281,7 +294,7 @@
         window.showToast('Failed to generate summary.', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerText = '? Re-generate AI Summary';
+        btn.innerText = '✨ Re-generate AI Summary';
       }
     }
 

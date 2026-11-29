@@ -15,8 +15,43 @@ const Auth = {
     return window.api ? window.api.getUser() : JSON.parse(localStorage.getItem('smart_bank_user') || 'null');
   },
 
+  isTokenExpired(token) {
+    if (!token) return true;
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return true;
+      const base64Url = parts[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      const payload = JSON.parse(jsonPayload);
+      if (!payload.exp) return false;
+      return payload.exp * 1000 <= Date.now();
+    } catch (e) {
+      return true;
+    }
+  },
+
+  clearSessionOnly() {
+    if (window.api) {
+      window.api.clearSession();
+    } else {
+      localStorage.removeItem('smart_bank_token');
+      localStorage.removeItem('smart_bank_user');
+    }
+    try { sessionStorage.clear(); } catch (e) {}
+  },
+
   isLoggedIn() {
-    return Boolean(this.getToken() && this.getUser());
+    const token = this.getToken();
+    const user = this.getUser();
+    if (!token || !user) return false;
+    if (this.isTokenExpired(token)) {
+      this.clearSessionOnly();
+      return false;
+    }
+    return true;
   },
 
   isAdmin() {

@@ -13,7 +13,7 @@
     <div class="main-wrapper">
       <header class="top-navbar">
         <div class="top-nav-left">
-          <h1 class="page-heading">Service Request Review Queue</h1>
+          <h1 class="page-heading" data-bn="সার্ভিস রিকোয়েস্ট রিভিউ কিউ" data-en="Service Request Review Queue">সার্ভিস রিকোয়েস্ট রিভিউ কিউ</h1>
         </div>
       </header>
 
@@ -21,8 +21,8 @@
         <div class="card">
           <div class="card-header" style="flex-wrap:wrap; gap:16px;">
             <div>
-              <h3 class="card-title">All Customer Applications</h3>
-              <p class="card-subtitle">Filter by application status or search by customer name / reference</p>
+              <h3 class="card-title" data-bn="সকল গ্রাহক আবেদন" data-en="All Customer Applications">All Customer Applications</h3>
+              <p class="card-subtitle" data-bn="আবেদনের অবস্থা অনুযায়ী ফিল্টার করুন বা গ্রাহকের নাম দিয়ে খুঁজুন" data-en="Filter by application status or search by customer name / reference">Filter by application status or search by customer name / reference</p>
             </div>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
               <input type="text" id="searchInput" class="form-control" placeholder="Search customer or #..." style="width:200px; padding:6px 12px; font-size:0.85rem;">
@@ -44,14 +44,14 @@
             <table class="table">
               <thead>
                 <tr>
-                  <th>Request #</th>
-                  <th>Customer Name</th>
-                  <th>Customer Ref</th>
-                  <th>Service</th>
-                  <th>Submitted Date</th>
-                  <th>Documents</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th data-bn="রিকোয়েস্ট #" data-en="Request #">Request #</th>
+                  <th data-bn="গ্রাহকের নাম" data-en="Customer Name">Customer Name</th>
+                  <th data-bn="রেফারেন্স" data-en="Customer Ref">Customer Ref</th>
+                  <th data-bn="সেবা" data-en="Service">Service</th>
+                  <th data-bn="আবেদনের তারিখ" data-en="Submitted Date">Submitted Date</th>
+                  <th data-bn="ডকুমেন্ট" data-en="Documents">Documents</th>
+                  <th data-bn="স্ট্যাটাস" data-en="Status">Status</th>
+                  <th data-bn="অ্যাকশন" data-en="Action">Action</th>
                 </tr>
               </thead>
               <tbody id="adminRequestsBody">
@@ -85,8 +85,11 @@
         const list = res.requests || [];
         const tbody = document.getElementById('adminRequestsBody');
 
+        const lang = window.UI ? window.UI.getLanguage() : 'bn';
+        const isBn = lang === 'bn';
+
         if (list.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:var(--text-muted);">No requests found matching criteria.</td></tr>';
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:32px; color:var(--text-muted);">${isBn ? 'কোনো আবেদন পাওয়া যায়নি।' : 'No requests found matching criteria.'}</td></tr>`;
           return;
         }
 
@@ -98,17 +101,18 @@
             <td><strong style="color:#0369a1;">${r.service_name}</strong></td>
             <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${window.UI.formatDateTime(r.created_at)}</td>
             <td>
-              <span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;">📂 ${r.document_count} files</span>
+              <span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;">📂 ${r.document_count} ${isBn ? 'টি ফাইল' : 'files'}</span>
               ${r.ai_validated_count > 0 ? `<span class="badge badge-ai-validation" title="AI Scanned">🤖 ${r.ai_validated_count} AI</span>` : ''}
             </td>
             <td>${window.UI.renderStatusBadge(r.status)}</td>
             <td>
               <a href="/admin/admin-request-details.html?id=${r.id}" class="table-action-btn primary">
-                যাচাই ও সিদ্ধান্ত &rarr;
+                ${isBn ? 'যাচাই ও সিদ্ধান্ত &rarr;' : 'Review & Decide &rarr;'}
               </a>
             </td>
           </tr>
         `).join('');
+        if (window.UI) window.UI.applyPortalTranslations();
       } catch (err) {
         window.showToast('Failed to load request queue.', 'error');
       }

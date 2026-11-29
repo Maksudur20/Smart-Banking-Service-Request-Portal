@@ -2,6 +2,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
+const emailService = require('../services/emailService');
+
+const activeAdminOTPs = new Map(); // Store temporary OTPs for admin 2FA: email -> { otp, expiresAt, user }
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_banking_portal_2026_dev_mode';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
@@ -308,7 +311,35 @@ async function login(req, res, next) {
       });
     }
 
-    // Generate JWT
+    // Admin 2FA Requirement: Send 6-digit OTP to Admin Email
+    if (user.role === 'ADMIN') {
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+      activeAdminOTPs.set(user.email.toLowerCase(), {
+        otp,
+        expiresAt,
+        user
+      });
+
+      let devOtp = otp;
+      try {
+        const mailRes = await emailService.sendAdminLoginOTP(user.email, otp);
+        if (mailRes && mailRes.dev_otp) devOtp = mailRes.dev_otp;
+      } catch (mailErr) {
+        console.error('[Admin OTP Email Error]:', mailErr.message);
+      }
+
+      return res.json({
+        success: true,
+        require_otp: true,
+        email: user.email,
+        message: 'নিরাপত্তা কোড (OTP) আপনার অ্যাডমিন ইমেইলে পাঠানো হয়েছে। অনুগ্রহ করে ৬ ডিজিটের কোডটি প্রদান করুন।',
+        dev_otp: devOtp
+      });
+    }
+
+    // Generate JWT (For Customer Login)
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
       JWT_SECRET,
@@ -353,6 +384,86 @@ async function login(req, res, next) {
         staff_reference: user.staff_reference,
         department: user.department,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Verify Admin 2FA Email OTP
+ */
+async function verifyAdminOTP(req, res, next) {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'অনুগ্রহ করে ইমেইল এবং ৬-ডিজিটের ওটিপি (OTP) কোড প্রদান করুন।'
+      });
+    }
+
+    const record = activeAdminOTPs.get(email.toLowerCase().trim());
+    if (!record) {
+      return res.status(400).json({
+        success: false,
+        message: 'ওটিপি সেশনের মেয়াদ শেষ হয়েছে অথবা পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করুন।'
+      });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      activeAdminOTPs.delete(email.toLowerCase().trim());
+      return res.status(400).json({
+        success: false,
+        message: 'ওটিপি কোডের মেয়াদ উত্তীর্ণ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।'
+      });
+    }
+
+    if (record.otp !== String(otp).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'ভুল ওটিপি কোড। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।'
+      });
+    }
+
+    // OTP Validated! Clean up OTP record
+    activeAdminOTPs.delete(email.toLowerCase().trim());
+    const user = record.user;
+
+    // Generate JWT
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    // Record audit log
+    await db.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address, user_agent)
+       VALUES ($1, 'ADMIN_2FA_LOGIN_SUCCESS', 'users', $2, $3, $4, $5)`,
+      [
+        user.id,
+        String(user.id),
+        JSON.stringify({ role: user.role, email: user.email, auth_method: 'EMAIL_OTP_2FA' }),
+        req.ip || '127.0.0.1',
+        req.headers['user-agent'] || 'Unknown'
+      ]
+    );
+
+    res.json({
+      success: true,
+      message: 'অ্যাডমিন ২-স্টেপ ভেরিফিকেশন সফল হয়েছে!',
+      token,
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        admin_id: user.admin_id,
+        staff_reference: user.staff_reference,
+        department: user.department
+      }
     });
   } catch (err) {
     next(err);
@@ -427,6 +538,7 @@ async function logout(req, res) {
 module.exports = {
   register,
   login,
+  verifyAdminOTP,
   getMe,
   updateProfile,
   logout,
