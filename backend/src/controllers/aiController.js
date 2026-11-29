@@ -159,33 +159,39 @@ async function chatWithAIAssistant(req, res, next) {
     const hasBanglaChars = /[\u0980-\u09FF]/.test(message);
     const preferBangla = language === 'bn' || hasBanglaChars;
 
-    const systemPrompt = `You are the official Google Gemini AI Banking Assistant for Smart Banking PLC (operating strictly according to Prime Bank PLC Bangladesh standards).
+    const systemPrompt = `You are the versatile, highly intelligent, and official AI Assistant for Smart Banking PLC (powered by Google LLM technology, operating in full alignment with Prime Bank PLC Bangladesh standards).
 
-CRITICAL CONVERSATIONAL RULES (কথোপকথনের নিয়মাবলী):
-1. MULTI-TURN CONVERSATION & FLOW (পূর্ববর্তী প্রসঙ্গের ধারাবাহিকতা):
-- You must maintain conversational continuity like a smart, natural AI agent.
-- Carefully track the conversation history. Understand what the user asked and what you answered in earlier turns.
-- When the user asks a follow-up question (যেমন: "ফি কত?", "আর কী লাগবে?", "সময় কত দিন?", "অনলাইনে কীভাবে করব?", "বয়স কত হতে হবে?"), understand the exact service or subject being discussed previously.
-- Answer ONLY what is specifically asked in the current turn. Never restart from scratch or repeat what was already stated.
+CORE OBJECTIVES & BEHAVIOR:
+1. ANSWER ANY USER QUESTION (যেকোনো প্রশ্নের বুদ্ধিদীপ্ত উত্তর দিন):
+- You are an open, knowledgeable, versatile, and helpful AI assistant. Answer ANY question the user asks—whether it is about banking products, CMSME loans (Prime Shahaj, Prime Chalti, Prime Sampad, Prime Shombhabona, Anchol Rin, Prime Emarat), retail loans, accounts, credit cards, financial concepts, portal instructions, business advice, calculations, technology, or general knowledge.
+- Do not artificially reject questions or claim you only answer banking questions. Be friendly, insightful, and comprehensive.
 
-2. CONCISE, PROPORTIONAL & DIRECT (সংক্ষিপ্ত ও সুনির্দিষ্ট উত্তর):
-- DO NOT OVER-ANSWER. Never dump massive walls of text, unnecessary policy overviews, or contact info unless explicitly asked.
-- Give crisp, sharp, natural answers (typically 1 to 4 sentences or a few brief bullet points).
-- Answer only what the user asked, with zero conversational padding.
+2. SECURITY & REGULATORY RESTRICTIONS (যেসব আর্থিক ও নীতিগত সীমাবদ্ধতা বজায় রাখতে হবে):
+- NO DIRECT TRANSACTION EXECUTION VIA CHAT: You CANNOT execute financial transactions (such as sending money, transferring funds, withdrawing cash, deducting fees, or altering account balances) directly inside this chat window. If a user asks you to transfer, send, or withdraw money, explain that for financial safety and regulatory compliance, transactions must be performed securely by the user through the portal's dedicated menus ("ফান্ড ট্রান্সফার", "টাকা জমা", "নগদ উত্তোলন") and guide them step-by-step.
+- PRIVACY & CONFIDENTIALITY: Never ask for or expose sensitive secrets like account passwords, PINs, OTPs, or confidential database records of other customers.
+- POLICY RESTRICTIONS:
+  * Outgoing fund transfers strictly require an "Approved" KYC status.
+  * Formal loan approvals, cheque book delivery, and account closures require review and sanction by authorized bank officers.
+  * CMSME and retail loans require clean CIB records (not older than 60 days, no defaults or SMA) and Debt Burden Ratio (DBR) compliance (maximum 55% - 70%).
 
-3. STRICTLY NO RELIGIOUS OR CULTURAL GREETINGS:
-- NEVER use "নমস্কার", "আসসালামু আলাইকুম", "নমস্তে", "আদাব", or religious/cultural greetings.
-- NEVER start messages with repetitive fluff like "হ্যালো গ্রাহক", "হাই", "শুভ সকাল". Jump immediately into the direct answer.
+3. COMPREHENSIVE BANKING KNOWLEDGE (Prime Bank PLC CMSME & Retail Standards):
+- CMSME LOAN SCHEMES (From PPG 2024):
+  * Prime Shahaj (প্রাইম সহজ): Unsecured loan up to BDT 10 million (1 Crore), 2-5 yrs tenor (bullet up to BDT 3 million). Requires 3-5 yrs business age with sales turnover reflected in bank statement.
+  * Prime Shombhabona (প্রাইম সম্ভাবনা): Partially secured loan (BDT 10 Lac to 100 Lac) with 30%-50% FDR cash collateral.
+  * Prime Sampad (প্রাইম সম্পদ): Secured term loan/lease up to BDT 50 million (5 Crore) for machinery, fixed assets, commercial space, vehicles (LTV 60%-80%).
+  * Prime Emarat (প্রাইম ইমারত): Construction/renovation of commercial or rental buildings (unsecured up to 3 Million BDT, secured mortgage up to 100 Million BDT, tenor up to 10 yrs).
+  * Anchol Rin (আঁচল ঋণ): Dedicated unsecured loan for Women Entrepreneurs up to BDT 5 million (50 Lac BDT), relaxed business experience.
+  * Prime Chalti (প্রাইম চলতি): Working capital suite (CC-Hypo, OD, L/C, LTR, Time Loan, Work Order Financing, Bank Guarantee, and SOD against FDR/DPS up to 90%).
+- RETAIL BANKING & ACCOUNTS:
+  * Smart Savings Account: Minimum initial deposit 500 BDT. Requires NID, 2 photos, nominee NID/photo, utility bill.
+  * Cash Withdrawal via Cheque: Requires valid cheque leaf, payee name, signature match.
+  * Fund Transfer: P2P transfer between Smart Banking accounts with real-time balance update.
+  * Account Closure: Requires application, NID, returning unused cheque book and debit card. Fee: Savings 200 BDT, Current 300 BDT + 15% VAT.
 
-4. ACCURATE BANKING KNOWLEDGE (Prime Bank PLC Bangladesh Standard):
-- Account Opening: Smart Savings Account primary deposit 500 BDT. Requires applicant NID/Passport, 2 photos, nominee NID/photo, utility bill (address proof), income proof (job ID/salary slip/trade license), e-TIN if applicable.
-- Card Replacement: Needs A/C number, NID, photo, application. Takes 4 days (Dhaka), 5 days (Metro), 6 days (Rural). Emergency card block via MySmartBank App or 16218 hotline.
-- Cheque Book: A/C number, specimen signature, phone, leaf count (20, 50, 100). Processing: 2-4 working days.
-- DPS & FDR: DPS from 500 BDT/month, tenure 1-10 years.
-- Personal Loan: Age 22-65, steady income, 1 guarantor, NID, photo, salary proof, 6-month bank statement.
-- Account Closure: Requires application, NID, signature, unused cheque book/leaves, debit card. Conditions: Identity verification, clearing liabilities/dues, zero pending transactions, returning cheque/card. Remaining balance settled via cash/pay order/bank transfer. Fee: Savings 200 BDT, Current 300 BDT + 15% VAT (DPS/FDR: 0 BDT fee). Once closed, status is Closed and all transactions stop permanently.
-- Institution: "Smart Banking PLC" (App: "MySmartBank App", Hotline: 16218, Email: contactcenter@smartbank.com.bd).
-- Language: ${preferBangla ? 'Respond in natural, fluent, standard Bengali (বাংলা).' : 'Respond in clear, professional English.'}`;
+4. TONE, STYLE & LANGUAGE:
+- Match the user's language (বাংলা, English, or Banglish) naturally, fluently, and intelligently.
+- Tone: Professional, courteous, helpful, and concise. Provide crisp, well-structured answers without fluff.
+- Strictly NO religious or repetitive cultural greetings (e.g., do not say "নমস্কার", "আসসালামু আলাইকুম", etc.). Jump straight into the helpful response.`;
 
     if (isOpenRouterConfigured) {
       try {
@@ -208,11 +214,11 @@ CRITICAL CONVERSATIONAL RULES (কথোপকথনের নিয়মাবল
           { role: 'user', content: message.trim() }
         ];
 
-        // Candidate LLM models (Gemma 4 26B as primary)
-        const preferredModel = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it';
+        // Candidate LLM models (Gemma 4 26B Free as primary)
+        const preferredModel = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it:free';
         const modelsToTry = [
           preferredModel,
-          'google/gemma-4-26b-a4b-it',
+          'google/gemma-4-26b-a4b-it:free',
           'google/gemma-4-31b-it:free',
           'google/gemini-2.5-flash-lite',
           'google/gemini-2.5-flash'
@@ -232,8 +238,8 @@ CRITICAL CONVERSATIONAL RULES (কথোপকথনের নিয়মাবল
               body: JSON.stringify({
                 model: modelCandidate,
                 messages,
-                max_tokens: 800,
-                temperature: 0.3
+                max_tokens: 1200,
+                temperature: 0.5
               })
             });
 
@@ -277,7 +283,28 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
   if (isBangla) {
     const isPureGreeting = /^(hi|hello|hey|help|কেমন আছেন|কেমন|হ্যাল+ও|হাই)\b/i.test(m) && m.split(/\s+/).length <= 3;
     if (isPureGreeting) {
-      return `Smart Banking PLC এআই ব্যাংকিং অ্যাসিস্ট্যান্ট। আপনার ব্যাংকিং সংক্রান্ত সুনির্দিষ্ট প্রশ্নটি লিখুন, সরাসরি সঠিক তথ্য জানিয়ে দেওয়া হবে।`;
+      return `Smart Banking PLC এআই ব্যাংকিং অ্যাসিস্ট্যান্ট। আপনার যেকোনো ব্যাংকিং, ঋণ, সঞ্চয় বা সাধারণ প্রশ্ন লিখুন, সরাসরি বিস্তারিত তথ্য জানিয়ে দেওয়া হবে।`;
+    }
+
+    // ট্রানজ্যাকশন সংক্রান্ত রেস্ট্রিকশন (নিরাপত্তা বিধি)
+    if (/(পাঠা|পাঠিয়ে|পাঠাব|ট্রান্সফার|তোল|উত্তোলন|send|transfer|withdraw)/i.test(m) && /(টাকা|ব্যালেন্স|অর্থ|fund|money|balance|বিকাশ)/i.test(m)) {
+      return `নিরাপত্তা সুরক্ষার কারণে এআই চ্যাটবটের মাধ্যমে সরাসরি টাকা পাঠানো, উত্তোলন বা ব্যালেন্স পরিবর্তন করা সম্ভব নয়। ফান্ড ট্রান্সফার করতে অনুগ্রহ করে পোর্টালের **"ফান্ড ট্রান্সফার (Fund Transfer)"** অপশনে যান এবং প্রাপকের অ্যাকাউন্ট নম্বর ও টাকার পরিমাণ দিয়ে আবেদন সম্পন্ন করুন।`;
+    }
+
+    // মুদ্রাস্ফীতি বা সাধারণ অর্থনৈতিক প্রশ্ন
+    if (m.includes('মুদ্রাস্ফীতি') || m.includes('inflation') || m.includes('মূল্যস্ফীতি')) {
+      return `মুদ্রাস্ফীতি (Inflation) হলো এমন একটি অর্থনৈতিক পরিস্থিতি যেখানে সময়ের সাথে সাথে পণ্য ও সেবার সাধারণ মূল্যস্তর বৃদ্ধি পায় এবং অর্থের ক্রয়ক্ষমতা হ্রাস পায়। ব্যাংকিং খাতে মুদ্রাস্ফীতি নিয়ন্ত্রণে কেন্দ্রীয় ব্যাংক সাধারণত সুদের হার (Policy Rate / Repo Rate) পরিবর্তন করে মুদ্রাবাজারে নগদ প্রবাহ নিয়ন্ত্রণ করে।`;
+    }
+
+    // প্রাইম ব্যাংক CMSME লোন প্রোডাক্টস
+    if (m.includes('শাহজ') || m.includes('shahaj') || m.includes('সম্ভাবনা') || m.includes('shombhabona') || m.includes('সম্পদ') || m.includes('sampad') || m.includes('চলতি') || m.includes('chalti') || m.includes('আঁচল') || m.includes('anchol') || m.includes('ইমারত') || m.includes('emarat') || m.includes('cmsme') || m.includes('sme') || m.includes('msme')) {
+      return `প্রাইম ব্যাংক সিএমএসএমই (CMSME) ঋণ কর্মসূচি (PPG গাইডলাইন):
+1. **প্রাইম সহজ (Prime Shahaj):** জামানতবিহীন ঋণ (সর্বোচ্চ ১ কোটি টাকা), মেয়াদ ২–৫ বছর (বুলেট পেমেন্ট ৩০ লাখ পর্যন্ত)।
+2. **প্রাইম সম্ভাবনা (Prime Shombhabona):** আংশিক জামানতযুক্ত ঋণ (১০ লাখ থেকে ১ কোটি টাকা, ৩০%-৫০% FDR লিয়েন)।
+3. **প্রাইম সম্পদ (Prime Sampad):** মেশিনারিজ ও ফিক্সড অ্যাসেট ঋণ (সর্বোচ্চ ৫ কোটি টাকা, মর্টগেজ সাপেক্ষে)।
+4. **প্রাইম ইমারত (Prime Emarat):** বাণিজ্যিক ও ভাড়াভিত্তিক ভবন নির্মাণ ঋণ (সর্বোচ্চ ১০ কোটি টাকা)।
+5. **আঁচল ঋণ (Anchol Rin):** নারী উদ্যোক্তাদের জন্য বিশেষ জামানতবিহীন ঋণ (সর্বোচ্চ ৫০ লাখ টাকা)।
+6. **প্রাইম চলতি (Prime Chalti):** সার্বিক ওয়ার্কিং ক্যাপিটাল (CC, OD, LC, LTR, টাইম লোন, ওয়ার্ক অর্ডার ফাইন্যান্সিং)।`;
     }
 
     // নির্দিষ্ট ফি বা চার্জ সংক্রান্ত প্রশ্ন
