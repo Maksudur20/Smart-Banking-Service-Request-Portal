@@ -763,30 +763,6 @@ const UI = {
     this.applyPortalTranslations();
   },
 
-  confirmPurgeTestData: async function() {
-    const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
-    const promptMsg = isBn 
-      ? '⚠️ জরুরি সতর্কবার্তা!\n\nএটি সমস্ত টেস্ট গ্রাহক (Customers), ট্রানজ্যাকশন, ডিপোজিট, উইথড্রয়াল, সার্ভিস রিকোয়েস্ট ও কেওয়াইসি ডকুমেন্ট স্থায়ীভাবে মুছে ফেলবে।\n\nঅ্যাডমিন অ্যাকাউন্ট ও সার্ভিস ক্যাটালগ অক্ষুণ্ণ থাকবে।\n\nআপনি কি নিশ্চিত? নিশ্চিত করতে "RESET" টাইপ করুন:'
-      : '⚠️ Critical Warning!\n\nThis will permanently delete all test customers, transactions, deposits, withdrawals, service requests, and KYC documents.\n\nAdmin accounts and the service catalog will be preserved.\n\nType "RESET" to confirm:';
-
-    const confirmation = prompt(promptMsg);
-    if (!confirmation || confirmation.trim().toUpperCase() !== 'RESET') {
-      if (confirmation !== null) {
-        window.showToast(isBn ? 'সঠিক কোড ("RESET") টাইপ না করায় অপারেশন বাতিল হয়েছে।' : 'Operation canceled: "RESET" was not entered.', 'info');
-      }
-      return;
-    }
-
-    try {
-      window.showToast(isBn ? '⏳ টেস্ট ডেটা মোছা হচ্ছে, অপেক্ষা করুন...' : '⏳ Purging all test data...', 'info');
-      const res = await window.api.post('/api/admin/system/reset-data');
-      alert(res.message || (isBn ? '✅ সকল টেস্ট ডেটা সফলভাবে ডিলিট করা হয়েছে!' : '✅ All test data has been successfully purged!'));
-      window.location.reload();
-    } catch (err) {
-      window.showToast(err.message || 'ডেটা রিসেট করতে সমস্যা হয়েছে।', 'error');
-    }
-  },
-
   /**
    * Renders Admin Sidebar into container with id="app-sidebar"
    */
@@ -848,6 +824,9 @@ const UI = {
         </a>
         <a href="/admin/admin-audit-logs.html" class="nav-item ${activePage === 'audit' ? 'active' : ''}">
           <span>🛡️</span> ${isBn ? 'নিরাপত্তা ও অডিট লগ' : 'Security & Audit Logs'}
+        </a>
+        <a href="javascript:void(0)" onclick="window.openChangePasswordModal()" class="nav-item">
+          <span>🔐</span> ${isBn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
         </a>
 
         <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
@@ -1251,10 +1230,283 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
     } catch (err) {
       typingDiv.innerHTML = `<span style="color:var(--danger);">${this.aiLang === 'bn' ? 'দুঃখিত, এআই সার্ভিসের সাথে সংযোগ করা যায়নি। আবার চেষ্টা করুন।' : 'Sorry, could not connect to AI service. Please try again.'}</span>`;
     }
+  },
+
+  /**
+   * Shared handler for submitting Change Password requests
+   */
+  async submitPasswordChange({ currentPassword, newPassword, confirmPassword, submitBtn, resetFormEl, onSuccess }) {
+    const isBn = this.getLanguage() === 'bn';
+
+    if (!currentPassword || !newPassword) {
+      window.showToast(isBn ? 'বর্তমান ও নতুন পাসওয়ার্ড উভয়ই লিখুন।' : 'Please enter both current and new password.', 'error');
+      return false;
+    }
+    if (newPassword.length < 6) {
+      window.showToast(isBn ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'New password must be at least 6 characters long.', 'error');
+      return false;
+    }
+    if (newPassword !== confirmPassword) {
+      window.showToast(isBn ? 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।' : 'New password and confirm password do not match.', 'error');
+      return false;
+    }
+
+    const origText = submitBtn ? submitBtn.innerHTML : '';
+    try {
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = isBn ? 'আপডেট হচ্ছে...' : 'Updating...';
+      }
+      const res = await window.api.post('/api/auth/change-password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+        confirm_password: confirmPassword
+      });
+      window.showToast(res.message || (isBn ? '✅ পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!' : '✅ Password changed successfully!'), 'success');
+      if (resetFormEl) resetFormEl.reset();
+      if (typeof onSuccess === 'function') onSuccess();
+      return true;
+    } catch (err) {
+      window.showToast(err.message || (isBn ? 'পাসওয়ার্ড পরিবর্তন ব্যর্থ হয়েছে।' : 'Failed to change password.'), 'error');
+      return false;
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origText;
+      }
+    }
+  },
+
+  /**
+   * Opens reusable Change Password modal (used across Admin & Customer pages)
+   */
+  openChangePasswordModal() {
+    const existing = document.getElementById('globalChangePasswordModal');
+    if (existing) existing.remove();
+
+    const isBn = this.getLanguage() === 'bn';
+    const overlay = document.createElement('div');
+    overlay.id = 'globalChangePasswordModal';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.innerHTML = `
+      <div style="background:#ffffff; border-radius:12px; width:100%; max-width:440px; box-shadow:0 20px 45px rgba(15,23,42,0.25); overflow:hidden;">
+        <div style="padding:18px 22px; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0; font-size:1.05rem; font-weight:700;">🔐 ${isBn ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change Account Password'}</h3>
+          <button type="button" id="closeChangePwdModalBtn" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
+        </div>
+        <form id="modalChangePwdForm" style="padding:22px;">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label required">${isBn ? 'বর্তমান পাসওয়ার্ড' : 'Current Password'}</label>
+            <input type="password" id="modalCurrPwd" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label required">${isBn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}</label>
+            <input type="password" id="modalNewPwd" class="form-control" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+          </div>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label class="form-label required">${isBn ? 'নতুন পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm New Password'}</label>
+            <input type="password" id="modalConfirmPwd" class="form-control" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+          </div>
+          <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <button type="button" id="cancelChangePwdBtn" class="btn btn-secondary">${isBn ? 'বাতিল' : 'Cancel'}</button>
+            <button type="submit" id="submitModalPwdBtn" class="btn btn-primary" style="background:#0284c7; font-weight:700;">
+              🔐 ${isBn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const closeModal = () => overlay.remove();
+    document.getElementById('closeChangePwdModalBtn').addEventListener('click', closeModal);
+    document.getElementById('cancelChangePwdBtn').addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal();
+    });
+
+    const form = document.getElementById('modalChangePwdForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await this.submitPasswordChange({
+        currentPassword: document.getElementById('modalCurrPwd').value,
+        newPassword: document.getElementById('modalNewPwd').value,
+        confirmPassword: document.getElementById('modalConfirmPwd').value,
+        submitBtn: document.getElementById('submitModalPwdBtn'),
+        resetFormEl: form,
+        onSuccess: closeModal
+      });
+    });
+  },
+
+  /**
+   * Shared Forgot / Reset Password flow via Email OTP for both login.html & admin-login.html
+   */
+  mountForgotPassword({ triggerId, loginContainerId, mountId, portal, prefillEmailInputId }) {
+    const trigger = document.getElementById(triggerId);
+    const loginContainer = document.getElementById(loginContainerId);
+    const mountEl = document.getElementById(mountId);
+    if (!trigger || !loginContainer || !mountEl) return;
+
+    const isBn = () => this.getLanguage() === 'bn';
+    let targetEmail = '';
+
+    const render = () => {
+      const bn = isBn();
+      mountEl.innerHTML = `
+        <div id="forgotStepEmail">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px; margin-bottom:16px;">
+            <div style="font-weight:700; color:#0f172a; font-size:0.95rem; margin-bottom:4px;">🔑 ${bn ? 'পাসওয়ার্ড পুনরুদ্ধার (Email OTP)' : 'Password Recovery (Email OTP)'}</div>
+            <div style="font-size:0.83rem; color:#64748b;">
+              ${bn ? 'আপনার নিবন্ধিত ইমেইল লিখুন — সেখানে ৬-ডিজিটের রিসেট ওটিপি কোড পাঠানো হবে।' : 'Enter your registered email address to receive a 6-digit password reset OTP.'}
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">${bn ? 'নিবন্ধিত ইমেইল' : 'Registered Email'}</label>
+            <input type="email" id="fpEmailInput" class="form-control" placeholder="user@example.com" required>
+          </div>
+          <button type="button" id="fpSendOtpBtn" class="btn btn-primary btn-block btn-lg" style="background:#0284c7; font-weight:700; margin-top:16px;">
+            📧 ${bn ? 'রিসেট ওটিপি পাঠান' : 'Send Reset OTP'}
+          </button>
+          <button type="button" id="fpBackFromEmailBtn" class="btn btn-secondary btn-block" style="margin-top:10px;">
+            &larr; ${bn ? 'লগইনে ফিরে যান' : 'Back to Sign In'}
+          </button>
+        </div>
+
+        <div id="forgotStepReset" style="display:none;">
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:14px; margin-bottom:16px; text-align:center;">
+            <div style="font-weight:700; color:#1e40af; font-size:0.93rem;">✉️ ${bn ? 'ইমেইল ওটিপি যাচাই ও নতুন পাসওয়ার্ড' : 'Verify OTP & Set New Password'}</div>
+            <div style="font-size:0.82rem; color:#3b82f6; margin-top:4px;">
+              ${bn ? '৬-ডিজিট কোড পাঠানো হয়েছে:' : 'Verification code sent to:'} <strong id="fpEmailShow"></strong>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">${bn ? '৬-ডিজিট ওটিপি কোড' : '6-Digit OTP Code'}</label>
+            <input type="text" id="fpOtpInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="• • • • • •" style="font-size:1.35rem; letter-spacing:6px; text-align:center; font-weight:700;">
+          </div>
+          <div class="form-group">
+            <label class="form-label required">${bn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}</label>
+            <input type="password" id="fpNewPwdInput" class="form-control" placeholder="••••••••" minlength="6" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label class="form-label required">${bn ? 'নতুন পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm New Password'}</label>
+            <input type="password" id="fpConfirmPwdInput" class="form-control" placeholder="••••••••" minlength="6" autocomplete="new-password">
+          </div>
+          <button type="button" id="fpSubmitResetBtn" class="btn btn-primary btn-block btn-lg" style="background:#059669; border-color:#059669; font-weight:700; margin-top:14px;">
+            🔐 ${bn ? 'নতুন পাসওয়ার্ড সেট করুন' : 'Reset Password'}
+          </button>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" id="fpResendOtpBtn" class="btn btn-secondary" style="flex:1;">
+              🔄 ${bn ? 'পুনরায় ওটিপি' : 'Resend OTP'}
+            </button>
+            <button type="button" id="fpBackFromResetBtn" class="btn btn-secondary" style="flex:1;">
+              &larr; ${bn ? 'লগইনে ফিরে যান' : 'Back to Login'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const showLogin = () => {
+        mountEl.style.display = 'none';
+        loginContainer.style.display = 'block';
+        trigger.style.display = '';
+      };
+
+      const sendOtp = async (btn) => {
+        const emailVal = document.getElementById('fpEmailInput').value.trim();
+        if (!emailVal) {
+          window.showToast(isBn() ? 'অনুগ্রহ করে নিবন্ধিত ইমেইল লিখুন।' : 'Please enter your registered email.', 'error');
+          return;
+        }
+        const orig = btn.innerHTML;
+        try {
+          btn.disabled = true;
+          btn.innerText = isBn() ? 'ওটিপি পাঠানো হচ্ছে...' : 'Sending OTP...';
+          const res = await window.api.post('/api/auth/forgot-password', { email: emailVal, portal });
+          targetEmail = res.email || emailVal;
+          document.getElementById('fpEmailShow').innerText = targetEmail;
+          document.getElementById('forgotStepEmail').style.display = 'none';
+          document.getElementById('forgotStepReset').style.display = 'block';
+          document.getElementById('fpOtpInput').focus();
+          if (res.dev_otp) {
+            console.log('%c[Dev Reset OTP]: ' + res.dev_otp, 'color:#0284c7; font-size:15px; font-weight:bold;');
+          }
+          window.showToast(res.message || (isBn() ? 'রিসেট ওটিপি পাঠানো হয়েছে।' : 'Reset OTP sent.'), 'info');
+        } catch (err) {
+          window.showToast(err.message || (isBn() ? 'ওটিপি পাঠানো যায়নি।' : 'Could not send reset OTP.'), 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+      };
+
+      document.getElementById('fpSendOtpBtn').addEventListener('click', (e) => sendOtp(e.currentTarget));
+      document.getElementById('fpResendOtpBtn').addEventListener('click', (e) => sendOtp(e.currentTarget));
+      document.getElementById('fpBackFromEmailBtn').addEventListener('click', showLogin);
+      document.getElementById('fpBackFromResetBtn').addEventListener('click', showLogin);
+
+      document.getElementById('fpSubmitResetBtn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const otp = document.getElementById('fpOtpInput').value.trim();
+        const newPassword = document.getElementById('fpNewPwdInput').value;
+        const confirmPassword = document.getElementById('fpConfirmPwdInput').value;
+
+        if (!otp || otp.length !== 6) {
+          window.showToast(isBn() ? 'সঠিক ৬-ডিজিট ওটিপি কোড লিখুন।' : 'Enter a valid 6-digit OTP.', 'error');
+          return;
+        }
+        if (!newPassword || newPassword.length < 6) {
+          window.showToast(isBn() ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.', 'error');
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          window.showToast(isBn() ? 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।' : 'Passwords do not match.', 'error');
+          return;
+        }
+
+        const orig = btn.innerHTML;
+        try {
+          btn.disabled = true;
+          btn.innerText = isBn() ? 'রিসেট হচ্ছে...' : 'Resetting password...';
+          const res = await window.api.post('/api/auth/reset-password', {
+            email: targetEmail,
+            otp,
+            new_password: newPassword,
+            confirm_password: confirmPassword
+          });
+          window.showToast(res.message || (isBn() ? '✅ পাসওয়ার্ড পরিবর্তন হয়েছে!' : '✅ Password reset successful!'), 'success');
+          const mainEmail = prefillEmailInputId ? document.getElementById(prefillEmailInputId) : null;
+          if (mainEmail) mainEmail.value = targetEmail;
+          showLogin();
+        } catch (err) {
+          window.showToast(err.message || (isBn() ? 'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে।' : 'Password reset failed.'), 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+      });
+    };
+
+    trigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      render();
+      const prefillEl = prefillEmailInputId ? document.getElementById(prefillEmailInputId) : null;
+      if (prefillEl && prefillEl.value.trim()) {
+        document.getElementById('fpEmailInput').value = prefillEl.value.trim();
+      }
+      loginContainer.style.display = 'none';
+      trigger.style.display = 'none';
+      mountEl.style.display = 'block';
+    });
   }
 };
 
 window.UI = UI;
+window.openChangePasswordModal = function() {
+  if (window.UI && typeof window.UI.openChangePasswordModal === 'function') {
+    window.UI.openChangePasswordModal();
+  }
+};
 window.confirmPurgeTestData = function() {
   if (window.UI && typeof window.UI.confirmPurgeTestData === 'function') {
     window.UI.confirmPurgeTestData();

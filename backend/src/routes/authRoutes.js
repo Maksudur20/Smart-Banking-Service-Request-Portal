@@ -19,6 +19,9 @@ const kycUploadFields = upload.fields([
 router.post('/register', authLimiter, kycUploadFields, authController.register);
 router.post('/login', authLimiter, authController.login);
 router.post('/verify-otp', authLimiter, authController.verifyAdminOTP);
+router.post('/forgot-password', authLimiter, authController.forgotPassword);
+router.post('/reset-password', authLimiter, authController.resetPassword);
+router.post('/change-password', authenticateToken, authController.changePassword);
 router.post('/logout', authenticateToken, authController.logout);
 router.get('/me', authenticateToken, authController.getMe);
 router.patch('/me', authenticateToken, authController.updateProfile);

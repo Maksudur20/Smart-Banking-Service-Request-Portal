@@ -97,13 +97,46 @@
             </form>
           </div>
         </div>
+
+        <!-- Security & Change Password Card -->
+        <div class="card" style="margin-top:24px;">
+          <div class="card-header">
+            <h3 class="card-title" data-bn="🔐 নিরাপত্তা ও পাসওয়ার্ড পরিবর্তন" data-en="🔐 Security &amp; Change Password">🔐 নিরাপত্তা ও পাসওয়ার্ড পরিবর্তন</h3>
+          </div>
+          <div class="card-body">
+            <form id="changePasswordForm">
+              <div class="form-group">
+                <label class="form-label required" data-bn="বর্তমান পাসওয়ার্ড" data-en="Current Password">বর্তমান পাসওয়ার্ড</label>
+                <input type="password" id="currPwdInput" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
+              </div>
+
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                <div class="form-group">
+                  <label class="form-label required" data-bn="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" data-en="New Password (min 6 chars)">নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+                  <input type="password" id="newPwdInput" class="form-control" placeholder="••••••••" minlength="6" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label required" data-bn="নতুন পাসওয়ার্ড নিশ্চিত করুন" data-en="Confirm New Password">নতুন পাসওয়ার্ড নিশ্চিত করুন</label>
+                  <input type="password" id="confirmPwdInput" class="form-control" placeholder="••••••••" minlength="6" autocomplete="new-password" required>
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px;">
+                <span style="font-size:0.8rem; color:#64748b;" data-bn="নিরাপত্তার স্বার্থে পাসওয়ার্ড পরিবর্তনের পর ইমেইলে সতর্কবার্তা পাঠানো হবে।" data-en="A security confirmation email will be sent upon password change.">নিরাপত্তার স্বার্থে পাসওয়ার্ড পরিবর্তনের পর ইমেইলে সতর্কবার্তা পাঠানো হবে।</span>
+                <button type="submit" id="changePwdBtn" class="btn btn-primary" style="background:#0f172a; border-color:#0f172a;" data-bn="🔐 পাসওয়ার্ড আপডেট করুন" data-en="🔐 Update Password">
+                  🔐 পাসওয়ার্ড আপডেট করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       </main>
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.0"></script>
+  <script src="/assets/js/auth.js?v=4.0"></script>
+  <script src="/assets/js/common.js?v=4.0"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('profile');
@@ -175,6 +208,17 @@
         btn.disabled = false;
         btn.innerHTML = btn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? 'তথ্য সংরক্ষণ করুন' : 'Save Changes');
       }
+    });
+
+    document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await window.UI.submitPasswordChange({
+        currentPassword: document.getElementById('currPwdInput').value,
+        newPassword: document.getElementById('newPwdInput').value,
+        confirmPassword: document.getElementById('confirmPwdInput').value,
+        submitBtn: document.getElementById('changePwdBtn'),
+        resetFormEl: e.target
+      });
     });
 
     loadProfile();

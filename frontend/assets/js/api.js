@@ -62,7 +62,13 @@ class ApiClient {
 
       if (response.status === 401) {
         const isEn = (localStorage.getItem('smartbank_portal_lang') === 'en');
-        if (endpoint.includes('/auth/login') || endpoint.includes('/auth/verify-otp')) {
+        if (
+          endpoint.includes('/auth/login') ||
+          endpoint.includes('/auth/verify-otp') ||
+          endpoint.includes('/auth/change-password') ||
+          endpoint.includes('/auth/forgot-password') ||
+          endpoint.includes('/auth/reset-password')
+        ) {
           let errData = {};
           try { errData = await response.json(); } catch (e) {}
           throw new Error(errData.message || (isEn ? 'Invalid credentials or verification code.' : 'ভুল তথ্য বা ওটিপি কোড।'));

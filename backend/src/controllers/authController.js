@@ -5,7 +5,94 @@ const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
 
-const activeAdminOTPs = new Map(); // Store temporary OTPs for admin 2FA: email -> { otp, expiresAt, user }
+const activeAdminOTPs = new Map(); // Admin 2FA OTPs: email -> { otp, expiresAt, attempts, user }
+const passwordResetOTPs = new Map(); // Password Reset OTPs: email -> { otp, expiresAt, attempts, user }
+
+/**
+ * Verify a 6-digit OTP against an in-memory OTP store with expiry and attempt limit
+ */
+function verifyOTPFromStore(store, email, otp) {
+  const key = String(email || '').toLowerCase().trim();
+  const record = store.get(key);
+  if (!record) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'ওটিপি সেশনের মেয়াদ শেষ হয়েছে অথবা পাওয়া যায়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।'
+    };
+  }
+
+  if (Date.now() > record.expiresAt) {
+    store.delete(key);
+    return {
+      ok: false,
+      status: 400,
+      message: 'ওটিপি কোডের মেয়াদ উত্তীর্ণ হয়েছে। অনুগ্রহ করে নতুন ওটিপি কোড নিন।'
+    };
+  }
+
+  if (record.otp !== String(otp).trim()) {
+    record.attempts = (record.attempts || 0) + 1;
+    if (record.attempts >= 5) {
+      store.delete(key);
+      return {
+        ok: false,
+        status: 429,
+        message: 'একাধিকবার ভুল ওটিপি দেওয়ায় কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় শুরু করুন।'
+      };
+    }
+    return {
+      ok: false,
+      status: 400,
+      message: `ভুল ওটিপি কোড (${5 - record.attempts} বার চেষ্টা বাকি)। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।`
+    };
+  }
+
+  store.delete(key);
+  return { ok: true, record };
+}
+
+/**
+ * Persist hashed new password, record audit log, in-app alert & email notice
+ */
+async function applyPasswordChange({ user, newPassword, auditAction, req }) {
+  const salt = await bcrypt.genSalt(10);
+  const passwordHash = await bcrypt.hash(newPassword, salt);
+
+  await db.query(
+    'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+    [passwordHash, user.id]
+  );
+
+  await db.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address, user_agent)
+     VALUES ($1, $2, 'users', $3, $4, $5, $6)`,
+    [
+      user.id,
+      auditAction,
+      String(user.id),
+      JSON.stringify({ email: user.email, role: user.role }),
+      req.ip || '127.0.0.1',
+      req.headers['user-agent'] || 'Unknown'
+    ]
+  );
+
+  await db.query(
+    `INSERT INTO notifications (user_id, title, message, channel)
+     VALUES ($1, $2, $3, 'IN_APP')`,
+    [
+      user.id,
+      'পাসওয়ার্ড পরিবর্তন সংক্রান্ত সতর্কতা',
+      'আপনার Smart Banking PLC অ্যাকাউন্টের পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে। আপনি নিজে এটি না করে থাকলে অবিলম্বে ১৬২১৮ নম্বরে যোগাযোগ করুন।'
+    ]
+  );
+
+  try {
+    await emailService.sendPasswordChangedNotice(user.email, user.full_name);
+  } catch (mailErr) {
+    console.error('[Password Changed Email Warning]:', mailErr.message);
+  }
+}
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_banking_portal_2026_dev_mode';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
@@ -411,40 +498,15 @@ async function verifyAdminOTP(req, res, next) {
       });
     }
 
-    const record = activeAdminOTPs.get(email.toLowerCase().trim());
-    if (!record) {
-      return res.status(400).json({
+    const check = verifyOTPFromStore(activeAdminOTPs, email, otp);
+    if (!check.ok) {
+      return res.status(check.status).json({
         success: false,
-        message: 'ওটিপি সেশনের মেয়াদ শেষ হয়েছে অথবা পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করুন।'
+        message: check.message
       });
     }
 
-    if (Date.now() > record.expiresAt) {
-      activeAdminOTPs.delete(email.toLowerCase().trim());
-      return res.status(400).json({
-        success: false,
-        message: 'ওটিপি কোডের মেয়াদ উত্তীর্ণ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।'
-      });
-    }
-
-    if (record.otp !== String(otp).trim()) {
-      record.attempts = (record.attempts || 0) + 1;
-      if (record.attempts >= 5) {
-        activeAdminOTPs.delete(email.toLowerCase().trim());
-        return res.status(429).json({
-          success: false,
-          message: 'একাধিকবার ভুল ওটিপি দেওয়ায় কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।'
-        });
-      }
-      return res.status(400).json({
-        success: false,
-        message: `ভুল ওটিপি কোড (${5 - record.attempts} বার চেষ্টা বাকি)। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।`
-      });
-    }
-
-    // OTP Validated! Clean up OTP record
-    activeAdminOTPs.delete(email.toLowerCase().trim());
-    const user = record.user;
+    const user = check.record.user;
 
     // Generate JWT
     const token = jwt.sign(
@@ -542,6 +604,209 @@ async function updateProfile(req, res, next) {
 }
 
 /**
+ * Change password for authenticated user (Customer or Admin)
+ */
+async function changePassword(req, res, next) {
+  try {
+    const currentPassword = req.body.current_password || req.body.currentPassword;
+    const newPassword = req.body.new_password || req.body.newPassword;
+    const confirmPassword = req.body.confirm_password || req.body.confirmPassword;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'বর্তমান পাসওয়ার্ড এবং নতুন পাসওয়ার্ড উভয়ই প্রদান করুন।'
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+      });
+    }
+
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।'
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'নতুন পাসওয়ার্ডটি বর্তমান পাসওয়ার্ডের চেয়ে ভিন্ন হতে হবে।'
+      });
+    }
+
+    const userRes = await db.query(
+      'SELECT id, full_name, email, password_hash, role FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'ব্যবহারকারী খুঁজে পাওয়া যায়নি।' });
+    }
+
+    const user = userRes.rows[0];
+    const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।'
+      });
+    }
+
+    await applyPasswordChange({ user, newPassword, auditAction: 'PASSWORD_CHANGED', req });
+
+    res.json({
+      success: true,
+      message: '✅ আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!'
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Request Password Reset OTP via registered Email (Customer or Admin)
+ */
+async function forgotPassword(req, res, next) {
+  try {
+    const { email, portal } = req.body;
+    if (!email || !String(email).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'অনুগ্রহ করে আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন।'
+      });
+    }
+
+    const cleanEmail = String(email).toLowerCase().trim();
+    const userRes = await db.query(
+      'SELECT id, full_name, email, role, is_active FROM users WHERE email = $1',
+      [cleanEmail]
+    );
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'এই ইমেইল ঠিকানা দিয়ে কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি।'
+      });
+    }
+
+    const user = userRes.rows[0];
+    if (!user.is_active) {
+      return res.status(403).json({
+        success: false,
+        message: 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।'
+      });
+    }
+
+    if (portal === 'ADMIN' && user.role !== 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'এই ইমেইলটি ব্যাংক অফিসার/অ্যাডমিন অ্যাকাউন্ট নয়।'
+      });
+    }
+    if (portal === 'CUSTOMER' && user.role === 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'অ্যাডমিন পাসওয়ার্ড রিসেট করতে ব্যাংক অফিসার লগইন পোর্টাল ব্যবহার করুন।'
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+
+    const mailRes = await emailService.sendPasswordResetOTP(user.email, otp, user.full_name);
+
+    if (!mailRes.delivered && !mailRes.simulated) {
+      return res.status(503).json({
+        success: false,
+        message: 'পাসওয়ার্ড রিসেট ওটিপি ইমেইল পাঠানো যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
+      });
+    }
+
+    passwordResetOTPs.set(cleanEmail, {
+      otp,
+      expiresAt,
+      attempts: 0,
+      user
+    });
+
+    const payload = {
+      success: true,
+      require_otp: true,
+      email_delivered: Boolean(mailRes.delivered),
+      email: user.email,
+      message: mailRes.delivered
+        ? `পাসওয়ার্ড রিসেট ওটিপি আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স বা স্প্যাম চেক করুন।`
+        : 'পাসওয়ার্ড রিসেট ওটিপি জেনারেট হয়েছে। অনুগ্রহ করে ৬-ডিজিট কোড লিখুন।'
+    };
+
+    if (mailRes.simulated && mailRes.dev_otp) {
+      payload.dev_otp = mailRes.dev_otp;
+    }
+
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Reset Password using verified Email OTP
+ */
+async function resetPassword(req, res, next) {
+  try {
+    const email = req.body.email;
+    const otp = req.body.otp;
+    const newPassword = req.body.new_password || req.body.newPassword;
+    const confirmPassword = req.body.confirm_password || req.body.confirmPassword;
+
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'ইমেইল, ৬-ডিজিট ওটিপি কোড এবং নতুন পাসওয়ার্ড প্রদান করুন।'
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+      });
+    }
+
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।'
+      });
+    }
+
+    const check = verifyOTPFromStore(passwordResetOTPs, email, otp);
+    if (!check.ok) {
+      return res.status(check.status).json({
+        success: false,
+        message: check.message
+      });
+    }
+
+    const user = check.record.user;
+    await applyPasswordChange({ user, newPassword, auditAction: 'PASSWORD_RESET_VIA_OTP', req });
+
+    res.json({
+      success: true,
+      message: '✅ পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * Logout
  */
 async function logout(req, res) {
@@ -555,6 +820,9 @@ module.exports = {
   register,
   login,
   verifyAdminOTP,
+  changePassword,
+  forgotPassword,
+  resetPassword,
   getMe,
   updateProfile,
   logout,

@@ -20,23 +20,29 @@
     <form id="loginForm">
       <div class="form-group">
         <label class="form-label required" data-bn="ইমেইল ঠিকানা" data-en="Email Address">ইমেইল ঠিকানা</label>
-        <input type="email" id="email" class="form-control" placeholder="user@example.com" required autofocus>
+        <input type="email" id="email" class="form-control" placeholder="user@example.com" autocomplete="email" required autofocus>
       </div>
 
       <div class="form-group">
         <label class="form-label required" data-bn="পাসওয়ার্ড" data-en="Password">পাসওয়ার্ড</label>
-        <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+        <input type="password" id="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
       </div>
 
       <button type="submit" id="submitBtn" class="btn btn-primary btn-block btn-lg" style="font-weight:700; margin-top:20px;" data-bn="🔑 লগইন করুন" data-en="🔑 Sign In">
         🔑 লগইন করুন
       </button>
-    </form>
-    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center;">
-      <strong data-bn="পরীক্ষামূলক গ্রাহক ক্রেডেনশিয়াল:" data-en="Demo Customer Credentials:">পরীক্ষামূলক গ্রাহক ক্রেডেনশিয়াল:</strong><br>
-      Email: <code>customer@smartbank.com</code> &bull; Password: <code>Password123!</code>
-    </div>
 
+      <div style="text-align:right; margin-top:12px;">
+        <a href="#" id="custForgotTrigger" style="font-size:0.85rem; color:#0284c7; font-weight:600; text-decoration:none;" data-bn="পাসওয়ার্ড ভুলে গেছেন?" data-en="Forgot Password?">পাসওয়ার্ড ভুলে গেছেন?</a>
+      </div>
+    </form>
+
+    <div id="custForgotMount" style="display:none;"></div>
+
+    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center; line-height:1.5;">
+      <strong data-bn="🛡️ গ্রাহক অ্যাকাউন্ট সহায়তা:" data-en="🛡️ Customer Account Assistance:">🛡️ গ্রাহক অ্যাকাউন্ট সহায়তা:</strong><br>
+      <span data-bn="পাসওয়ার্ড ভুলে গেলে উপরে &ldquo;পাসওয়ার্ড ভুলে গেছেন?&rdquo; ক্লিক করে নিবন্ধিত ইমেইলে OTP-এর মাধ্যমে নতুন পাসওয়ার্ড সেট করুন।" data-en="Click &ldquo;Forgot Password?&rdquo; above to reset via registered Email OTP anytime.">পাসওয়ার্ড ভুলে গেলে উপরে &ldquo;পাসওয়ার্ড ভুলে গেছেন?&rdquo; ক্লিক করে নিবন্ধিত ইমেইলে OTP-এর মাধ্যমে নতুন পাসওয়ার্ড সেট করুন।</span>
+    </div>
 
     <div class="auth-footer" style="margin-top:24px;">
       <span data-bn="নতুন গ্রাহক?" data-en="New to Smart Banking?">নতুন গ্রাহক?</span> <a href="/register.html" style="color:#0284c7; font-weight:700;" data-bn="এখানে নতুন অ্যাকাউন্ট খুলুন" data-en="Open an Account here">এখানে নতুন অ্যাকাউন্ট খুলুন</a><br><br>
@@ -44,12 +50,21 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.0"></script>
+  <script src="/assets/js/auth.js?v=4.0"></script>
+  <script src="/assets/js/common.js?v=4.0"></script>
   <script>
     window.Auth.redirectIfAuthenticated();
-    if (window.UI) window.UI.applyPortalTranslations();
+    if (window.UI) {
+      window.UI.applyPortalTranslations();
+      window.UI.mountForgotPassword({
+        triggerId: 'custForgotTrigger',
+        loginContainerId: 'loginForm',
+        mountId: 'custForgotMount',
+        portal: 'CUSTOMER',
+        prefillEmailInputId: 'email'
+      });
+    }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -63,6 +78,12 @@
         btn.innerText = isBn ? 'যাচাই করা হচ্ছে...' : 'Verifying...';
 
         const res = await window.api.post('/api/auth/login', { email, password });
+
+        if (res.require_otp) {
+          window.showToast(isBn ? 'অ্যাডমিন লগইনের জন্য ব্যাংক অফিসার পোর্টাল ব্যবহার করুন।' : 'Please use the Bank Officer Portal for Admin 2FA login.', 'info');
+          setTimeout(() => { window.location.href = '/admin-login.html'; }, 1000);
+          return;
+        }
 
         window.api.setToken(res.token);
         window.api.setUser(res.user);

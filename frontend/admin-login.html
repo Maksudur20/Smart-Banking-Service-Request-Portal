@@ -33,6 +33,10 @@
         <button type="submit" id="submitBtn" class="btn btn-primary btn-block btn-lg" style="background:#0284c7; font-weight:700; margin-top:20px;" data-bn="🛡️ অফিসার পোর্টালে প্রবেশ করুন" data-en="🛡️ Access Officer Portal">
           🛡️ অফিসার পোর্টালে প্রবেশ করুন
         </button>
+
+        <div style="text-align:right; margin-top:12px;">
+          <a href="#" id="adminForgotTrigger" style="font-size:0.85rem; color:#0284c7; font-weight:600; text-decoration:none;" data-bn="পাসওয়ার্ড ভুলে গেছেন?" data-en="Forgot Password?">পাসওয়ার্ড ভুলে গেছেন?</a>
+        </div>
       </div>
 
       <!-- Step 2: 2FA Email OTP Verification -->
@@ -69,6 +73,8 @@
       </div>
     </form>
 
+    <div id="adminForgotMount" style="display:none;"></div>
+
     <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center; line-height:1.5;">
       <strong data-bn="🛡️ ২-ফ্যাক্টর ইমেইল ওটিপি নিরাপত্তা সক্রিয়" data-en="🛡️ 2-Factor Email OTP Security Active">🛡️ ২-ফ্যাক্টর ইমেইল ওটিপি নিরাপত্তা সক্রিয়</strong><br>
       <span data-bn="অফিসার ইমেইল ও পাসওয়ার্ড যাচাইয়ের পর আপনার নিবন্ধিত ইমেইলে ৬-ডিজিটের ওটিপি পাঠানো হবে।" data-en="After credential verification, a 6-digit OTP will be delivered to the authorized officer email.">অফিসার ইমেইল ও পাসওয়ার্ড যাচাইয়ের পর আপনার নিবন্ধিত ইমেইলে ৬-ডিজিটের ওটিপি পাঠানো হবে।</span>
@@ -79,12 +85,21 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.9"></script>
-  <script src="/assets/js/auth.js?v=3.9"></script>
-  <script src="/assets/js/common.js?v=3.9"></script>
+  <script src="/assets/js/api.js?v=4.0"></script>
+  <script src="/assets/js/auth.js?v=4.0"></script>
+  <script src="/assets/js/common.js?v=4.0"></script>
   <script>
     window.Auth.redirectIfAuthenticated();
-    if (window.UI) window.UI.applyPortalTranslations();
+    if (window.UI) {
+      window.UI.applyPortalTranslations();
+      window.UI.mountForgotPassword({
+        triggerId: 'adminForgotTrigger',
+        loginContainerId: 'adminLoginForm',
+        mountId: 'adminForgotMount',
+        portal: 'ADMIN',
+        prefillEmailInputId: 'email'
+      });
+    }
 
     let pendingAdminEmail = '';
 
