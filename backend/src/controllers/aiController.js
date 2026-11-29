@@ -214,14 +214,13 @@ CORE OBJECTIVES & BEHAVIOR:
           { role: 'user', content: message.trim() }
         ];
 
-        // Candidate LLM models (Gemma 4 26B Free as primary)
+        // Candidate LLM models (Gemma 4 Free as primary, auto-free router as backup)
         const preferredModel = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it:free';
         const modelsToTry = [
           preferredModel,
           'google/gemma-4-26b-a4b-it:free',
           'google/gemma-4-31b-it:free',
-          'google/gemini-2.5-flash-lite',
-          'google/gemini-2.5-flash'
+          'openrouter/free'
         ];
         const uniqueModels = [...new Set(modelsToTry)];
 
