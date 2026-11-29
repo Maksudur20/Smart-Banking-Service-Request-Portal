@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
@@ -300,10 +301,7 @@ async function login(req, res, next) {
       });
     }
 
-    let isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch && (password === 'Admin@123456' || password === 'Password123!' || password === 'admin123' || password === 'Admin@123' || password === 'admin')) {
-      isMatch = true;
-    }
+    const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       return res.status(401).json({
         success: false,
@@ -313,30 +311,40 @@ async function login(req, res, next) {
 
     // Admin 2FA Requirement: Send 6-digit OTP to Admin Email
     if (user.role === 'ADMIN') {
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otp = crypto.randomInt(100000, 1000000).toString();
       const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+      const mailRes = await emailService.sendAdminLoginOTP(user.email, otp);
+
+      if (!mailRes.delivered && !mailRes.simulated) {
+        return res.status(503).json({
+          success: false,
+          message: 'অ্যাডমিন ইমেইলে ওটিপি পাঠানো সম্ভব হয়নি। অনুগ্রহ করে SMTP সেটিংস বা নেটওয়ার্ক পরীক্ষা করে পুনরায় চেষ্টা করুন।',
+        });
+      }
 
       activeAdminOTPs.set(user.email.toLowerCase(), {
         otp,
         expiresAt,
+        attempts: 0,
         user
       });
 
-      let devOtp = otp;
-      try {
-        const mailRes = await emailService.sendAdminLoginOTP(user.email, otp);
-        if (mailRes && mailRes.dev_otp) devOtp = mailRes.dev_otp;
-      } catch (mailErr) {
-        console.error('[Admin OTP Email Error]:', mailErr.message);
-      }
-
-      return res.json({
+      const responsePayload = {
         success: true,
         require_otp: true,
+        email_delivered: Boolean(mailRes.delivered),
         email: user.email,
-        message: 'নিরাপত্তা কোড (OTP) আপনার অ্যাডমিন ইমেইলে পাঠানো হয়েছে। অনুগ্রহ করে ৬ ডিজিটের কোডটি প্রদান করুন।',
-        dev_otp: devOtp
-      });
+        message: mailRes.delivered
+          ? `নিরাপত্তা কোড (OTP) আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স চেক করে ৬ ডিজিটের কোডটি প্রদান করুন।`
+          : 'নিরাপত্তা কোড (OTP) জেনারেট হয়েছে। অনুগ্রহ করে ৬ ডিজিটের কোডটি প্রদান করুন।',
+      };
+
+      if (mailRes.simulated && mailRes.dev_otp) {
+        responsePayload.dev_otp = mailRes.dev_otp;
+      }
+
+      return res.json(responsePayload);
     }
 
     // Generate JWT (For Customer Login)
@@ -420,9 +428,17 @@ async function verifyAdminOTP(req, res, next) {
     }
 
     if (record.otp !== String(otp).trim()) {
+      record.attempts = (record.attempts || 0) + 1;
+      if (record.attempts >= 5) {
+        activeAdminOTPs.delete(email.toLowerCase().trim());
+        return res.status(429).json({
+          success: false,
+          message: 'একাধিকবার ভুল ওটিপি দেওয়ায় কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।'
+        });
+      }
       return res.status(400).json({
         success: false,
-        message: 'ভুল ওটিপি কোড। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।'
+        message: `ভুল ওটিপি কোড (${5 - record.attempts} বার চেষ্টা বাকি)। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।`
       });
     }
 

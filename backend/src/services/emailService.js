@@ -7,14 +7,16 @@ function getTransporter() {
 
   const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const port = parseInt(process.env.SMTP_PORT || '465', 10);
+  const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465;
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
-  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+  const rawPass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+  const pass = rawPass && host.includes('gmail.com') ? String(rawPass).replace(/\s+/g, '') : rawPass;
 
   if (user && pass) {
     transporter = nodemailer.createTransport({
       host,
       port,
-      secure: port === 465,
+      secure,
       auth: { user, pass }
     });
   }
@@ -55,13 +57,12 @@ async function sendAdminLoginOTP(email, otp) {
     </div>
   `;
 
-  console.log(`\n======================================================`);
-  console.log(`[EMAIL OTP SENT] 📨 Code: >>> ${otp} <<< to: ${email}`);
-  console.log(`======================================================\n`);
-
   if (!mailTransporter) {
-    console.log('[EmailService] SMTP not fully configured in .env. Code logged above for local testing.');
-    return { success: true, delivered: false, simulated: true, otp };
+    console.log(`\n======================================================`);
+    console.log(`[DEV EMAIL FALLBACK] 📨 Code: >>> ${otp} <<< to: ${email}`);
+    console.log(`[EmailService] SMTP not configured in .env. Code logged above for local testing.`);
+    console.log(`======================================================\n`);
+    return { success: true, delivered: false, simulated: true, dev_otp: otp };
   }
 
   try {
@@ -71,12 +72,11 @@ async function sendAdminLoginOTP(email, otp) {
       subject,
       html
     });
-    console.log('[EmailService] OTP Email sent successfully:', info.messageId);
-    return { success: true, delivered: true, messageId: info.messageId, otp };
+    console.log(`[EmailService] Admin 2FA OTP email delivered to ${email} (MessageId: ${info.messageId})`);
+    return { success: true, delivered: true, messageId: info.messageId };
   } catch (err) {
     console.error('[EmailService] Failed to send live email via SMTP:', err.message);
-    // Return success with simulated flag so dev/demo login is never blocked
-    return { success: true, delivered: false, error: err.message, otp };
+    return { success: false, delivered: false, error: err.message };
   }
 }
 

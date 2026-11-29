@@ -22,12 +22,12 @@
       <div id="credentialSection">
         <div class="form-group">
           <label class="form-label required" data-bn="অফিসার ইমেইল" data-en="Officer Email">অফিসার ইমেইল</label>
-          <input type="email" id="email" class="form-control" placeholder="20maksudur00@gmail.com" required autofocus>
+          <input type="email" id="email" class="form-control" placeholder="officer@smartbank.com" autocomplete="email" required autofocus>
         </div>
 
         <div class="form-group">
           <label class="form-label required" data-bn="পাসওয়ার্ড" data-en="Password">পাসওয়ার্ড</label>
-          <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+          <input type="password" id="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
         </div>
 
         <button type="submit" id="submitBtn" class="btn btn-primary btn-block btn-lg" style="background:#0284c7; font-weight:700; margin-top:20px;" data-bn="🛡️ অফিসার পোর্টালে প্রবেশ করুন" data-en="🛡️ Access Officer Portal">
@@ -39,33 +39,39 @@
       <div id="otpSection" style="display:none;">
         <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:16px; margin-bottom:16px; text-align:center;">
           <div style="font-size:2rem; margin-bottom:6px;">✉️</div>
-          <div style="font-weight:700; color:#1e40af; font-size:0.95rem;">২-ফ্যাক্টর নিরাপত্তা ওটিপি ভেরিফিকেশন</div>
+          <div style="font-weight:700; color:#1e40af; font-size:0.95rem;" data-bn="২-ফ্যাক্টর নিরাপত্তা ওটিপি ভেরিফিকেশন" data-en="2-Factor Security OTP Verification">২-ফ্যাক্টর নিরাপত্তা ওটিপি ভেরিফিকেশন</div>
           <div style="font-size:0.83rem; color:#3b82f6; margin-top:4px;">
-            একটি ৬-ডিজিটের নিরাপত্তা কোড পাঠানো হয়েছে:<br><strong id="otpEmailDisplay" style="color:#1d4ed8;">20maksudur00@gmail.com</strong>
+            <span data-bn="একটি ৬-ডিজিটের নিরাপত্তা কোড পাঠানো হয়েছে:" data-en="A 6-digit security verification code was sent to:">একটি ৬-ডিজিটের নিরাপত্তা কোড পাঠানো হয়েছে:</span><br>
+            <strong id="otpEmailDisplay" style="color:#1d4ed8;"></strong>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label required" style="font-weight:700; color:#0f172a;">৬-ডিজিট ওটিপি কোড (Enter 6-Digit OTP)</label>
-          <input type="text" id="otpCode" class="form-control" maxlength="6" placeholder="• • • • • •" style="font-size:1.4rem; letter-spacing:6px; text-align:center; font-weight:700; height:50px;">
-          <div class="form-hint" style="text-align:center; margin-top:6px; color:#64748b;">
-            আপনার জিমেইল ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন। কোডটির মেয়াদ ১০ মিনিট।
+          <label class="form-label required" style="font-weight:700; color:#0f172a;" data-bn="৬-ডিজিট ওটিপি কোড" data-en="Enter 6-Digit OTP Code">৬-ডিজিট ওটিপি কোড</label>
+          <input type="text" id="otpCode" class="form-control" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="• • • • • •" style="font-size:1.4rem; letter-spacing:6px; text-align:center; font-weight:700; height:50px;">
+          <div class="form-hint" style="text-align:center; margin-top:6px; color:#64748b;" data-bn="আপনার ইমেইল ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন। কোডটির মেয়াদ ১০ মিনিট।" data-en="Check your email inbox or spam folder. Code is valid for 10 minutes.">
+            আপনার ইমেইল ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন। কোডটির মেয়াদ ১০ মিনিট।
           </div>
         </div>
 
-        <button type="button" id="btnVerifyOTP" class="btn btn-primary btn-block btn-lg" style="background:#059669; border-color:#059669; font-weight:700; margin-top:16px;">
+        <button type="button" id="btnVerifyOTP" class="btn btn-primary btn-block btn-lg" style="background:#059669; border-color:#059669; font-weight:700; margin-top:16px;" data-bn="🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন" data-en="🔐 Verify OTP &amp; Login">
           🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন
         </button>
 
-        <button type="button" id="btnBackToCreds" class="btn btn-secondary btn-block" style="margin-top:10px;">
-          &larr; পুনরায় ইমেইল/পাসওয়ার্ড লিখুন
-        </button>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" id="btnResendOTP" class="btn btn-secondary" style="flex:1;" data-bn="🔄 পুনরায় ওটিপি পাঠান" data-en="🔄 Resend OTP">
+            🔄 পুনরায় ওটিপি পাঠান
+          </button>
+          <button type="button" id="btnBackToCreds" class="btn btn-secondary" style="flex:1;" data-bn="&larr; ফিরে যান" data-en="&larr; Back">
+            &larr; ফিরে যান
+          </button>
+        </div>
       </div>
     </form>
 
-    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center;">
-      <strong data-bn="সুপার অ্যাডমিন ক্রেডেনশিয়াল (2FA ইমেইল ওটিপি সহ):" data-en="Super Admin Credentials (with 2FA Email OTP):">সুপার অ্যাডমিন ক্রেডেনশিয়াল (2FA ইমেইল ওটিপি সহ):</strong><br>
-      Email: <code>20maksudur00@gmail.com</code> &bull; Password: <code>December@2026</code>
+    <div style="margin-top:16px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem; color:#0369a1; text-align:center; line-height:1.5;">
+      <strong data-bn="🛡️ ২-ফ্যাক্টর ইমেইল ওটিপি নিরাপত্তা সক্রিয়" data-en="🛡️ 2-Factor Email OTP Security Active">🛡️ ২-ফ্যাক্টর ইমেইল ওটিপি নিরাপত্তা সক্রিয়</strong><br>
+      <span data-bn="অফিসার ইমেইল ও পাসওয়ার্ড যাচাইয়ের পর আপনার নিবন্ধিত ইমেইলে ৬-ডিজিটের ওটিপি পাঠানো হবে।" data-en="After credential verification, a 6-digit OTP will be delivered to the authorized officer email.">অফিসার ইমেইল ও পাসওয়ার্ড যাচাইয়ের পর আপনার নিবন্ধিত ইমেইলে ৬-ডিজিটের ওটিপি পাঠানো হবে।</span>
     </div>
 
     <div class="auth-footer" style="margin-top:24px;">
@@ -162,9 +168,37 @@
           window.location.href = '/admin/admin-dashboard.html';
         }, 600);
       } catch (err) {
-        window.showToast(err.message || 'ভুল ওটিপি কোড। আবার চেষ্টা করুন।', 'error');
+        window.showToast(err.message || (isBn ? 'ভুল ওটিপি কোড। আবার চেষ্টা করুন।' : 'Invalid OTP code. Please try again.'), 'error');
         otpBtn.disabled = false;
-        otpBtn.innerText = '🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন';
+        otpBtn.innerHTML = otpBtn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '🔐 ওটিপি নিশ্চিত করুন ও প্রবেশ করুন' : '🔐 Verify OTP &amp; Login');
+      }
+    });
+
+    // Resend OTP Button Handler
+    document.getElementById('btnResendOTP').addEventListener('click', async () => {
+      const resendBtn = document.getElementById('btnResendOTP');
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+
+      if (!email || !password) {
+        document.getElementById('btnBackToCreds').click();
+        return;
+      }
+
+      try {
+        resendBtn.disabled = true;
+        resendBtn.innerText = isBn ? 'পাঠানো হচ্ছে...' : 'Sending...';
+        const res = await window.api.post('/api/auth/login', { email, password });
+        if (res.dev_otp) {
+          console.log('%c[Smart Banking Security OTP]: ' + res.dev_otp, 'color:#059669; font-size:16px; font-weight:bold;');
+        }
+        window.showToast(res.message || (isBn ? 'নতুন ওটিপি কোড পাঠানো হয়েছে।' : 'A new OTP code has been sent.'), 'info');
+      } catch (err) {
+        window.showToast(err.message || (isBn ? 'ওটিপি পুনরায় পাঠানো যায়নি।' : 'Failed to resend OTP.'), 'error');
+      } finally {
+        resendBtn.disabled = false;
+        resendBtn.innerHTML = resendBtn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '🔄 পুনরায় ওটিপি পাঠান' : '🔄 Resend OTP');
       }
     });
 
