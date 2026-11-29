@@ -43,39 +43,40 @@
                 </ul>
               </div>
 
-              <div class="form-group">
               <!-- Dynamic Account Info Update Form (Shown when ACC_UPDATE is selected) -->
               <div id="accountUpdateBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:16px; margin-bottom:20px;">
                 <h4 style="font-size:0.95rem; font-weight:700; color:#0369a1; margin-bottom:12px;">
                   ✏️ যে তথ্যটি পরিবর্তন করতে চান নির্বাচন করুন (Select Information to Update):
                 </h4>
                 <div class="form-group" style="margin-bottom:12px;">
-                  <label class="form-label required">পরিবর্তনের বিষয় (Update Target)</label>
+                  <label class="form-label">পরিবর্তনের বিষয় (Update Target)</label>
                   <select id="updateTargetField" class="form-control">
+                    <option value="CUSTOM">বিস্তারিত কমেন্ট ও ছবির মাধ্যমে জানাবো (Explain in Comment + Attach Images)</option>
                     <option value="NAME">পূর্ণ নাম সংশোধন (Full Name Correction)</option>
                     <option value="PHONE">মোবাইল নম্বর পরিবর্তন (Mobile Number Update)</option>
                     <option value="PRESENT_ADDRESS">বর্তমান ঠিকানা পরিবর্তন (Present Address)</option>
                     <option value="PERMANENT_ADDRESS">স্থায়ী ঠিকানা পরিবর্তন (Permanent Address)</option>
-                    <option value="NOMINEE">নমিনি তথ্য হালনাগাদ (Nominee Update)</option>
+                    <option value="NOMINEE">নমিনি তথ্য হালনাগাদ (Nominee Update - Name, Relation, NID)</option>
                     <option value="PHOTO_SIGNATURE">ছবি / স্বাক্ষর পরিবর্তন (Photo or Signature Update)</option>
                   </select>
                 </div>
-                <div class="form-group" style="margin-bottom:12px;">
-                  <label class="form-label required" id="updateNewValLabel">নতুন সংশোধিত নাম (New Corrected Name)</label>
-                  <input type="text" id="updateNewValue" class="form-control" placeholder="জাতীয় পরিচয়পত্র অনুযায়ী সঠিক নাম লিখুন">
+                <div class="form-group" id="updateNewValGroup" style="display:none; margin-bottom:12px;">
+                  <label class="form-label" id="updateNewValLabel">নতুন তথ্য (ঐচ্ছিক — চাইলে নিচের কমেন্টেও বিস্তারিত লিখতে পারেন)</label>
+                  <input type="text" id="updateNewValue" class="form-control" placeholder="সংশোধিত নতুন মান অথবা নিচের বক্সে বিস্তারিত লিখুন">
                 </div>
                 <div class="form-hint" style="color:#0284c7;">
-                  💡 টিপস: নাম, মোবাইল বা ঠিকানা পরিবর্তনের ক্ষেত্রে অবশ্যই সাপোর্টিং ডকুমেন্ট (যেমন: NID বা ইউটিলিটি বিল) পরবর্তী ধাপে আপলোড করতে হবে।
+                  💡 টিপস: আপনি নিচের <strong>কমেন্ট / বিস্তারিত</strong> বক্সে কী পরিবর্তন করতে চান (যেমন নমিনির নাম, সম্পর্ক, NID বা নিজের নাম/ঠিকানা) স্পষ্টভাবে লিখুন এবং পরবর্তী ধাপে সাপোর্টিং ছবি/ডকুমেন্ট আপলোড করুন। ব্যাংক অফিসার তা দেখে তথ্য আপডেট করে অ্যাপ্রুভ করবেন।
                 </div>
-              </div>
-
-                <label class="form-label required">Request Subject</label>
-                <input type="text" id="subject" class="form-control" placeholder="e.g. Application for Savings Account with Debit Card" required>
               </div>
 
               <div class="form-group">
-                <label class="form-label">Details / Remarks (Optional)</label>
-                <textarea id="details" class="form-control" placeholder="Provide any additional account instructions or notes for the bank officer..." style="min-height:100px;"></textarea>
+                <label class="form-label required">Request Subject</label>
+                <input type="text" id="subject" class="form-control" placeholder="e.g. Request to update Nominee Information / Account Name" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Customer Comment / Details (কী পরিবর্তন করতে চান বিস্তারিত লিখুন)</label>
+                <textarea id="details" class="form-control" placeholder="যেমন: আমার নমিনি পরিবর্তন করে নতুন নমিনি [নাম], সম্পর্ক [সম্পর্ক], NID [নম্বর] করতে চাই। পরবর্তী ধাপে নমিনির ছবি ও NID আপলোড করছি..." style="min-height:110px;"></textarea>
               </div>
 
               <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px;">
@@ -116,9 +117,26 @@
         // Preselect if query param provided
         const urlParams = new URLSearchParams(window.location.search);
         const preselected = urlParams.get('serviceId');
+        const targetPreset = urlParams.get('target');
         if (preselected) {
           select.value = preselected;
-          onServiceChange(preselected);
+          await onServiceChange(preselected);
+        } else if (targetPreset) {
+          const updateSvc = allServices.find(s => s.service_code === 'ACC_UPDATE');
+          if (updateSvc) {
+            select.value = updateSvc.id;
+            await onServiceChange(updateSvc.id);
+          }
+        }
+        if (targetPreset) {
+          const tEl = document.getElementById('updateTargetField');
+          if (tEl) {
+            tEl.value = targetPreset;
+            tEl.dispatchEvent(new Event('change'));
+          }
+          if (targetPreset === 'NOMINEE') {
+            document.getElementById('subject').value = 'Nominee Information Update';
+          }
         }
 
         select.addEventListener('change', (e) => onServiceChange(e.target.value));
@@ -193,17 +211,25 @@
     if (updateTargetEl) {
       updateTargetEl.addEventListener('change', (e) => {
         const val = e.target.value;
+        const grp = document.getElementById('updateNewValGroup');
         const lbl = document.getElementById('updateNewValLabel');
         const inp = document.getElementById('updateNewValue');
-        if (!lbl || !inp) return;
+        if (!lbl || !inp || !grp) return;
+
+        if (val === 'CUSTOM') {
+          grp.style.display = 'none';
+          inp.value = '';
+          return;
+        }
+        grp.style.display = 'block';
 
         const map = {
-          NAME: { label: 'নতুন সংশোধিত নাম (New Corrected Name)', placeholder: 'জাতীয় পরিচয়পত্র অনুযায়ী সঠিক নাম লিখুন' },
-          PHONE: { label: 'নতুন মোবাইল নম্বর (New Mobile Number)', placeholder: 'যেমন: 018xxxxxxxx বা 017xxxxxxxx' },
-          PRESENT_ADDRESS: { label: 'নতুন বর্তমান ঠিকানা (New Present Address)', placeholder: 'বাসা/ফ্ল্যাট নং, রোড, থানা, জেলা' },
-          PERMANENT_ADDRESS: { label: 'নতুন স্থায়ী ঠিকানা (New Permanent Address)', placeholder: 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা, জেলা' },
-          NOMINEE: { label: 'নতুন নমিনির নাম ও সম্পর্ক (New Nominee Details)', placeholder: 'নমিনির পূর্ণ নাম ও গ্রাহকের সাথে সম্পর্ক' },
-          PHOTO_SIGNATURE: { label: 'ছবি/স্বাক্ষর পরিবর্তনের কারণ ও বিবরণ (Photo/Signature Change Details)', placeholder: 'পরিবর্তনের কারণ লিখুন এবং পরবর্তী পেজে নতুন ছবি/স্বাক্ষর আপলোড করুন' }
+          NAME: { label: 'নতুন সংশোধিত নাম (ঐচ্ছিক — চাইলে নিচেও লিখতে পারেন)', placeholder: 'জাতীয় পরিচয়পত্র অনুযায়ী সঠিক নাম লিখুন' },
+          PHONE: { label: 'নতুন মোবাইল নম্বর (ঐচ্ছিক — চাইলে নিচেও লিখতে পারেন)', placeholder: 'যেমন: 018xxxxxxxx বা 017xxxxxxxx' },
+          PRESENT_ADDRESS: { label: 'নতুন বর্তমান ঠিকানা (ঐচ্ছিক — চাইলে নিচেও লিখতে পারেন)', placeholder: 'বাসা/ফ্ল্যাট নং, রোড, থানা, জেলা' },
+          PERMANENT_ADDRESS: { label: 'নতুন স্থায়ী ঠিকানা (ঐচ্ছিক — চাইলে নিচেও লিখতে পারেন)', placeholder: 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা, জেলা' },
+          NOMINEE: { label: 'নমিনির নাম (সম্পর্ক ও NID নিচের কমেন্টে লিখুন ও ছবি দিন)', placeholder: 'নমিনির পূর্ণ নাম (সম্পর্ক ও NID নিচের কমেন্টে লিখুন)' },
+          PHOTO_SIGNATURE: { label: 'ছবি/স্বাক্ষর পরিবর্তনের বিবরণ (ঐচ্ছিক)', placeholder: 'পরিবর্তনের কারণ লিখুন এবং পরবর্তী পেজে ছবি/স্বাক্ষর আপলোড করুন' }
         };
 
         const config = map[val] || map.NAME;
@@ -218,18 +244,23 @@
 
       const service_id = document.getElementById('serviceSelect').value;
       const subject = document.getElementById('subject').value;
-      let details = document.getElementById('details').value || '';
+      let details = (document.getElementById('details').value || '').trim();
 
       const updateBox = document.getElementById('accountUpdateBox');
       if (updateBox && updateBox.style.display !== 'none') {
         const targetField = document.getElementById('updateTargetField').value;
         const newVal = document.getElementById('updateNewValue').value.trim();
-        if (!newVal) {
-          window.showToast('অনুগ্রহ করে সংশোধিত নতুন তথ্যটি লিখুন (Please specify the new updated value).', 'error');
+
+        if (!newVal && !details) {
+          window.showToast('অনুগ্রহ করে কী পরিবর্তন করতে চান কমেন্ট/বিস্তারিত বক্সে লিখুন।', 'error');
+          document.getElementById('details').focus();
           return;
         }
-        const tag = `[NEW_${targetField}: ${newVal}]`;
-        details = `${tag}\n${details}`.trim();
+
+        if (targetField !== 'CUSTOM' && newVal) {
+          const tag = `[NEW_${targetField}: ${newVal}]`;
+          details = `${tag}\n${details}`.trim();
+        }
       }
 
       try {

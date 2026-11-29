@@ -88,8 +88,11 @@
             </div>
 
             <div id="requestDetailsBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; font-size:0.88rem; color:var(--text-muted); margin-bottom:16px;">
-              <strong>Customer Notes:</strong> <span id="requestDetailsText">None provided.</span>
+              <strong>Customer Notes / Comment:</strong>
+              <div id="requestDetailsText" style="white-space:pre-wrap; margin-top:4px; color:#0f172a;">None provided.</div>
             </div>
+
+            <div id="decisionAlert" style="display:none; padding:14px 16px; border-radius:8px; margin-bottom:12px;"></div>
 
             <div id="correctionAlert" style="display:none;" class="ai-warning-box">
               <strong>⚠️ Action Required by Bank Officer:</strong>
@@ -100,11 +103,14 @@
 
         <!-- Document Checklist & Upload Section -->
         <div class="card">
-          <div class="card-header">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
               <h3 class="card-title">Supporting Documents & Verification</h3>
-              <p class="card-subtitle">Upload required documents to satisfy bank compliance checklist</p>
+              <p class="card-subtitle">Upload required documents or additional supporting images (e.g. NID, Nominee Photo, Utility Bill)</p>
             </div>
+            <button onclick="openCustomUploadModal()" id="addExtraDocBtn" class="btn btn-secondary btn-sm" style="display:none; font-weight:700; border-color:#0284c7; color:#0284c7;">
+              ➕ অতিরিক্ত ছবি / ডকুমেন্ট আপলোড করুন
+            </button>
           </div>
           <div class="card-body">
             <div id="documentsListContainer" style="display:flex; flex-direction:column; gap:16px;">
@@ -140,6 +146,11 @@
           <input type="hidden" id="uploadDocTypeId">
           <input type="hidden" id="replaceDocId">
 
+          <div class="form-group" id="customDocTypeGroup" style="display:none;">
+            <label class="form-label required">ডকুমেন্ট / ছবির ধরন (Document / Image Type)</label>
+            <select id="uploadDocTypeSelect" class="form-control"></select>
+          </div>
+
           <div class="form-group">
             <label class="form-label required">Select File from Device</label>
             <input type="file" id="docFileInput" class="form-control" required accept=".jpg,.jpeg,.png,.pdf">
@@ -158,15 +169,16 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.0"></script>
+  <script src="/assets/js/auth.js?v=4.0"></script>
+  <script src="/assets/js/common.js?v=4.0"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('requests');
 
     const urlParams = new URLSearchParams(window.location.search);
     const requestId = urlParams.get('id');
+    let availableDocumentTypes = [];
 
     if (!requestId) {
       window.location.href = '/customer/requests.html';
@@ -179,6 +191,7 @@
         const docs = res.documents || [];
         const reqs = res.requirements || [];
         const history = res.statusHistory || [];
+        availableDocumentTypes = res.documentTypes || [];
 
         document.getElementById('requestHeading').innerText = `Request ${req.request_number}`;
         document.getElementById('serviceName').innerText = req.service_name;
@@ -187,6 +200,28 @@
         document.getElementById('submittedDate').innerText = `Submitted on ${window.UI.formatDateTime(req.submitted_at || req.created_at)}`;
         document.getElementById('requestDetailsText').innerText = req.details || 'None provided.';
         document.getElementById('headerStatusBadge').innerHTML = window.UI.renderStatusBadge(req.status);
+
+        const isEditable = !['Approved', 'Delivered', 'Rejected', 'Completed', 'Cancelled'].includes(req.status);
+        const addBtn = document.getElementById('addExtraDocBtn');
+        if (addBtn) addBtn.style.display = isEditable ? 'inline-flex' : 'none';
+
+        // Officer Decision / Approval Comment Banner
+        const decisionBox = document.getElementById('decisionAlert');
+        if (['Approved', 'Delivered', 'Rejected'].includes(req.status)) {
+          const latestDec = history.filter(h => h.new_status === req.status).pop();
+          const comment = (latestDec && latestDec.remarks) ? latestDec.remarks : 'Processed by Bank Officer.';
+          const isBad = req.status === 'Rejected';
+          decisionBox.style.display = 'block';
+          decisionBox.style.background = isBad ? '#fef2f2' : '#f0fdf4';
+          decisionBox.style.border = isBad ? '1px solid #fecaca' : '1px solid #86efac';
+          decisionBox.style.color = isBad ? '#991b1b' : '#166534';
+          decisionBox.innerHTML = `
+            <strong>${isBad ? '❌ Bank Officer Decision (Rejected)' : (req.status === 'Delivered' ? '📦 Bank Officer Delivery Notice' : '✅ Approved by Bank Officer')}:</strong>
+            <div style="margin-top:4px; white-space:pre-wrap;">${comment}</div>
+          `;
+        } else {
+          decisionBox.style.display = 'none';
+        }
 
         // Correction warning
         const correctionBox = document.getElementById('correctionAlert');
@@ -211,16 +246,18 @@
 
     function renderDocumentsChecklist(requirements, uploadedDocs, requestStatus) {
       const container = document.getElementById('documentsListContainer');
-      const isEditable = !['Approved', 'Completed', 'Cancelled'].includes(requestStatus);
+      const isEditable = !['Approved', 'Delivered', 'Rejected', 'Completed', 'Cancelled'].includes(requestStatus);
+      const renderedDocIds = new Set();
 
       if (requirements.length === 0 && uploadedDocs.length === 0) {
-        container.innerHTML = '<p style="color:var(--text-muted);">No supporting documents are needed for this request.</p>';
+        container.innerHTML = '<p style="color:var(--text-muted);">No supporting documents uploaded yet. Use the button above to attach images if needed.</p>';
         return;
       }
 
-      container.innerHTML = requirements.map(r => {
+      const checklistHtml = requirements.map(r => {
         // Find if this required document has an active upload
         const uploaded = uploadedDocs.find(d => d.document_type_id === r.document_type_id && d.verification_status !== 'Superseded');
+        if (uploaded) renderedDocIds.add(uploaded.id);
 
         if (uploaded) {
           return `
@@ -267,6 +304,36 @@
           `;
         }
       }).join('');
+
+      // Render any extra/additional uploaded files not covered by checklist
+      const extraDocs = uploadedDocs.filter(d => !renderedDocIds.has(d.id) && d.verification_status !== 'Superseded');
+      const extraHtml = extraDocs.map(d => `
+        <div style="border:1px solid #bae6fd; border-radius:var(--radius-sm); padding:16px; background:#f8fafc; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="color:var(--navy);">📎 ${d.document_type_name || 'Additional Supporting Document'}</strong>
+              ${window.UI.renderStatusBadge(d.verification_status)}
+              <span class="badge badge-ai-validation">AI: ${d.ai_validation_status}</span>
+            </div>
+            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
+              File: <code>${d.original_file_name}</code> (${Math.round(d.file_size_bytes / 1024)} KB) &bull;
+              Uploaded ${window.UI.formatDateTime(d.created_at)}
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button onclick="previewDocument(${d.id})" class="btn btn-secondary btn-sm">
+              👁️ View Document
+            </button>
+            ${(isEditable && (d.verification_status === 'Rejected' || requestStatus === 'Correction Required')) ? `
+              <button onclick="openReplaceModal(${d.id}, '${d.document_type_name || 'Document'}')" class="btn btn-warning btn-sm">
+                🔄 Replace File
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = checklistHtml + extraHtml;
     }
 
     function renderTimeline(history) {
@@ -305,6 +372,7 @@
     }
 
     function openUploadModal(docTypeId, docName, allowedExt, maxMb) {
+      document.getElementById('customDocTypeGroup').style.display = 'none';
       document.getElementById('uploadDocTypeId').value = docTypeId;
       document.getElementById('replaceDocId').value = '';
       document.getElementById('uploadModalTitle').innerText = `Upload ${docName}`;
@@ -313,7 +381,27 @@
       document.getElementById('uploadModal').classList.add('open');
     }
 
+    function openCustomUploadModal() {
+      const sel = document.getElementById('uploadDocTypeSelect');
+      const types = availableDocumentTypes.length ? availableDocumentTypes : [
+        { id: 1, name: 'National ID (NID)' },
+        { id: 5, name: 'Passport Size Photograph' },
+        { id: 7, name: 'Signature Specimen' },
+        { id: 3, name: 'Utility Bill' },
+        { id: 2, name: 'Passport' }
+      ];
+      sel.innerHTML = types.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      document.getElementById('customDocTypeGroup').style.display = 'block';
+      document.getElementById('uploadDocTypeId').value = '';
+      document.getElementById('replaceDocId').value = '';
+      document.getElementById('uploadModalTitle').innerText = 'অতিরিক্ত ছবি / ডকুমেন্ট আপলোড করুন';
+      document.getElementById('fileLimitsHint').innerText = 'Permitted: jpg, png, pdf. Maximum Size: 5 MB.';
+      document.getElementById('docFileInput').value = '';
+      document.getElementById('uploadModal').classList.add('open');
+    }
+
     function openReplaceModal(docId, docName) {
+      document.getElementById('customDocTypeGroup').style.display = 'none';
       document.getElementById('uploadDocTypeId').value = '';
       document.getElementById('replaceDocId').value = docId;
       document.getElementById('uploadModalTitle').innerText = `Replace ${docName}`;
@@ -333,7 +421,10 @@
         return;
       }
 
-      const docTypeId = document.getElementById('uploadDocTypeId').value;
+      const customVisible = document.getElementById('customDocTypeGroup').style.display !== 'none';
+      const docTypeId = customVisible
+        ? document.getElementById('uploadDocTypeSelect').value
+        : document.getElementById('uploadDocTypeId').value;
       const replaceDocId = document.getElementById('replaceDocId').value;
       const btn = document.getElementById('modalUploadBtn');
 
@@ -359,7 +450,7 @@
         window.showToast(err.message || 'Upload failed.', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerText = 'Upload Document ?';
+        btn.innerText = 'Upload Document →';
       }
     });
 

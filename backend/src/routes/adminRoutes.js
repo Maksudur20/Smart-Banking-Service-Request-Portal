@@ -12,6 +12,7 @@ router.get('/dashboard', adminController.getDashboard);
 router.get('/customers', adminController.getCustomers);
 router.get('/requests', adminController.getAdminRequests);
 router.get('/requests/:requestId', adminController.getAdminRequestDetails);
+router.patch('/requests/:requestId/customer-info', adminController.updateCustomerInfoFromRequest);
 router.post('/requests/:requestId/decision', adminController.makeDecision);
 router.post('/system/reset-data', adminController.resetAllTestData);
 

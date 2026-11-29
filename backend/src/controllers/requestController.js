@@ -211,6 +211,9 @@ async function getRequestById(req, res, next) {
     `;
     const reqDocRes = await db.query(reqDocQuery, [requestData.service_id]);
 
+    // Fetch all available document types so customers can upload additional supporting images/docs
+    const allDocTypesRes = await db.query('SELECT id, name, description FROM document_types ORDER BY id ASC');
+
     // Fetch status history
     const historyQuery = `
       SELECT rsh.*, u.full_name AS changed_by_name, u.role AS changed_by_role
@@ -226,6 +229,7 @@ async function getRequestById(req, res, next) {
       request: requestData,
       documents: docRes.rows,
       requirements: reqDocRes.rows,
+      documentTypes: allDocTypesRes.rows,
       statusHistory: historyRes.rows,
     });
   } catch (err) {

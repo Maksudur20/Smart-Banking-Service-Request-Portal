@@ -165,7 +165,10 @@ async function getAdminRequestDetails(req, res, next) {
     const reqQuery = `
       SELECT sr.*, s.name AS service_name, s.service_code, s.description AS service_description,
              u.id AS customer_user_id, u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
-             c.customer_reference, c.account_number, c.address AS customer_address, c.date_of_birth,
+             c.id AS customer_id, c.customer_reference, c.account_number, c.account_type,
+             c.address AS customer_address, c.permanent_address, c.date_of_birth,
+             c.father_name, c.mother_name, c.nid_number, c.occupation, c.monthly_income,
+             c.nominee_name, c.nominee_relation, c.nominee_nid,
              admin_u.full_name AS assigned_admin_name
       FROM service_requests sr
       JOIN services s ON s.id = sr.service_id
@@ -224,14 +227,168 @@ async function getAdminRequestDetails(req, res, next) {
 }
 
 /**
+ * Shared helper: Apply admin-verified updates to customer & user profile fields
+ * Supports Name, Phone, Addresses, Father/Mother, NID, Occupation, and Nominee info
+ */
+async function applyCustomerFieldUpdates({ client, customerId, customerUserId, updates, adminUser, requestId, ip }) {
+  if (!updates || typeof updates !== 'object') return [];
+
+  const updatedFields = [];
+
+  // 1. Update users table fields (full_name, phone)
+  const userUpdates = [];
+  const userParams = [];
+  if (typeof updates.full_name === 'string' && updates.full_name.trim()) {
+    userParams.push(updates.full_name.trim());
+    userUpdates.push(`full_name = $${userParams.length}`);
+    updatedFields.push('full_name');
+  }
+  if (typeof updates.phone === 'string' && updates.phone.trim()) {
+    const cleanPhone = updates.phone.trim();
+    const dupPhone = await client.query(
+      'SELECT id FROM users WHERE phone = $1 AND id != $2',
+      [cleanPhone, customerUserId]
+    );
+    if (dupPhone.rows.length > 0) {
+      const err = new Error('এই মোবাইল নম্বরটি ইতিমধ্যে অন্য একটি অ্যাকাউন্টে ব্যবহৃত হচ্ছে।');
+      err.statusCode = 409;
+      throw err;
+    }
+    userParams.push(cleanPhone);
+    userUpdates.push(`phone = $${userParams.length}`);
+    updatedFields.push('phone');
+  }
+
+  if (userUpdates.length > 0) {
+    userParams.push(customerUserId);
+    await client.query(
+      `UPDATE users SET ${userUpdates.join(', ')}, updated_at = NOW() WHERE id = $${userParams.length}`,
+      userParams
+    );
+  }
+
+  // 2. Update customers table fields
+  const allowedCustomerCols = [
+    'address',
+    'permanent_address',
+    'father_name',
+    'mother_name',
+    'nid_number',
+    'occupation',
+    'nominee_name',
+    'nominee_relation',
+    'nominee_nid',
+  ];
+
+  const custUpdates = [];
+  const custParams = [];
+  for (const col of allowedCustomerCols) {
+    if (typeof updates[col] === 'string') {
+      const val = updates[col].trim();
+      if (val) {
+        custParams.push(val);
+        custUpdates.push(`${col} = $${custParams.length}`);
+        updatedFields.push(col);
+      }
+    }
+  }
+
+  if (custUpdates.length > 0) {
+    custParams.push(customerId);
+    await client.query(
+      `UPDATE customers SET ${custUpdates.join(', ')}, updated_at = NOW() WHERE id = $${custParams.length}`,
+      custParams
+    );
+  }
+
+  if (updatedFields.length > 0) {
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'ADMIN_CUSTOMER_INFO_UPDATED', 'customers', $2, $3, $4)`,
+      [
+        adminUser.id,
+        String(customerId),
+        JSON.stringify({
+          request_id: requestId || null,
+          updated_fields: updatedFields,
+          admin: adminUser.full_name,
+        }),
+        ip || '127.0.0.1',
+      ]
+    );
+  }
+
+  return updatedFields;
+}
+
+/**
+ * Admin: Update customer / nominee profile fields directly while reviewing a service request
+ */
+async function updateCustomerInfoFromRequest(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { requestId } = req.params;
+    const findReq = await client.query(
+      `SELECT sr.id, sr.customer_id, sr.status, c.user_id AS customer_user_id
+       FROM service_requests sr
+       JOIN customers c ON c.id = sr.customer_id
+       WHERE sr.id = $1`,
+      [requestId]
+    );
+
+    if (findReq.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    const reqRow = findReq.rows[0];
+    const updates = req.body || {};
+
+    await client.query('BEGIN');
+    const updatedFields = await applyCustomerFieldUpdates({
+      client,
+      customerId: reqRow.customer_id,
+      customerUserId: reqRow.customer_user_id,
+      updates,
+      adminUser: req.user,
+      requestId,
+      ip: req.ip,
+    });
+
+    if (updatedFields.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'আপডেট করার জন্য কোনো পরিবর্তন পাওয়া যায়নি।',
+      });
+    }
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'গ্রাহক ও নমিনি তথ্য সফলভাবে ডাটাবেজে আপডেট করা হয়েছে!',
+      updated_fields: updatedFields,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ success: false, message: err.message });
+    }
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Admin Decision Endpoint (Approve / Reject / Correction Required)
  */
 async function makeDecision(req, res, next) {
   const client = await db.getClient();
   try {
     const { requestId } = req.params;
-    const { decision, remarks } = req.body;
-    // decision must be: 'APPROVE', 'REJECT', or 'CORRECTION_REQUIRED'
+    const { decision, remarks, customerUpdates } = req.body;
+    // decision must be: 'APPROVE', 'REJECT', 'CORRECTION_REQUIRED', or 'DELIVER'/'DISPATCH'
 
     if (!['APPROVE', 'REJECT', 'CORRECTION_REQUIRED', 'DELIVER', 'DISPATCH'].includes(decision)) {
       return res.status(400).json({
@@ -274,33 +431,6 @@ async function makeDecision(req, res, next) {
       newStatus = 'Approved';
       notificationTitle = 'Service Request Approved';
       notificationMsg = `Your request (${currentReq.request_number}) for "${currentReq.service_name}" has been approved. Remarks: ${remarks || 'All verifications passed.'}`;
-
-      // Automatically apply profile updates for ACC_UPDATE (Account Information Update)
-      if (currentReq.service_code === 'ACC_UPDATE') {
-        try {
-          const det = currentReq.details || '';
-          const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
-          const phoneMatch = det.match(/\[NEW_PHONE:\s*([^\]]+)\]/i);
-          const addressMatch = det.match(/\[NEW_ADDRESS:\s*([^\]]+)\]/i);
-          const nomineeMatch = det.match(/\[NEW_NOMINEE:\s*([^\]]+)\]/i);
-
-          if (nameMatch && nameMatch[1]) {
-            await client.query('UPDATE users SET full_name = $1, updated_at = NOW() WHERE id = $2', [nameMatch[1].trim(), currentReq.customer_user_id]);
-          }
-          if (phoneMatch && phoneMatch[1]) {
-            await client.query('UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2', [phoneMatch[1].trim(), currentReq.customer_user_id]);
-          }
-          if (addressMatch && addressMatch[1]) {
-            await client.query('UPDATE customers SET present_address = $1, address = $1, updated_at = NOW() WHERE id = $2', [addressMatch[1].trim(), currentReq.customer_id]);
-          }
-          if (nomineeMatch && nomineeMatch[1]) {
-            await client.query('UPDATE customers SET nominee_name = $1, updated_at = NOW() WHERE id = $2', [nomineeMatch[1].trim(), currentReq.customer_id]);
-          }
-          notificationMsg += ' Your profile records have been officially updated.';
-        } catch (updateErr) {
-          console.error('[ACC_UPDATE Error]:', updateErr.message);
-        }
-      }
     } else if (decision === 'DELIVER' || decision === 'DISPATCH') {
       newStatus = 'Delivered';
       notificationTitle = 'Physical Item Dispatched / Delivered';
@@ -328,6 +458,46 @@ async function makeDecision(req, res, next) {
     }
 
     await client.query('BEGIN');
+
+    let updatedProfileFields = [];
+    if (decision === 'APPROVE') {
+      const mergedUpdates = {};
+
+      // Parse structured tags from customer details if service is ACC_UPDATE
+      if (currentReq.service_code === 'ACC_UPDATE') {
+        const det = currentReq.details || '';
+        const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
+        const phoneMatch = det.match(/\[NEW_PHONE:\s*([^\]]+)\]/i);
+        const addressMatch = det.match(/\[NEW_(?:PRESENT_)?ADDRESS:\s*([^\]]+)\]/i);
+        const permAddressMatch = det.match(/\[NEW_PERMANENT_ADDRESS:\s*([^\]]+)\]/i);
+        const nomineeMatch = det.match(/\[NEW_NOMINEE:\s*([^\]]+)\]/i);
+
+        if (nameMatch && nameMatch[1]) mergedUpdates.full_name = nameMatch[1].trim();
+        if (phoneMatch && phoneMatch[1]) mergedUpdates.phone = phoneMatch[1].trim();
+        if (addressMatch && addressMatch[1]) mergedUpdates.address = addressMatch[1].trim();
+        if (permAddressMatch && permAddressMatch[1]) mergedUpdates.permanent_address = permAddressMatch[1].trim();
+        if (nomineeMatch && nomineeMatch[1]) mergedUpdates.nominee_name = nomineeMatch[1].trim();
+      }
+
+      // Admin's direct form edits override auto-parsed tags cleanly
+      if (customerUpdates && typeof customerUpdates === 'object') {
+        Object.assign(mergedUpdates, customerUpdates);
+      }
+
+      updatedProfileFields = await applyCustomerFieldUpdates({
+        client,
+        customerId: currentReq.customer_id,
+        customerUserId: currentReq.customer_user_id,
+        updates: mergedUpdates,
+        adminUser: req.user,
+        requestId,
+        ip: req.ip,
+      });
+
+      if (updatedProfileFields.length > 0) {
+        notificationMsg += ' Your account/nominee records have been updated.';
+      }
+    }
 
     // Update request status & assign to current admin
     await client.query(
@@ -364,41 +534,12 @@ async function makeDecision(req, res, next) {
           from_status: currentReq.status,
           to_status: newStatus,
           remarks: remarks || '',
+          updated_profile_fields: updatedProfileFields,
           admin: req.user.full_name,
         }),
         req.ip || '127.0.0.1',
       ]
     );
-
-    // Automatically apply profile updates for ACC_UPDATE (Account Information Update)
-    if (decision === 'APPROVE' && currentReq.service_code === 'ACC_UPDATE') {
-      try {
-        const det = currentReq.details || '';
-        const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
-        const phoneMatch = det.match(/\[NEW_PHONE:\s*([^\]]+)\]/i);
-        const addressMatch = det.match(/\[NEW_(?:PRESENT_)?ADDRESS:\s*([^\]]+)\]/i);
-        const permAddressMatch = det.match(/\[NEW_PERMANENT_ADDRESS:\s*([^\]]+)\]/i);
-        const nomineeMatch = det.match(/\[NEW_NOMINEE:\s*([^\]]+)\]/i);
-
-        if (nameMatch && nameMatch[1]) {
-          await client.query('UPDATE users SET full_name = $1, updated_at = NOW() WHERE id = $2', [nameMatch[1].trim(), currentReq.customer_user_id]);
-        }
-        if (phoneMatch && phoneMatch[1]) {
-          await client.query('UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2', [phoneMatch[1].trim(), currentReq.customer_user_id]);
-        }
-        if (addressMatch && addressMatch[1]) {
-          await client.query('UPDATE customers SET address = $1, updated_at = NOW() WHERE id = $2', [addressMatch[1].trim(), currentReq.customer_id]);
-        }
-        if (permAddressMatch && permAddressMatch[1]) {
-          await client.query('UPDATE customers SET permanent_address = $1, updated_at = NOW() WHERE id = $2', [permAddressMatch[1].trim(), currentReq.customer_id]);
-        }
-        if (nomineeMatch && nomineeMatch[1]) {
-          await client.query('UPDATE customers SET nominee_name = $1, updated_at = NOW() WHERE id = $2', [nomineeMatch[1].trim(), currentReq.customer_id]);
-        }
-      } catch (errProfile) {
-        console.error('[ACC_UPDATE Profile Sync Error]:', errProfile.message);
-      }
-    }
 
     await client.query('COMMIT');
 
@@ -406,9 +547,13 @@ async function makeDecision(req, res, next) {
       success: true,
       message: `Request status successfully updated to '${newStatus}'.`,
       status: newStatus,
+      updated_fields: updatedProfileFields,
     });
   } catch (err) {
     await client.query('ROLLBACK');
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ success: false, message: err.message });
+    }
     next(err);
   } finally {
     client.release();
@@ -469,6 +614,7 @@ module.exports = {
   getCustomers,
   getAdminRequests,
   getAdminRequestDetails,
+  updateCustomerInfoFromRequest,
   makeDecision,
   resetAllTestData
 };

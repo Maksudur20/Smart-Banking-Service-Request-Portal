@@ -567,10 +567,15 @@ async function getMe(req, res) {
         kyc_rejection_reason: u.kyc_rejection_reason,
         account_operational_status: u.account_operational_status || 'Restricted',
         address: u.address,
+        permanent_address: u.permanent_address,
         father_name: u.father_name,
         mother_name: u.mother_name,
+        nid_number: u.nid_number,
         occupation: u.occupation,
         monthly_income: u.monthly_income,
+        nominee_name: u.nominee_name,
+        nominee_relation: u.nominee_relation,
+        nominee_nid: u.nominee_nid,
       }
     },
   });

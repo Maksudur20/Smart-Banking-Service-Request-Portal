@@ -30,7 +30,7 @@ async function authenticateToken(req, res, next) {
              c.father_name, c.mother_name, c.permanent_address, c.occupation,
              c.monthly_income, c.source_of_funds, c.account_type, c.kyc_status,
              c.kyc_rejection_reason, c.account_operational_status, c.balance,
-             c.nominee_name, c.nominee_relation, c.nominee_nid,
+             c.nominee_name, c.nominee_relation, c.nominee_nid, c.nid_number,
              a.id AS admin_id, a.staff_reference, a.department
       FROM users u
       LEFT JOIN customers c ON c.user_id = u.id
@@ -94,7 +94,7 @@ async function optionalAuth(req, res, next) {
              c.father_name, c.mother_name, c.permanent_address, c.occupation,
              c.monthly_income, c.source_of_funds, c.account_type, c.kyc_status,
              c.kyc_rejection_reason, c.account_operational_status, c.balance,
-             c.nominee_name, c.nominee_relation, c.nominee_nid,
+             c.nominee_name, c.nominee_relation, c.nominee_nid, c.nid_number,
              a.id AS admin_id, a.staff_reference, a.department
       FROM users u
       LEFT JOIN customers c ON c.user_id = u.id

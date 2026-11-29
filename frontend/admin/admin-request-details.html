@@ -88,7 +88,67 @@
                 <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; margin-bottom:12px;">
                   <strong style="color:var(--navy); font-size:0.88rem;">Banking Service:</strong> <span id="cService" style="font-weight:600;">...</span><br>
                   <strong style="color:var(--navy); font-size:0.88rem;">Subject:</strong> <span id="cSubject">...</span><br>
-                  <strong style="color:var(--navy); font-size:0.88rem;">Customer Details:</strong> <span id="cDetails" style="color:var(--text-muted);">...</span>
+                  <strong style="color:var(--navy); font-size:0.88rem;">Customer Comment / Details:</strong>
+                  <div id="cDetails" style="color:#0f172a; white-space:pre-wrap; margin-top:4px; background:#fff; padding:10px; border:1px solid #e2e8f0; border-radius:6px; font-size:0.9rem;">...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Admin Update Customer & Nominee Info Card -->
+            <div class="card" id="adminCustomerEditCard" style="border-left: 4px solid #0284c7;">
+              <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                  <h3 class="card-title">✏️ Update Customer &amp; Nominee Info (গ্রাহক ও নমিনি তথ্য হালনাগাদ)</h3>
+                  <p class="card-subtitle">গ্রাহকের কমেন্ট ও সংযুক্ত ছবি দেখে প্রয়োজনীয় তথ্য এখানে পরিবর্তন করে সংরক্ষণ করুন অথবা সরাসরি Approve করুন।</p>
+                </div>
+                <button type="button" onclick="saveCustomerInfoOnly()" id="btnSaveCustInfo" class="btn btn-primary btn-sm" style="background:#0284c7; border-color:#0284c7; font-weight:700;">
+                  💾 Save Info Changes
+                </button>
+              </div>
+              <div class="card-body">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Full Name (পূর্ণ নাম)</label>
+                    <input type="text" id="editFullName" class="form-control" placeholder="Customer Full Name">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Mobile Number (মোবাইল নম্বর)</label>
+                    <input type="text" id="editPhone" class="form-control" placeholder="017XXXXXXXX">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Present Address (বর্তমান ঠিকানা)</label>
+                    <input type="text" id="editAddress" class="form-control" placeholder="Present Address">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Permanent Address (স্থায়ী ঠিকানা)</label>
+                    <input type="text" id="editPermanentAddress" class="form-control" placeholder="Permanent Address">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Customer NID (জাতীয় পরিচয়পত্র)</label>
+                    <input type="text" id="editNidNumber" class="form-control" placeholder="NID Number">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" style="font-size:0.8rem;">Occupation (পেশা)</label>
+                    <input type="text" id="editOccupation" class="form-control" placeholder="Occupation">
+                  </div>
+                </div>
+
+                <div style="margin-top:14px; padding-top:14px; border-top:1px dashed #cbd5e1;">
+                  <div style="font-size:0.85rem; font-weight:700; color:#0369a1; margin-bottom:10px;">🤝 Nominee Details (নমিনির তথ্য)</div>
+                  <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                      <label class="form-label" style="font-size:0.8rem;">Nominee Name (নমিনির নাম)</label>
+                      <input type="text" id="editNomineeName" class="form-control" placeholder="Nominee Full Name">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" style="font-size:0.8rem;">Relation (সম্পর্ক)</label>
+                      <input type="text" id="editNomineeRelation" class="form-control" placeholder="e.g. Father / Spouse">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" style="font-size:0.8rem;">Nominee NID / Birth Cert</label>
+                      <input type="text" id="editNomineeNid" class="form-control" placeholder="Nominee NID Number">
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -102,6 +162,16 @@
                 <div id="evidenceContainer">
                   <p style="color:var(--text-light);">Loading evidence...</p>
                 </div>
+              </div>
+            </div>
+
+            <!-- Decision & Comment History -->
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Status &amp; Officer Comment History</h3>
+              </div>
+              <div class="card-body" id="adminHistoryContainer">
+                <p style="color:var(--text-light);">Loading history...</p>
               </div>
             </div>
           </div>
@@ -142,18 +212,63 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.0"></script>
+  <script src="/assets/js/auth.js?v=4.0"></script>
+  <script src="/assets/js/common.js?v=4.0"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
 
     const urlParams = new URLSearchParams(window.location.search);
     const requestId = urlParams.get('id');
+    let originalCustomerSnapshot = {};
 
     if (!requestId) {
       window.location.href = '/admin/admin-requests.html';
+    }
+
+    function populateCustomerEditForm(r) {
+      originalCustomerSnapshot = {
+        full_name: r.customer_name || '',
+        phone: r.customer_phone || '',
+        address: r.customer_address || '',
+        permanent_address: r.permanent_address || '',
+        nid_number: r.nid_number || '',
+        occupation: r.occupation || '',
+        nominee_name: r.nominee_name || '',
+        nominee_relation: r.nominee_relation || '',
+        nominee_nid: r.nominee_nid || ''
+      };
+      document.getElementById('editFullName').value = originalCustomerSnapshot.full_name;
+      document.getElementById('editPhone').value = originalCustomerSnapshot.phone;
+      document.getElementById('editAddress').value = originalCustomerSnapshot.address;
+      document.getElementById('editPermanentAddress').value = originalCustomerSnapshot.permanent_address;
+      document.getElementById('editNidNumber').value = originalCustomerSnapshot.nid_number;
+      document.getElementById('editOccupation').value = originalCustomerSnapshot.occupation;
+      document.getElementById('editNomineeName').value = originalCustomerSnapshot.nominee_name;
+      document.getElementById('editNomineeRelation').value = originalCustomerSnapshot.nominee_relation;
+      document.getElementById('editNomineeNid').value = originalCustomerSnapshot.nominee_nid;
+    }
+
+    function collectModifiedCustomerUpdates() {
+      const current = {
+        full_name: document.getElementById('editFullName').value.trim(),
+        phone: document.getElementById('editPhone').value.trim(),
+        address: document.getElementById('editAddress').value.trim(),
+        permanent_address: document.getElementById('editPermanentAddress').value.trim(),
+        nid_number: document.getElementById('editNidNumber').value.trim(),
+        occupation: document.getElementById('editOccupation').value.trim(),
+        nominee_name: document.getElementById('editNomineeName').value.trim(),
+        nominee_relation: document.getElementById('editNomineeRelation').value.trim(),
+        nominee_nid: document.getElementById('editNomineeNid').value.trim()
+      };
+      const changed = {};
+      for (const [k, v] of Object.entries(current)) {
+        if (v && v !== (originalCustomerSnapshot[k] || '').trim()) {
+          changed[k] = v;
+        }
+      }
+      return changed;
     }
 
     async function loadRequest() {
@@ -161,6 +276,7 @@
         const res = await window.api.get(`/api/admin/requests/${requestId}`);
         const r = res.request;
         const docs = res.documents || [];
+        const history = res.statusHistory || [];
 
         document.getElementById('adminHeading').innerText = `Review Request ${r.request_number}`;
         document.getElementById('headerStatusBadge').innerHTML = window.UI.renderStatusBadge(r.status);
@@ -171,6 +287,8 @@
         document.getElementById('cService').innerText = r.service_name;
         document.getElementById('cSubject').innerText = r.subject;
         document.getElementById('cDetails').innerText = r.details || 'None provided.';
+
+        populateCustomerEditForm(r);
 
         const isPhysical = ['CHEQUE_BOOK', 'CARD_NEW', 'CARD_REPLACE'].includes(r.service_code) || (r.service_name && (r.service_name.includes('Card') || r.service_name.includes('Cheque')));
         const btnDeliver = document.getElementById('btnDeliver');
@@ -183,9 +301,51 @@
         }
 
         renderEvidence(docs);
+        renderHistory(history);
       } catch (err) {
         window.showToast('Failed to load request details.', 'error');
       }
+    }
+
+    async function saveCustomerInfoOnly() {
+      const updates = collectModifiedCustomerUpdates();
+      if (Object.keys(updates).length === 0) {
+        window.showToast('কোনো তথ্য পরিবর্তন করা হয়নি (No fields modified).', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveCustInfo');
+      try {
+        btn.disabled = true;
+        btn.innerText = 'Saving...';
+        const res = await window.api.patch(`/api/admin/requests/${requestId}/customer-info`, updates);
+        window.showToast(res.message || 'গ্রাহক ও নমিনি তথ্য সফলভাবে আপডেট হয়েছে!', 'success');
+        await loadRequest();
+      } catch (err) {
+        window.showToast(err.message || 'তথ্য আপডেট করতে সমস্যা হয়েছে।', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '💾 Save Info Changes';
+      }
+    }
+
+    function renderHistory(history) {
+      const container = document.getElementById('adminHistoryContainer');
+      if (!container) return;
+      if (!history || history.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-light);">No history entries yet.</p>';
+        return;
+      }
+      container.innerHTML = history.map(h => `
+        <div style="padding:10px 12px; border-left:3px solid #0284c7; background:#f8fafc; margin-bottom:10px; border-radius:4px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.84rem;">
+            <strong style="color:#0f172a;">${h.new_status}</strong>
+            <span style="color:#64748b;">${window.UI.formatDateTime(h.created_at)}</span>
+          </div>
+          <div style="font-size:0.85rem; color:#334155; margin-top:4px;">${h.remarks || 'Status updated.'}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">By ${h.changed_by_name} (${h.changed_by_role})</div>
+        </div>
+      `).join('');
     }
 
     function renderEvidence(docs) {
@@ -196,7 +356,19 @@
         return;
       }
 
-      container.innerHTML = docs.map(d => `
+      container.innerHTML = docs.map(d => {
+        const isPdf = (d.mime_type || '').includes('pdf') || (d.original_file_name || '').toLowerCase().endsWith('.pdf');
+        const previewHtml = (!isPdf && d.secure_url) ? `
+          <div style="margin-bottom:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; text-align:center;">
+            <img src="${d.secure_url}" alt="${d.document_type_name}" style="max-width:100%; max-height:320px; border-radius:6px; object-fit:contain; cursor:pointer;" onclick="previewDoc(${d.id})" title="Click to inspect full resolution">
+          </div>
+        ` : (isPdf ? `
+          <div style="margin-bottom:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; text-align:center; color:#475569;">
+            📄 <strong>PDF Document Attached</strong> &mdash; Click &ldquo;Inspect File in New Tab&rdquo; to view full document.
+          </div>
+        ` : '');
+
+        return `
         <div class="evidence-card">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
             <div>
@@ -209,6 +381,8 @@
               🔍 Inspect File in New Tab
             </button>
           </div>
+
+          ${previewHtml}
 
           <!-- AI Assistant Output Card -->
           <div class="ai-review-card">
@@ -262,11 +436,12 @@
             ` : ''}
 
             <div style="font-size:0.75rem; color:var(--text-light); border-top:1px dashed var(--border); padding-top:6px; margin-top:8px;">
-              ?? <em>Disclaimer: AI output is decision-support assistance only. The bank officer must independently review the evidence before approving or rejecting.</em>
+              ℹ️ <em>Disclaimer: AI output is decision-support assistance only. The bank officer must independently review the evidence before approving or rejecting.</em>
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function previewDoc(docId) {
@@ -300,6 +475,7 @@
 
     async function submitDecision(decision) {
       const remarks = document.getElementById('adminRemarks').value;
+      const pendingUpdates = decision === 'APPROVE' ? collectModifiedCustomerUpdates() : {};
 
       if (['REJECT', 'CORRECTION_REQUIRED'].includes(decision) && (!remarks || !remarks.trim())) {
         window.showToast('Please enter mandatory remarks explaining the rejection or requested correction.', 'error');
@@ -307,7 +483,12 @@
         return;
       }
 
-      if (!confirm(`Are you sure you want to proceed with decision: ${decision}?`)) {
+      const changedCount = Object.keys(pendingUpdates).length;
+      const confirmMsg = changedCount > 0
+        ? `Are you sure you want to APPROVE this request and save ${changedCount} updated customer/nominee field(s)?`
+        : `Are you sure you want to proceed with decision: ${decision}?`;
+
+      if (!confirm(confirmMsg)) {
         return;
       }
 
@@ -315,6 +496,7 @@
         const res = await window.api.post(`/api/admin/requests/${requestId}/decision`, {
           decision,
           remarks,
+          customerUpdates: changedCount > 0 ? pendingUpdates : undefined
         });
 
         window.showToast(res.message || 'Decision recorded successfully!', 'success');
