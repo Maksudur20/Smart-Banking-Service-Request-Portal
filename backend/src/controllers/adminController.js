@@ -27,6 +27,30 @@ async function getDashboard(req, res, next) {
 }
 
 /**
+ * Build consistent customer/account/card search clause (handles spaced & unspaced 16-digit card numbers)
+ */
+function appendCustomerSearchCondition(whereClauses, params, search, extraColumns = []) {
+  const clean = String(search || '').trim();
+  if (!clean) return;
+  const compact = clean.replace(/\s+/g, '');
+  params.push(`%${clean}%`);
+  const idx = params.length;
+  params.push(`%${compact}%`);
+  const idxCompact = params.length;
+
+  const cols = [
+    `u.full_name ILIKE $${idx}`,
+    `u.email ILIKE $${idx}`,
+    `c.customer_reference ILIKE $${idx}`,
+    `c.account_number ILIKE $${idx}`,
+    `COALESCE(c.card_number, '') ILIKE $${idx}`,
+    `REPLACE(COALESCE(c.card_number, ''), ' ', '') ILIKE $${idxCompact}`,
+    ...extraColumns.map((col) => `COALESCE(${col}, '') ILIKE $${idx}`)
+  ];
+  whereClauses.push(`(${cols.join(' OR ')})`);
+}
+
+/**
  * List all customers with search and pagination
  */
 async function getCustomers(req, res, next) {
@@ -34,13 +58,10 @@ async function getCustomers(req, res, next) {
     const { search, limit = 20, page = 1 } = req.query;
     const offset = (parseInt(page, 10) - 1) * parseInt(limit, 10);
 
-    let whereClause = `WHERE u.role = 'CUSTOMER'`;
+    const whereClauses = [`u.role = 'CUSTOMER'`];
     const params = [];
-
-    if (search) {
-      params.push(`%${search.trim()}%`);
-      whereClause += ` AND (u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR c.customer_reference ILIKE $${params.length} OR c.account_number ILIKE $${params.length})`;
-    }
+    appendCustomerSearchCondition(whereClauses, params, search);
+    const whereClause = `WHERE ${whereClauses.join(' AND ')}`;
 
     const countQuery = `
       SELECT COUNT(*) FROM users u
@@ -111,8 +132,7 @@ async function getAdminRequests(req, res, next) {
     }
 
     if (search) {
-      params.push(`%${search.trim()}%`);
-      whereClauses.push(`(sr.request_number ILIKE $${params.length} OR sr.subject ILIKE $${params.length} OR u.full_name ILIKE $${params.length} OR c.customer_reference ILIKE $${params.length})`);
+      appendCustomerSearchCondition(whereClauses, params, search, ['sr.request_number', 'sr.subject']);
     }
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -130,7 +150,7 @@ async function getAdminRequests(req, res, next) {
     const query = `
       SELECT sr.*, s.name AS service_name, s.service_code,
              u.full_name AS customer_name, u.email AS customer_email,
-             c.customer_reference, c.account_number,
+             c.customer_reference, c.account_number, c.card_number, c.card_status,
              COUNT(rd.id) AS document_count,
              COUNT(rd.id) FILTER (WHERE rd.ai_validation_status = 'Completed') AS ai_validated_count
       FROM service_requests sr
@@ -139,14 +159,15 @@ async function getAdminRequests(req, res, next) {
       JOIN users u ON u.id = c.user_id
       LEFT JOIN request_documents rd ON rd.request_id = sr.id
       ${whereSql}
-      GROUP BY sr.id, s.name, s.service_code, u.full_name, u.email, c.customer_reference, c.account_number
+      GROUP BY sr.id, s.name, s.service_code, u.full_name, u.email, c.customer_reference, c.account_number, c.card_number, c.card_status
       ORDER BY 
         CASE 
           WHEN sr.status = 'Pending Admin Review' THEN 1
-          WHEN sr.status = 'AI Validation' THEN 2
-          WHEN sr.status = 'Document Review' THEN 3
-          WHEN sr.status = 'Submitted' THEN 4
-          ELSE 5
+          WHEN sr.status = 'Ready for Pickup' THEN 2
+          WHEN sr.status = 'AI Validation' THEN 3
+          WHEN sr.status = 'Document Review' THEN 4
+          WHEN sr.status = 'Submitted' THEN 5
+          ELSE 6
         END,
         sr.created_at DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
@@ -154,10 +175,14 @@ async function getAdminRequests(req, res, next) {
 
     params.push(parseInt(limit, 10), offset);
     const result = await db.query(query, params);
+    const enrichedRequests = result.rows.map((r) => ({
+      ...r,
+      card_number_masked: r.card_number ? maskCardNumber(r.card_number) : null,
+    }));
 
     res.json({
       success: true,
-      requests: result.rows,
+      requests: enrichedRequests,
       pagination: {
         total,
         page: parseInt(page, 10),
@@ -1003,10 +1028,7 @@ async function getCardsAndChequesDesk(req, res, next) {
     const params = [];
     const whereClauses = [`u.role = 'CUSTOMER'`];
 
-    if (search && search.trim()) {
-      params.push(`%${search.trim()}%`);
-      whereClauses.push(`(u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR c.account_number ILIKE $${params.length} OR c.customer_reference ILIKE $${params.length})`);
-    }
+    appendCustomerSearchCondition(whereClauses, params, search, ['c.cheque_book_number']);
 
     if (filter === 'pending_pickup') {
       whereClauses.push(`(c.card_status = 'Pending Pickup' OR c.cheque_book_status = 'Pending Pickup')`);

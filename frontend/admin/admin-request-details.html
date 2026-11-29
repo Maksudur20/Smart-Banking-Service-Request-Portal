@@ -252,9 +252,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.1"></script>
-  <script src="/assets/js/auth.js?v=4.1"></script>
-  <script src="/assets/js/common.js?v=4.1"></script>
+  <script src="/assets/js/api.js?v=4.2"></script>
+  <script src="/assets/js/auth.js?v=4.2"></script>
+  <script src="/assets/js/common.js?v=4.2"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -343,7 +343,7 @@
         document.getElementById('cDetails').innerText = r.details || 'None provided.';
 
         // Populate live Card & Cheque Book snapshot
-        document.getElementById('snapCardNum').innerText = r.card_number_masked || 'Not Issued';
+        document.getElementById('snapCardNum').innerHTML = window.UI.renderAdminCardNumberHtml(r.card_number, r.card_number_masked, 'Not Issued');
         document.getElementById('snapCardStatus').innerHTML = window.UI.renderStatusBadge(r.card_status || 'Not Issued');
         document.getElementById('snapChequeNum').innerText = r.cheque_book_number || '-';
         document.getElementById('snapChequeLeaves').innerText = r.cheque_book_leaves_remaining || 0;

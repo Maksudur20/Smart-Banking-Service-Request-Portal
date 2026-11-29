@@ -4,6 +4,49 @@
    ==================================================================== */
 
 const UI = {
+  escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  /**
+   * Shared Admin UI renderer: displays masked card number with an inline Show/Hide toggle for the full 16 digits
+   */
+  renderAdminCardNumberHtml(fullNumber, maskedNumber, notIssuedLabel = 'Not Issued') {
+    if (!fullNumber && !maskedNumber) {
+      return `<span style="color:#94a3b8; font-size:0.82rem;">${this.escapeHtml(notIssuedLabel)}</span>`;
+    }
+    const safeMasked = this.escapeHtml(maskedNumber || fullNumber);
+    const safeFull = this.escapeHtml(fullNumber || maskedNumber);
+    const isBn = this.getLanguage() === 'bn';
+    return `
+      <span class="admin-card-num-wrap" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span class="admin-card-num-text" data-masked="${safeMasked}" data-full="${safeFull}" data-visible="false" style="font-family:ui-monospace, monospace; font-weight:700; font-size:0.85rem; color:#1e293b;">${safeMasked}</span>
+        ${fullNumber ? `
+          <button type="button" onclick="window.UI.toggleCardVisibility(this)" title="${isBn ? 'সম্পূর্ণ কার্ড নম্বর দেখুন / লুকান' : 'Show / Hide full 16-digit card number'}" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; border-radius:4px; padding:1px 6px; font-size:0.7rem; font-weight:700; cursor:pointer;">
+            👁️ ${isBn ? 'দেখুন' : 'Show'}
+          </button>
+        ` : ''}
+      </span>
+    `;
+  },
+
+  toggleCardVisibility(btn) {
+    const wrap = btn ? btn.closest('.admin-card-num-wrap') : null;
+    if (!wrap) return;
+    const span = wrap.querySelector('.admin-card-num-text');
+    if (!span) return;
+    const isBn = this.getLanguage() === 'bn';
+    const nextVisible = span.getAttribute('data-visible') !== 'true';
+    span.setAttribute('data-visible', String(nextVisible));
+    span.textContent = nextVisible ? span.getAttribute('data-full') : span.getAttribute('data-masked');
+    btn.textContent = nextVisible ? `🙈 ${isBn ? 'লুকান' : 'Hide'}` : `👁️ ${isBn ? 'দেখুন' : 'Show'}`;
+  },
+
   /**
    * Generates color-coded status badge HTML matching blueprint Section 10
    */

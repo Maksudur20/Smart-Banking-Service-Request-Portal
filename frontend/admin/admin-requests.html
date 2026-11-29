@@ -25,7 +25,7 @@
               <p class="card-subtitle" data-bn="আবেদনের অবস্থা অনুযায়ী ফিল্টার করুন বা গ্রাহকের নাম দিয়ে খুঁজুন" data-en="Filter by application status or search by customer name / reference">Filter by application status or search by customer name / reference</p>
             </div>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
-              <input type="text" id="searchInput" class="form-control" placeholder="Search customer or #..." style="width:200px; padding:6px 12px; font-size:0.85rem;">
+              <input type="text" id="searchInput" class="form-control" placeholder="নাম / কার্ড # / আবেদন # খুঁজুন..." data-bn="নাম / কার্ড # / আবেদন # খুঁজুন..." data-en="Search customer, card # or request #..." style="width:230px; padding:6px 12px; font-size:0.85rem;">
               <select id="statusFilter" class="form-control" style="width:auto; padding:6px 12px; font-size:0.85rem;">
                 <option value="">All Statuses</option>
                 <option value="Pending Admin Review" selected>Pending Admin Review</option>
@@ -68,9 +68,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.1"></script>
-  <script src="/assets/js/auth.js?v=4.1"></script>
-  <script src="/assets/js/common.js?v=4.1"></script>
+  <script src="/assets/js/api.js?v=4.2"></script>
+  <script src="/assets/js/auth.js?v=4.2"></script>
+  <script src="/assets/js/common.js?v=4.2"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -104,7 +104,10 @@
         tbody.innerHTML = list.map(r => `
           <tr>
             <td><code>${r.request_number}</code></td>
-            <td><div style="font-weight:700; color:#0f172a; font-size:0.92rem;">${r.customer_name}</div></td>
+            <td>
+              <div style="font-weight:700; color:#0f172a; font-size:0.92rem;">${r.customer_name}</div>
+              ${r.card_number_masked ? `<div style="font-size:0.72rem; color:#475569; font-family:ui-monospace, monospace;">💳 ${r.card_number_masked}</div>` : ''}
+            </td>
             <td><code>${r.customer_reference}</code></td>
             <td>
               <strong style="color:#0369a1;">${r.service_name}</strong>
