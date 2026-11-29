@@ -132,6 +132,9 @@
           </div>
         </div>
 
+        <!-- Debit Card & Cheque Book Widget -->
+        <div id="cardChequeProfileSection" style="margin-top:24px;"></div>
+
         <!-- Security & Change Password Card -->
         <div class="card" style="margin-top:24px;">
           <div class="card-header">
@@ -168,9 +171,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.0"></script>
-  <script src="/assets/js/auth.js?v=4.0"></script>
-  <script src="/assets/js/common.js?v=4.0"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('profile');
@@ -217,6 +220,10 @@
         } else {
           badge.innerText = isBn ? 'কেওয়াইসি: পর্যালোচনায়' : 'KYC: Pending';
           badge.className = 'badge badge-submitted';
+        }
+
+        if (window.UI && typeof window.UI.mountCustomerCardAndChequeWidget === 'function') {
+          window.UI.mountCustomerCardAndChequeWidget('cardChequeProfileSection', u, loadProfile);
         }
       } catch (err) {
         window.showToast('প্রোফাইল লোড করা যায়নি।', 'error');

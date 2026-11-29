@@ -2,6 +2,14 @@ const db = require('../config/database');
 const reportService = require('../services/reportService');
 const notificationService = require('../services/notificationService');
 const emailService = require('../services/emailService');
+const {
+  STARTER_CHEQUE_LEAVES,
+  maskCardNumber,
+  generateUniqueCardNumber,
+  generateChequeBookNumber,
+  generateExpiryDate,
+  syncOpenRequestsStatus,
+} = require('../utils/cardChequeHelper');
 
 /**
  * Admin Dashboard statistics
@@ -46,6 +54,9 @@ async function getCustomers(req, res, next) {
       SELECT u.id AS user_id, u.full_name, u.email, u.phone, u.is_active, u.created_at,
              c.id AS customer_id, c.customer_reference, c.account_number, c.account_type,
              c.balance, c.kyc_status, c.account_operational_status, c.address,
+             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent,
+             c.initial_card_issued, c.initial_cheque_book_issued,
              COUNT(sr.id) AS total_requests
       FROM users u
       JOIN customers c ON c.user_id = u.id
@@ -58,10 +69,14 @@ async function getCustomers(req, res, next) {
 
     params.push(parseInt(limit, 10), offset);
     const result = await db.query(query, params);
+    const enriched = result.rows.map((row) => ({
+      ...row,
+      card_number_masked: row.card_number ? maskCardNumber(row.card_number) : null,
+    }));
 
     res.json({
       success: true,
-      customers: result.rows,
+      customers: enriched,
       pagination: {
         total,
         page: parseInt(page, 10),
@@ -169,6 +184,9 @@ async function getAdminRequestDetails(req, res, next) {
              c.address AS customer_address, c.permanent_address, c.date_of_birth,
              c.father_name, c.mother_name, c.nid_number, c.occupation, c.monthly_income,
              c.nominee_name, c.nominee_relation, c.nominee_nid,
+             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent,
+             c.initial_card_issued, c.initial_cheque_book_issued,
              admin_u.full_name AS assigned_admin_name
       FROM service_requests sr
       JOIN services s ON s.id = sr.service_id
@@ -185,6 +203,7 @@ async function getAdminRequestDetails(req, res, next) {
     }
 
     const requestData = reqRes.rows[0];
+    requestData.card_number_masked = requestData.card_number ? maskCardNumber(requestData.card_number) : null;
 
     // Fetch documents with their latest AI validation output
     const docQuery = `
@@ -381,10 +400,346 @@ async function updateCustomerInfoFromRequest(req, res, next) {
 }
 
 /**
- * Admin Decision Endpoint (Approve / Reject / Correction Required)
+ * Shared DB helper: fetch locked customer + user profile for card/cheque operations
+ */
+async function fetchLockedCustomerWithUser(client, customerId) {
+  const res = await client.query(
+    `SELECT c.*, u.id AS user_id, u.full_name, u.email, u.phone
+     FROM customers c
+     JOIN users u ON u.id = c.user_id
+     WHERE c.id = $1 FOR UPDATE`,
+    [customerId]
+  );
+  return res.rows[0] || null;
+}
+
+/**
+ * Shared DB helper: mark card ready at branch & queue ready email
+ */
+async function performCardReady({ client, customer, adminUser, requestId = null, ip = '127.0.0.1' }) {
+  let cardNumber = customer.card_number;
+  let expiryDate = customer.card_expiry_date;
+  let cardStatus = customer.card_status;
+
+  if (!cardNumber || ['Not Issued', 'Closed'].includes(cardStatus)) {
+    cardNumber = await generateUniqueCardNumber(client);
+    expiryDate = generateExpiryDate(4);
+    cardStatus = 'Pending Pickup';
+  }
+
+  await client.query(
+    `UPDATE customers
+     SET card_number = $1,
+         card_expiry_date = COALESCE($2, card_expiry_date),
+         card_status = $3,
+         card_ready_email_sent = TRUE,
+         updated_at = NOW()
+     WHERE id = $4`,
+    [cardNumber, expiryDate, cardStatus, customer.id]
+  );
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '💳 আপনার ডেবিট কার্ড ব্রাঞ্চে প্রস্তুত রয়েছে',
+      `আপনার ডেবিট কার্ড (${maskCardNumber(cardNumber)}) ব্রাঞ্চে পৌঁছেছে। অনুগ্রহ করে মূল NID নিয়ে নিকটস্থ Smart Banking শাখা থেকে কার্ডটি সংগ্রহ করুন।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_CARD_READY_EMAIL', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({ account_number: customer.account_number, card_masked: maskCardNumber(cardNumber), request_id: requestId }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  await syncOpenRequestsStatus({
+    client,
+    customerId: customer.id,
+    itemType: 'CARD',
+    targetStatus: 'Ready for Pickup',
+    adminId: adminUser.admin_id,
+    adminUserId: adminUser.id,
+    remarks: `Debit Card (${maskCardNumber(cardNumber)}) is ready for branch pickup — branch pickup email sent.`,
+    specificRequestId: requestId
+  });
+
+  return {
+    cardNumber,
+    afterCommit: () => emailService.sendCardReadyEmail(customer.email, customer.full_name, customer.account_number, 'Debit Card')
+  };
+}
+
+/**
+ * Shared DB helper: mark cheque book ready at branch & queue ready email
+ */
+async function performChequeReady({ client, customer, leaves = STARTER_CHEQUE_LEAVES, adminUser, requestId = null, ip = '127.0.0.1' }) {
+  const bookNo = customer.cheque_book_number || generateChequeBookNumber();
+  const nextStatus = (!customer.cheque_book_status || ['Not Issued', 'Closed'].includes(customer.cheque_book_status))
+    ? 'Pending Pickup'
+    : customer.cheque_book_status;
+
+  await client.query(
+    `UPDATE customers
+     SET cheque_book_number = $1,
+         cheque_book_status = $2,
+         cheque_ready_email_sent = TRUE,
+         updated_at = NOW()
+     WHERE id = $3`,
+    [bookNo, nextStatus, customer.id]
+  );
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '📒 আপনার চেকবই ব্রাঞ্চে প্রস্তুত রয়েছে',
+      `আপনার ${leaves} পাতার চেকবই (${bookNo}) ব্রাঞ্চে প্রস্তুত রয়েছে। অনুগ্রহ করে মূল NID নিয়ে Smart Banking শাখা থেকে সংগ্রহ করুন।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_CHEQUE_READY_EMAIL', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({ account_number: customer.account_number, cheque_book_number: bookNo, leaves, request_id: requestId }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  await syncOpenRequestsStatus({
+    client,
+    customerId: customer.id,
+    itemType: 'CHEQUE',
+    targetStatus: 'Ready for Pickup',
+    adminId: adminUser.admin_id,
+    adminUserId: adminUser.id,
+    remarks: `Cheque Book (${leaves} leaves, ${bookNo}) is ready for branch pickup — notification email sent.`,
+    specificRequestId: requestId
+  });
+
+  return {
+    chequeBookNumber: bookNo,
+    leaves,
+    afterCommit: () => emailService.sendChequeBookReadyEmail(customer.email, customer.full_name, customer.account_number, leaves)
+  };
+}
+
+/**
+ * Shared DB helper: mark physical card delivered (Inactive until customer activates in portal)
+ */
+async function performCardDelivery({ client, customer, adminUser, requestId = null, remarks = '', ip = '127.0.0.1' }) {
+  let cardNumber = customer.card_number;
+  let expiryDate = customer.card_expiry_date;
+
+  if (!cardNumber || ['Not Issued', 'Closed'].includes(customer.card_status)) {
+    cardNumber = await generateUniqueCardNumber(client);
+    expiryDate = generateExpiryDate(4);
+  }
+
+  // After delivery, card starts Inactive so customer activates it from their portal
+  await client.query(
+    `UPDATE customers
+     SET card_number = $1,
+         card_expiry_date = COALESCE($2, card_expiry_date),
+         card_status = 'Inactive',
+         initial_card_issued = TRUE,
+         card_delivered_at = NOW(),
+         updated_at = NOW()
+     WHERE id = $3`,
+    [cardNumber, expiryDate, customer.id]
+  );
+
+  const masked = maskCardNumber(cardNumber);
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '✅ ডেবিট কার্ড ডেলিভারি সম্পন্ন — এখন পোর্টালে অ্যাক্টিভ করুন',
+      `আপনার ডেবিট কার্ড (${masked}) ডেলিভারি সম্পন্ন হয়েছে। ড্যাশবোর্ড বা প্রোফাইলে গিয়ে আপনার কার্ড নম্বর দেখে "Activate Card" বাটনে ক্লিক করে কার্ডটি সক্রিয় করুন।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_CARD_DELIVERED', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({ account_number: customer.account_number, card_masked: masked, request_id: requestId }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  await syncOpenRequestsStatus({
+    client,
+    customerId: customer.id,
+    itemType: 'CARD',
+    targetStatus: 'Delivered',
+    adminId: adminUser.admin_id,
+    adminUserId: adminUser.id,
+    remarks: remarks || `Debit Card (${masked}) physically delivered to customer. Customer may now activate card from portal.`,
+    specificRequestId: requestId
+  });
+
+  return {
+    cardNumber,
+    cardStatus: 'Inactive',
+    afterCommit: () => emailService.sendCardDeliveredEmail(customer.email, customer.full_name, masked, customer.account_number, 'Debit Card')
+  };
+}
+
+/**
+ * Shared DB helper: mark physical cheque book delivered & credit leaves
+ */
+async function performChequeDelivery({ client, customer, leaves = STARTER_CHEQUE_LEAVES, adminUser, requestId = null, remarks = '', ip = '127.0.0.1' }) {
+  const isStarterDelivery = !customer.initial_cheque_book_issued;
+  const effectiveLeaves = isStarterDelivery ? STARTER_CHEQUE_LEAVES : (parseInt(leaves, 10) || STARTER_CHEQUE_LEAVES);
+  const currentRemaining = parseInt(customer.cheque_book_leaves_remaining || 0, 10);
+  const nextRemaining = isStarterDelivery
+    ? Math.max(currentRemaining, STARTER_CHEQUE_LEAVES)
+    : (currentRemaining + effectiveLeaves);
+  const nextBookNo = isStarterDelivery && customer.cheque_book_number
+    ? customer.cheque_book_number
+    : generateChequeBookNumber();
+
+  await client.query(
+    `UPDATE customers
+     SET cheque_book_number = $1,
+         cheque_book_leaves_remaining = $2,
+         cheque_book_status = 'Delivered',
+         initial_cheque_book_issued = TRUE,
+         cheque_book_delivered_at = NOW(),
+         updated_at = NOW()
+     WHERE id = $3`,
+    [nextBookNo, nextRemaining, customer.id]
+  );
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '✅ চেকবই ডেলিভারি সম্পন্ন হয়েছে',
+      `আপনার ${effectiveLeaves} পাতার চেকবই (${nextBookNo}) সফলভাবে ডেলিভারি করা হয়েছে। মোট অবশিষ্ট চেক পাতা: ${nextRemaining} টি।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_CHEQUE_DELIVERED', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({ account_number: customer.account_number, cheque_book_number: nextBookNo, leaves_issued: effectiveLeaves, total_leaves: nextRemaining, request_id: requestId }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  await syncOpenRequestsStatus({
+    client,
+    customerId: customer.id,
+    itemType: 'CHEQUE',
+    targetStatus: 'Delivered',
+    adminId: adminUser.admin_id,
+    adminUserId: adminUser.id,
+    remarks: remarks || `Cheque Book (${effectiveLeaves} leaves, ${nextBookNo}) physically delivered to customer.`,
+    specificRequestId: requestId
+  });
+
+  return {
+    chequeBookNumber: nextBookNo,
+    leavesIssued: effectiveLeaves,
+    totalLeavesRemaining: nextRemaining,
+    afterCommit: () => emailService.sendChequeBookDeliveredEmail(customer.email, customer.full_name, customer.account_number, effectiveLeaves)
+  };
+}
+
+/**
+ * Shared DB helper: rotate card number for lost/damaged card replacement -> enters Pending Pickup lifecycle
+ */
+async function performIssueNewCardNumber({ client, customer, adminUser, requestId = null, ip = '127.0.0.1' }) {
+  const newCardNumber = await generateUniqueCardNumber(client);
+  const newExpiry = generateExpiryDate(4);
+  const oldMasked = customer.card_number ? maskCardNumber(customer.card_number) : 'None';
+  const newMasked = maskCardNumber(newCardNumber);
+
+  await client.query(
+    `UPDATE customers
+     SET card_number = $1,
+         card_expiry_date = $2,
+         card_status = 'Pending Pickup',
+         card_ready_email_sent = FALSE,
+         card_delivered_at = NULL,
+         initial_card_issued = TRUE,
+         updated_at = NOW()
+     WHERE id = $3`,
+    [newCardNumber, newExpiry, customer.id]
+  );
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '🔄 নতুন রিপ্লেসমেন্ট কার্ড ইস্যু করা হয়েছে',
+      `আপনার পুরোনো কার্ডটি স্থায়ীভাবে ব্লক করা হয়েছে এবং নতুন ডেবিট কার্ড (${newMasked}) ইস্যু প্রক্রিয়ায় রয়েছে। ব্রাঞ্চে আসলে ইমেইলের মাধ্যমে জানানো হবে।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_ISSUE_NEW_CARD', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({ old_card_masked: oldMasked, new_card_masked: newMasked, request_id: requestId }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  if (requestId) {
+    await syncOpenRequestsStatus({
+      client,
+      customerId: customer.id,
+      itemType: 'CARD',
+      targetStatus: 'Approved',
+      adminId: adminUser.admin_id,
+      adminUserId: adminUser.id,
+      remarks: `Old card (${oldMasked}) permanently blocked & new card number (${newMasked}) auto-generated — queued for branch pickup.`,
+      specificRequestId: requestId
+    });
+  }
+
+  return {
+    newCardNumber,
+    newMasked,
+    afterCommit: () => emailService.sendCardReplacedEmail(customer.email, customer.full_name, newMasked, customer.account_number)
+  };
+}
+
+/**
+ * Admin Decision Endpoint (Approve / Reject / Correction Required / Deliver)
  */
 async function makeDecision(req, res, next) {
   const client = await db.getClient();
+  const afterCommitTasks = [];
   try {
     const { requestId } = req.params;
     const { decision, remarks, customerUpdates } = req.body;
@@ -404,66 +759,57 @@ async function makeDecision(req, res, next) {
       });
     }
 
-    // Fetch current request with full customer and service information
+    await client.query('BEGIN');
+
+    // Fetch & lock current request + customer profile
     const findReq = await client.query(
       `SELECT sr.*, c.user_id AS customer_user_id, c.account_number,
+              c.card_number, c.card_status, c.card_expiry_date,
+              c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status,
+              c.initial_card_issued, c.initial_cheque_book_issued,
               u.email AS customer_email, u.full_name AS customer_name,
               s.service_code, s.name AS service_name
        FROM service_requests sr
        JOIN customers c ON c.id = sr.customer_id
        JOIN users u ON u.id = c.user_id
        JOIN services s ON s.id = sr.service_id
-       WHERE sr.id = $1`,
+       WHERE sr.id = $1 FOR UPDATE`,
       [requestId]
     );
 
     if (findReq.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Request not found.' });
     }
 
     const currentReq = findReq.rows[0];
+    const customerObj = {
+      id: currentReq.customer_id,
+      user_id: currentReq.customer_user_id,
+      account_number: currentReq.account_number,
+      full_name: currentReq.customer_name,
+      email: currentReq.customer_email,
+      card_number: currentReq.card_number,
+      card_status: currentReq.card_status,
+      card_expiry_date: currentReq.card_expiry_date,
+      cheque_book_number: currentReq.cheque_book_number,
+      cheque_book_leaves_remaining: currentReq.cheque_book_leaves_remaining,
+      cheque_book_status: currentReq.cheque_book_status,
+      initial_card_issued: currentReq.initial_card_issued,
+      initial_cheque_book_issued: currentReq.initial_cheque_book_issued,
+    };
 
     let newStatus = '';
     let notificationTitle = '';
     let notificationMsg = '';
+    let updatedProfileFields = [];
 
     if (decision === 'APPROVE') {
       newStatus = 'Approved';
       notificationTitle = 'Service Request Approved';
       notificationMsg = `Your request (${currentReq.request_number}) for "${currentReq.service_name}" has been approved. Remarks: ${remarks || 'All verifications passed.'}`;
-    } else if (decision === 'DELIVER' || decision === 'DISPATCH') {
-      newStatus = 'Delivered';
-      notificationTitle = 'Physical Item Dispatched / Delivered';
-      notificationMsg = `Your requested item for "${currentReq.service_name}" (Account: ${currentReq.account_number}) has been dispatched and delivered. Remarks: ${remarks || 'Item ready at branch or delivered via courier.'}`;
 
-      // Send real delivery email
-      try {
-        await emailService.sendDeliveryEmail(
-          currentReq.customer_email,
-          currentReq.customer_name,
-          currentReq.service_name,
-          currentReq.account_number
-        );
-      } catch (mailErr) {
-        console.error('[Delivery Email Error]:', mailErr.message);
-      }
-    } else if (decision === 'REJECT') {
-      newStatus = 'Rejected';
-      notificationTitle = 'Service Request Rejected';
-      notificationMsg = `Your request (${currentReq.request_number}) was rejected. Reason: ${remarks}`;
-    } else if (decision === 'CORRECTION_REQUIRED') {
-      newStatus = 'Correction Required';
-      notificationTitle = 'Action Required: Document Correction Needed';
-      notificationMsg = `Your request (${currentReq.request_number}) requires your action. Correction note: ${remarks}`;
-    }
-
-    await client.query('BEGIN');
-
-    let updatedProfileFields = [];
-    if (decision === 'APPROVE') {
       const mergedUpdates = {};
-
-      // Parse structured tags from customer details if service is ACC_UPDATE
       if (currentReq.service_code === 'ACC_UPDATE') {
         const det = currentReq.details || '';
         const nameMatch = det.match(/\[NEW_NAME:\s*([^\]]+)\]/i);
@@ -479,7 +825,6 @@ async function makeDecision(req, res, next) {
         if (nomineeMatch && nomineeMatch[1]) mergedUpdates.nominee_name = nomineeMatch[1].trim();
       }
 
-      // Admin's direct form edits override auto-parsed tags cleanly
       if (customerUpdates && typeof customerUpdates === 'object') {
         Object.assign(mergedUpdates, customerUpdates);
       }
@@ -497,6 +842,87 @@ async function makeDecision(req, res, next) {
       if (updatedProfileFields.length > 0) {
         notificationMsg += ' Your account/nominee records have been updated.';
       }
+
+      // Blocked Card Reactivation Request
+      if (currentReq.service_code === 'CARD_ACTIVATE' && customerObj.card_number) {
+        await client.query(`UPDATE customers SET card_status = 'Active', updated_at = NOW() WHERE id = $1`, [customerObj.id]);
+        newStatus = 'Completed';
+        notificationTitle = '🔓 আপনার ডেবিট কার্ড পুনরায় অ্যাক্টিভ হয়েছে';
+        notificationMsg = `আপনার আবেদন (${currentReq.request_number}) যাচাই শেষে কার্ড (${maskCardNumber(customerObj.card_number)}) পুনরায় অ্যাক্টিভ করা হয়েছে।`;
+        afterCommitTasks.push(() => emailService.sendCardActivatedEmail(
+          customerObj.email, customerObj.full_name, maskCardNumber(customerObj.card_number), customerObj.account_number, true
+        ));
+      }
+
+      // Lost/Replacement Card: auto-rotate card number if not already rotated for this request
+      if (currentReq.service_code === 'CARD_REPLACE' || currentReq.service_code === 'CARD_AND_CHEQUE') {
+        const alreadyRotated = await client.query(
+          `SELECT id FROM audit_logs WHERE action = 'ADMIN_ISSUE_NEW_CARD' AND entity_id = $1 AND details->>'request_id' = $2 LIMIT 1`,
+          [String(customerObj.id), String(requestId)]
+        );
+        if (alreadyRotated.rows.length === 0) {
+          const issued = await performIssueNewCardNumber({ client, customer: customerObj, adminUser: req.user, requestId, ip: req.ip });
+          customerObj.card_number = issued.newCardNumber;
+          afterCommitTasks.push(issued.afterCommit);
+          notificationMsg += ` New card (${issued.newMasked}) issued and queued for branch pickup.`;
+        }
+      }
+    } else if (decision === 'DELIVER' || decision === 'DISPATCH') {
+      newStatus = 'Delivered';
+      notificationTitle = 'Physical Item Delivered';
+      notificationMsg = `Your requested item for "${currentReq.service_name}" (Account: ${currentReq.account_number}) has been delivered. Remarks: ${remarks || 'Collected / Delivered.'}`;
+
+      const includesCard = Boolean(currentReq.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(currentReq.service_code));
+      const includesCheque = Boolean(currentReq.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(currentReq.service_code));
+      const leaves = parseInt(currentReq.requested_leaves, 10) || STARTER_CHEQUE_LEAVES;
+
+      if (includesCard) {
+        const cardRes = await performCardDelivery({ client, customer: customerObj, adminUser: req.user, requestId, remarks, ip: req.ip });
+        afterCommitTasks.push(cardRes.afterCommit);
+      }
+      if (includesCheque) {
+        const chqRes = await performChequeDelivery({ client, customer: customerObj, leaves, adminUser: req.user, requestId, remarks, ip: req.ip });
+        afterCommitTasks.push(chqRes.afterCommit);
+      }
+      if (!includesCard && !includesCheque) {
+        afterCommitTasks.push(() => emailService.sendDeliveryEmail(
+          currentReq.customer_email, currentReq.customer_name, currentReq.service_name, currentReq.account_number
+        ));
+      }
+    } else if (decision === 'REJECT') {
+      newStatus = 'Rejected';
+      notificationTitle = 'Service Request Rejected';
+      notificationMsg = `Your request (${currentReq.request_number}) was rejected. Reason: ${remarks}`;
+
+      // Refund any paid fee upon rejection
+      const paidFee = parseFloat(currentReq.fee_amount || 0);
+      if (paidFee > 0 && currentReq.status !== 'Rejected') {
+        const refBalRes = await client.query(
+          `UPDATE customers SET balance = balance + $1, updated_at = NOW() WHERE id = $2 RETURNING balance`,
+          [paidFee, currentReq.customer_id]
+        );
+        const refundedBal = parseFloat(refBalRes.rows[0].balance);
+        await client.query(
+          `INSERT INTO real_transactions (
+             transaction_number, customer_id, account_number, type, amount,
+             counterparty_account, counterparty_name, reference, balance_after
+           )
+           VALUES ($1, $2, $3, 'Refund', $4, 'SMART_BANK_FEES', 'Smart Banking PLC Fee Refund', $5, $6)`,
+          [
+            `TXN-REF-${Date.now()}-${currentReq.customer_id}`,
+            currentReq.customer_id,
+            currentReq.account_number,
+            paidFee,
+            `Service Fee Refund (${currentReq.request_number})`,
+            refundedBal
+          ]
+        );
+        notificationMsg += ` Service fee BDT ${paidFee.toFixed(2)} has been refunded to your account.`;
+      }
+    } else if (decision === 'CORRECTION_REQUIRED') {
+      newStatus = 'Correction Required';
+      notificationTitle = 'Action Required: Document Correction Needed';
+      notificationMsg = `Your request (${currentReq.request_number}) requires your action. Correction note: ${remarks}`;
     }
 
     // Update request status & assign to current admin
@@ -514,13 +940,12 @@ async function makeDecision(req, res, next) {
       [requestId, currentReq.status, newStatus, req.user.id, remarks || `Admin decision: ${newStatus}`]
     );
 
-    // Create Customer Notification
-    await notificationService.createNotification({
-      userId: currentReq.customer_user_id,
-      requestId: currentReq.id,
-      title: notificationTitle,
-      message: notificationMsg,
-    });
+    // Create Customer Notification inside tx
+    await client.query(
+      `INSERT INTO notifications (user_id, request_id, title, message, channel)
+       VALUES ($1, $2, $3, $4, 'IN_APP')`,
+      [currentReq.customer_user_id, currentReq.id, notificationTitle, notificationMsg]
+    );
 
     // Record Audit Log
     await client.query(
@@ -543,6 +968,15 @@ async function makeDecision(req, res, next) {
 
     await client.query('COMMIT');
 
+    // Execute email notifications asynchronously/safely after transaction commits
+    for (const fn of afterCommitTasks) {
+      try {
+        await fn();
+      } catch (mailErr) {
+        console.error('[Decision Email Error]:', mailErr.message);
+      }
+    }
+
     res.json({
       success: true,
       message: `Request status successfully updated to '${newStatus}'.`,
@@ -554,6 +988,479 @@ async function makeDecision(req, res, next) {
     if (err.statusCode) {
       return res.status(err.statusCode).json({ success: false, message: err.message });
     }
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin Desk: List all customers with Card & Cheque Book status and pending requests
+ */
+async function getCardsAndChequesDesk(req, res, next) {
+  try {
+    const { search, filter } = req.query;
+    const params = [];
+    const whereClauses = [`u.role = 'CUSTOMER'`];
+
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      whereClauses.push(`(u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR c.account_number ILIKE $${params.length} OR c.customer_reference ILIKE $${params.length})`);
+    }
+
+    if (filter === 'pending_pickup') {
+      whereClauses.push(`(c.card_status = 'Pending Pickup' OR c.cheque_book_status = 'Pending Pickup')`);
+    } else if (filter === 'blocked') {
+      whereClauses.push(`c.card_status = 'Blocked'`);
+    } else if (filter === 'active') {
+      whereClauses.push(`c.card_status = 'Active'`);
+    }
+
+    const query = `
+      SELECT c.id AS customer_id, c.customer_reference, c.account_number, c.account_type,
+             c.kyc_status, c.account_operational_status, c.balance,
+             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent, c.card_delivered_at,
+             c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent, c.cheque_book_delivered_at,
+             c.initial_card_issued, c.initial_cheque_book_issued,
+             u.id AS user_id, u.full_name, u.email, u.phone,
+             (
+               SELECT COUNT(*) FROM service_requests sr
+               JOIN services s ON s.id = sr.service_id
+               WHERE sr.customer_id = c.id
+                 AND sr.status IN ('Submitted', 'Pending Admin Review', 'Approved', 'Ready for Pickup')
+                 AND (sr.includes_card = TRUE OR sr.includes_cheque = TRUE OR s.service_code IN ('CARD_NEW', 'CARD_REPLACE', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_ACTIVATE'))
+             ) AS open_card_cheque_requests
+      FROM customers c
+      JOIN users u ON u.id = c.user_id
+      WHERE ${whereClauses.join(' AND ')}
+      ORDER BY c.created_at DESC
+    `;
+
+    const result = await db.query(query, params);
+    const items = result.rows.map((r) => ({
+      ...r,
+      card_number_masked: r.card_number ? maskCardNumber(r.card_number) : null,
+      open_card_cheque_requests: parseInt(r.open_card_cheque_requests || 0, 10),
+    }));
+
+    res.json({ success: true, items });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Admin: Send Ready-for-Pickup Email for Card (customer branch notification)
+ */
+async function sendCardReadyNotification(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    const result = await performCardReady({ client, customer, adminUser: req.user, requestId, ip: req.ip });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Card Ready Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      message: `📧 কার্ড সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+      card_number_masked: maskCardNumber(result.cardNumber),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Mark Card as Delivered (Customer collected card -> now Inactive until activated in portal)
+ */
+async function deliverCard(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+    const remarks = req.body?.remarks || '';
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    if (['Active', 'Inactive'].includes(customer.card_status) && !requestId) {
+      const openReq = await client.query(
+        `SELECT id FROM service_requests WHERE customer_id = $1 AND includes_card = TRUE AND status NOT IN ('Delivered', 'Completed', 'Rejected', 'Cancelled') LIMIT 1`,
+        [customerId]
+      );
+      if (openReq.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: 'এই কার্ডটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন কার্ড দিতে হলে আগে Issue New Card Number করুন।',
+        });
+      }
+    }
+
+    const result = await performCardDelivery({ client, customer, adminUser: req.user, requestId, remarks, ip: req.ip });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Card Delivered Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      card_status: result.cardStatus,
+      card_number_masked: maskCardNumber(result.cardNumber),
+      message: `✅ কার্ড ডেলিভারি সম্পন্ন ও কনফার্মেশন ইমেইল (${customer.email}) পাঠানো হয়েছে! গ্রাহক এখন পোর্টালে কার্ডটি অ্যাক্টিভ করতে পারবেন।`,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Send Ready-for-Pickup Email for Cheque Book
+ */
+async function sendChequeReadyNotification(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+    const leaves = parseInt(req.body?.leaves, 10) || STARTER_CHEQUE_LEAVES;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    const result = await performChequeReady({ client, customer, leaves, adminUser: req.user, requestId, ip: req.ip });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Cheque Ready Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      message: `📧 চেকবই সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+      cheque_book_number: result.chequeBookNumber,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Mark Cheque Book as Delivered
+ */
+async function deliverChequeBook(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+    const remarks = req.body?.remarks || '';
+    let leaves = parseInt(req.body?.leaves, 10) || 0;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    if (customer.cheque_book_status === 'Delivered' && !requestId) {
+      const openReq = await client.query(
+        `SELECT id, requested_leaves FROM service_requests WHERE customer_id = $1 AND includes_cheque = TRUE AND status NOT IN ('Delivered', 'Completed', 'Rejected', 'Cancelled') ORDER BY created_at ASC LIMIT 1`,
+        [customerId]
+      );
+      if (openReq.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: 'এই চেকবইটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন চেকবই আবেদন থাকলে তা প্রসেস করুন।',
+        });
+      }
+      if (!leaves) leaves = parseInt(openReq.rows[0].requested_leaves, 10) || STARTER_CHEQUE_LEAVES;
+    } else if (!leaves && requestId) {
+      const rRes = await client.query('SELECT requested_leaves FROM service_requests WHERE id = $1', [requestId]);
+      if (rRes.rows.length > 0) leaves = parseInt(rRes.rows[0].requested_leaves, 10) || STARTER_CHEQUE_LEAVES;
+    }
+
+    const result = await performChequeDelivery({
+      client,
+      customer,
+      leaves: leaves || STARTER_CHEQUE_LEAVES,
+      adminUser: req.user,
+      requestId,
+      remarks,
+      ip: req.ip,
+    });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Cheque Delivered Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      cheque_book_number: result.chequeBookNumber,
+      cheque_book_leaves_remaining: result.totalLeavesRemaining,
+      message: `✅ চেকবই ডেলিভারি সম্পন্ন (${result.leavesIssued} পাতা) ও কনফার্মেশন ইমেইল পাঠানো হয়েছে! মোট চেক পাতা: ${result.totalLeavesRemaining}`,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Issue New Card Number for Lost/Damaged Card -> Resets to Pending Pickup flow
+ */
+async function issueNewCardNumber(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    const result = await performIssueNewCardNumber({ client, customer, adminUser: req.user, requestId, ip: req.ip });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Card Replaced Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      card_number_masked: result.newMasked,
+      card_status: 'Pending Pickup',
+      message: `🔄 নতুন কার্ড নম্বর (${result.newMasked}) স্বয়ংক্রিয়ভাবে জেনারেট হয়েছে এবং গ্রাহককে ইমেইল পাঠানো হয়েছে! কার্ড ব্রাঞ্চে পৌঁছালে Ready Email পাঠান।`,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Manually Activate a Blocked Card or Block a Card (e.g. following customer request comment)
+ */
+async function setCardStatus(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const { status, requestId = null, remarks = '' } = req.body;
+
+    if (!['Active', 'Blocked', 'Inactive'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid card status. Must be Active, Blocked, or Inactive.' });
+    }
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+    }
+
+    if (!customer.card_number) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'গ্রাহকের এখনো কোনো কার্ড ইস্যু করা হয়নি।' });
+    }
+
+    await client.query(
+      `UPDATE customers SET card_status = $1, updated_at = NOW() WHERE id = $2`,
+      [status, customer.id]
+    );
+
+    const masked = maskCardNumber(customer.card_number);
+
+    await client.query(
+      `INSERT INTO notifications (user_id, request_id, title, message, channel)
+       VALUES ($1, $2, $3, $4, 'IN_APP')`,
+      [
+        customer.user_id,
+        requestId,
+        status === 'Active' ? '🟢 আপনার ডেবিট কার্ড অ্যাক্টিভ করা হয়েছে' : '🔒 আপনার ডেবিট কার্ড ব্লক করা হয়েছে',
+        status === 'Active'
+          ? `আপনার অনুরোধের প্রেক্ষিতে ব্যাংক অফিসার আপনার কার্ড (${masked}) পুনরায় অ্যাক্টিভ করেছেন।`
+          : `ব্যাংক অফিসার আপনার কার্ড (${masked}) ব্লক করেছেন। কারণ: ${remarks || 'নিরাপত্তাজনিত কারণ'}।`
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'ADMIN_SET_CARD_STATUS', 'customers', $2, $3, $4)`,
+      [
+        req.user.id,
+        String(customer.id),
+        JSON.stringify({ status, card_masked: masked, request_id: requestId, remarks }),
+        req.ip || '127.0.0.1'
+      ]
+    );
+
+    // If activating from a request, resolve matching open CARD_ACTIVATE / CARD_NEW requests too
+    if (status === 'Active') {
+      if (requestId) {
+        await client.query(
+          `UPDATE service_requests SET status = 'Completed', assigned_admin_id = $1, updated_at = NOW()
+           WHERE id = $2 AND status NOT IN ('Rejected', 'Cancelled', 'Completed')`,
+          [req.user.admin_id || null, requestId]
+        );
+        await client.query(
+          `INSERT INTO request_status_history (request_id, old_status, new_status, changed_by_user_id, remarks)
+           VALUES ($1, 'Pending Admin Review', 'Completed', $2, $3)`,
+          [requestId, req.user.id, remarks || `Admin activated customer Debit Card (${masked}).`]
+        );
+      } else {
+        await client.query(
+          `UPDATE service_requests sr
+           SET status = 'Completed', assigned_admin_id = $1, updated_at = NOW()
+           FROM services s
+           WHERE sr.service_id = s.id
+             AND sr.customer_id = $2
+             AND s.service_code = 'CARD_ACTIVATE'
+             AND sr.status IN ('Submitted', 'Pending Admin Review', 'Approved')`,
+          [req.user.admin_id || null, customer.id]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+
+    try {
+      if (status === 'Active') {
+        await emailService.sendCardActivatedEmail(customer.email, customer.full_name, masked, customer.account_number, true);
+      } else if (status === 'Blocked') {
+        await emailService.sendCardBlockedAlert(customer.email, customer.full_name, masked, customer.account_number);
+      }
+    } catch (e) {
+      console.error('[Set Card Status Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      card_status: status,
+      message: status === 'Active'
+        ? `🟢 কার্ড (${masked}) সফলভাবে অ্যাক্টিভ করা হয়েছে ও গ্রাহককে ইমেইল পাঠানো হয়েছে!`
+        : `🔒 কার্ড (${masked}) স্ট্যাটাস '${status}'-এ পরিবর্তন করা হয়েছে।`,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Send Ready Email directly from a Service Request (Card / Cheque / Both)
+ */
+async function sendReadyEmailForRequest(req, res, next) {
+  const client = await db.getClient();
+  const afterCommitTasks = [];
+  try {
+    const { requestId } = req.params;
+    const itemType = String(req.body?.itemType || 'auto').toLowerCase();
+
+    await client.query('BEGIN');
+    const findReq = await client.query(
+      `SELECT sr.*, s.service_code
+       FROM service_requests sr
+       JOIN services s ON s.id = sr.service_id
+       WHERE sr.id = $1 FOR UPDATE`,
+      [requestId]
+    );
+    if (findReq.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+    const r = findReq.rows[0];
+    const customer = await fetchLockedCustomerWithUser(client, r.customer_id);
+
+    const doCard = itemType === 'card' || itemType === 'both' || (itemType === 'auto' && (r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code)));
+    const doCheque = itemType === 'cheque' || itemType === 'both' || (itemType === 'auto' && (r.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(r.service_code)));
+
+    if (!doCard && !doCheque) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'This request is not for a card or cheque book.' });
+    }
+
+    if (doCard) {
+      const cardRes = await performCardReady({ client, customer, adminUser: req.user, requestId, ip: req.ip });
+      afterCommitTasks.push(cardRes.afterCommit);
+    }
+    if (doCheque) {
+      const chqRes = await performChequeReady({
+        client,
+        customer,
+        leaves: parseInt(r.requested_leaves, 10) || STARTER_CHEQUE_LEAVES,
+        adminUser: req.user,
+        requestId,
+        ip: req.ip,
+      });
+      afterCommitTasks.push(chqRes.afterCommit);
+    }
+
+    await client.query('COMMIT');
+
+    for (const fn of afterCommitTasks) {
+      try {
+        await fn();
+      } catch (e) {
+        console.error('[Request Ready Email Error]:', e.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `📧 শাখা থেকে সংগ্রহের রেডি নোটিশ ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
     next(err);
   } finally {
     client.release();
@@ -616,6 +1523,14 @@ module.exports = {
   getAdminRequestDetails,
   updateCustomerInfoFromRequest,
   makeDecision,
+  getCardsAndChequesDesk,
+  sendCardReadyNotification,
+  deliverCard,
+  sendChequeReadyNotification,
+  deliverChequeBook,
+  issueNewCardNumber,
+  setCardStatus,
+  sendReadyEmailForRequest,
   resetAllTestData
 };
 

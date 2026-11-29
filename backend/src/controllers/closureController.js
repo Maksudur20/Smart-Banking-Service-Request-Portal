@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
+const { provisionStarterKit } = require('../utils/cardChequeHelper');
 
 /**
  * Generate unique Account Closure reference code
@@ -516,7 +517,11 @@ async function adminDecideClosure(req, res, next) {
       // 1. Update customer account to Closed and balance to 0.00
       await client.query(
         `UPDATE customers 
-         SET account_operational_status = 'Closed', balance = 0.00, updated_at = NOW() 
+         SET account_operational_status = 'Closed',
+             balance = 0.00,
+             card_status = CASE WHEN card_number IS NOT NULL THEN 'Closed' ELSE card_status END,
+             cheque_book_status = CASE WHEN cheque_book_number IS NOT NULL THEN 'Closed' ELSE cheque_book_status END,
+             updated_at = NOW() 
          WHERE id = $1`,
         [currentReq.customer_id]
       );
@@ -693,6 +698,17 @@ async function reopenAccount(req, res, next) {
     );
 
     const updatedCustomer = updatedCustRes.rows[0];
+
+    // If KYC was already Approved, provision a fresh starter kit for the newly reopened account
+    if (customer.kyc_status === 'Approved') {
+      await provisionStarterKit({
+        client,
+        customerId: customer.id,
+        userId,
+        accountNumber: newAccNum,
+        force: true,
+      });
+    }
 
     // Notification
     await client.query(

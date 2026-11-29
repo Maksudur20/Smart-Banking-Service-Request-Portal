@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
+const { maskCardNumber } = require('../utils/cardChequeHelper');
 
 const activeAdminOTPs = new Map(); // Admin 2FA OTPs: email -> { otp, expiresAt, attempts, user }
 const passwordResetOTPs = new Map(); // Password Reset OTPs: email -> { otp, expiresAt, attempts, user }
@@ -553,10 +554,14 @@ async function verifyAdminOTP(req, res, next) {
  */
 async function getMe(req, res) {
   const u = req.user || {};
+  const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(u.card_status);
+  const maskedCard = u.card_number ? maskCardNumber(u.card_number) : null;
   res.json({
     success: true,
     user: {
       ...u,
+      card_number: cardDelivered ? u.card_number : null,
+      card_number_masked: maskedCard,
       customer: {
         id: u.customer_id,
         customer_reference: u.customer_reference,
@@ -576,6 +581,18 @@ async function getMe(req, res) {
         nominee_name: u.nominee_name,
         nominee_relation: u.nominee_relation,
         nominee_nid: u.nominee_nid,
+        card_number: cardDelivered ? u.card_number : null,
+        card_number_masked: maskedCard,
+        card_status: u.card_status || 'Not Issued',
+        card_expiry_date: u.card_expiry_date || null,
+        card_ready_email_sent: Boolean(u.card_ready_email_sent),
+        card_delivered_at: u.card_delivered_at || null,
+        cheque_book_number: u.cheque_book_number || null,
+        cheque_book_leaves_remaining: parseInt(u.cheque_book_leaves_remaining || 0, 10),
+        cheque_book_status: u.cheque_book_status || 'Not Issued',
+        cheque_ready_email_sent: Boolean(u.cheque_ready_email_sent),
+        initial_card_issued: Boolean(u.initial_card_issued),
+        initial_cheque_book_issued: Boolean(u.initial_cheque_book_issued),
       }
     },
   });
@@ -812,6 +829,179 @@ async function resetPassword(req, res, next) {
 }
 
 /**
+ * Customer self-service: Activate delivered Debit Card (blocked if card_status === 'Blocked')
+ */
+async function activateMyCard(req, res, next) {
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: 'Customer account required.' });
+    }
+
+    const custRes = await db.query(
+      `SELECT c.id, c.user_id, c.account_number, c.card_number, c.card_status, u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.id = $1`,
+      [req.user.customer_id]
+    );
+
+    if (custRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+    }
+
+    const customer = custRes.rows[0];
+    if (!customer.card_number || customer.card_status === 'Not Issued') {
+      return res.status(400).json({ success: false, message: 'আপনার নামে এখনো কোনো কার্ড ইস্যু করা হয়নি।' });
+    }
+    if (customer.card_status === 'Pending Pickup') {
+      return res.status(400).json({
+        success: false,
+        message: 'আপনার কার্ডটি এখনো ব্রাঞ্চ থেকে ডেলিভারি করা হয়নি। কার্ড হাতে পাওয়ার পর অ্যাক্টিভ করতে পারবেন।'
+      });
+    }
+    if (customer.card_status === 'Blocked') {
+      return res.status(403).json({
+        success: false,
+        code: 'CARD_BLOCKED',
+        message: 'আপনার কার্ডটি বর্তমানে ব্লক অবস্থায় আছে। নিরাপত্তার কারণে সরাসরি অ্যাক্টিভ করা সম্ভব নয় — অনুগ্রহ করে সার্ভিস রিকোয়েস্ট থেকে কমেন্ট করে ব্যাংক অ্যাডমিনের মাধ্যমে অ্যাক্টিভ করুন।'
+      });
+    }
+    if (customer.card_status === 'Active') {
+      return res.status(400).json({ success: false, message: 'আপনার কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।' });
+    }
+
+    await db.query(
+      `UPDATE customers SET card_status = 'Active', updated_at = NOW() WHERE id = $1`,
+      [customer.id]
+    );
+
+    const masked = maskCardNumber(customer.card_number);
+
+    await db.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        customer.user_id,
+        'ডেবিট কার্ড সক্রিয় করা হয়েছে',
+        `আপনার কার্ড (${masked}) সফলভাবে অ্যাক্টিভ করা হয়েছে। এখন এটি ব্যবহারযোগ্য। কার্ড হারিয়ে গেলে পোর্টাল থেকে সাথে সাথে ব্লক করুন।`
+      ]
+    );
+
+    await db.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'CUSTOMER_CARD_ACTIVATED', 'customers', $2, $3, $4)`,
+      [
+        req.user.id,
+        String(customer.id),
+        JSON.stringify({ card_masked: masked, account_number: customer.account_number }),
+        req.ip || '127.0.0.1'
+      ]
+    );
+
+    try {
+      await emailService.sendCardActivatedEmail(
+        customer.email,
+        customer.full_name,
+        masked,
+        customer.account_number,
+        false
+      );
+    } catch (mailErr) {
+      console.error('[Card Activated Email Error]:', mailErr.message);
+    }
+
+    res.json({
+      success: true,
+      card_status: 'Active',
+      message: '✅ আপনার ডেবিট কার্ড সফলভাবে অ্যাক্টিভ করা হয়েছে!'
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Customer self-service: Immediately Block Debit Card (e.g. if lost or stolen)
+ */
+async function blockMyCard(req, res, next) {
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: 'Customer account required.' });
+    }
+
+    const custRes = await db.query(
+      `SELECT c.id, c.user_id, c.account_number, c.card_number, c.card_status, u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.id = $1`,
+      [req.user.customer_id]
+    );
+
+    if (custRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+    }
+
+    const customer = custRes.rows[0];
+    if (!customer.card_number || ['Not Issued', 'Pending Pickup', 'Closed'].includes(customer.card_status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ব্লক করার মতো কোনো ডেলিভারিকৃত কার্ড পাওয়া যায়নি।'
+      });
+    }
+    if (customer.card_status === 'Blocked') {
+      return res.status(400).json({ success: false, message: 'আপনার কার্ডটি ইতিমধ্যেই ব্লক করা হয়েছে।' });
+    }
+
+    await db.query(
+      `UPDATE customers SET card_status = 'Blocked', updated_at = NOW() WHERE id = $1`,
+      [customer.id]
+    );
+
+    const masked = maskCardNumber(customer.card_number);
+
+    await db.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        customer.user_id,
+        '🔒 কার্ড জরুরিভাবে ব্লক করা হয়েছে',
+        `আপনার কার্ড (${masked}) তাৎক্ষণিকভাবে ব্লক করা হয়েছে। কার্ডটি খুঁজে পেলে পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টের মাধ্যমে কমেন্ট করুন, অথবা হারিয়ে গেলে কার্ড রিপ্লেসমেন্ট (৳৩৪৫) এর আবেদন করুন।`
+      ]
+    );
+
+    await db.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'CUSTOMER_CARD_BLOCKED', 'customers', $2, $3, $4)`,
+      [
+        req.user.id,
+        String(customer.id),
+        JSON.stringify({ card_masked: masked, reason: req.body?.reason || 'Customer self-block via portal' }),
+        req.ip || '127.0.0.1'
+      ]
+    );
+
+    try {
+      await emailService.sendCardBlockedAlert(
+        customer.email,
+        customer.full_name,
+        masked,
+        customer.account_number
+      );
+    } catch (mailErr) {
+      console.error('[Card Blocked Email Error]:', mailErr.message);
+    }
+
+    res.json({
+      success: true,
+      card_status: 'Blocked',
+      message: '🔒 আপনার কার্ডটি নিরাপদে ব্লক করা হয়েছে! পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্ট থেকে আবেদন করুন।'
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * Logout
  */
 async function logout(req, res) {
@@ -830,6 +1020,8 @@ module.exports = {
   resetPassword,
   getMe,
   updateProfile,
+  activateMyCard,
+  blockMyCard,
   logout,
 };
 

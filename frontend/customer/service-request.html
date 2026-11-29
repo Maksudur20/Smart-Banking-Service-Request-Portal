@@ -43,6 +43,42 @@
                 </ul>
               </div>
 
+              <!-- Dynamic Fee, Card & Cheque Book Panel -->
+              <div id="feeCardChequeBox" style="display:none; background:#fefce8; border:1px solid #fde68a; border-radius:8px; padding:16px; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                  <div>
+                    <div style="font-size:0.95rem; font-weight:800; color:#92400e;" id="feeBoxTitle">💳 কার্ড ও চেকবই সেবা</div>
+                    <div style="font-size:0.8rem; color:#78350f; margin-top:2px;" id="feeBoxSubtitle">অ্যাকাউন্ট থেকে সার্ভিস ফি পরিশোধ করে আবেদন সম্পন্ন করুন।</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:0.74rem; color:#78350f;">প্রযোজ্য সার্ভিস ফি</div>
+                    <div id="feeAmountBadge" style="font-size:1.35rem; font-weight:800; color:#b45309;">৳345.00</div>
+                    <div style="font-size:0.75rem; color:#475569;">আপনার ব্যালেন্স: <strong id="custBalInline">0.00 BDT</strong></div>
+                  </div>
+                </div>
+
+                <div id="leavesSelectGroup" class="form-group" style="display:none; margin-bottom:10px;">
+                  <label class="form-label" style="font-size:0.84rem;">চেকবই পাতার সংখ্যা (Cheque Book Leaves)</label>
+                  <select id="requestedLeaves" class="form-control">
+                    <option value="10" selected>10 Leaves (Standard Starter Format)</option>
+                    <option value="20">20 Leaves</option>
+                    <option value="50">50 Leaves</option>
+                  </select>
+                </div>
+
+                <div id="bundleToggleWrap" style="display:none; background:#ffffff; border:1px dashed #cbd5e1; border-radius:6px; padding:10px 12px; margin-bottom:10px;">
+                  <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.85rem; font-weight:700; color:#1e293b; margin:0;">
+                    <input type="checkbox" id="bundleAddOnCheck">
+                    <span id="bundleAddOnLabel">সাথে দ্বিতীয় সেবাটিও একসাথে নিন (+৳৩৪৫ = মোট ৳৬৯০)</span>
+                  </label>
+                </div>
+
+                <div id="insufficientFeeAlert" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:10px 12px; font-size:0.82rem; color:#991b1b;">
+                  ⚠️ <strong>অপর্যাপ্ত ব্যালেন্স!</strong> এই সেবার ফি পরিশোধের জন্য আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই।
+                  <a href="/customer/deposit.html" style="color:#0284c7; font-weight:700; text-decoration:underline; margin-left:6px;">এখনই টাকা ডিপোজিট করুন &rarr;</a>
+                </div>
+              </div>
+
               <!-- Dynamic Account Info Update Form (Shown when ACC_UPDATE is selected) -->
               <div id="accountUpdateBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:16px; margin-bottom:20px;">
                 <h4 style="font-size:0.95rem; font-weight:700; color:#0369a1; margin-bottom:12px;">
@@ -92,35 +128,57 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('new-request');
 
     let allServices = [];
+    let currentBalance = 0;
+    let currentCardStatus = 'Not Issued';
+    let currentFeeAmount = 0;
+    let activeServiceCode = '';
 
     async function initPage() {
       try {
-        const res = await window.api.get('/api/services');
+        const [res, meRes] = await Promise.all([
+          window.api.get('/api/services'),
+          window.api.get('/api/auth/me')
+        ]);
         allServices = res.services || [];
+        const cust = (meRes.user && meRes.user.customer) || {};
+        currentBalance = parseFloat(cust.balance || 0);
+        currentCardStatus = cust.card_status || 'Not Issued';
+
         const select = document.getElementById('serviceSelect');
 
         allServices.forEach(s => {
           const opt = document.createElement('option');
           opt.value = s.id;
-          opt.innerText = `${s.name} (${s.category})`;
+          let feeNote = '';
+          if (s.service_code === 'CHEQUE_BOOK' || s.service_code === 'CARD_REPLACE') feeNote = ' — Fee: ৳345';
+          if (s.service_code === 'CARD_AND_CHEQUE') feeNote = ' — Bundle Fee: ৳690';
+          opt.innerText = `${s.name} (${s.category})${feeNote}`;
           select.appendChild(opt);
         });
 
-        // Preselect if query param provided
+        // Preselect if query param provided (?serviceId= or ?code= or ?target=)
         const urlParams = new URLSearchParams(window.location.search);
         const preselected = urlParams.get('serviceId');
+        const codePreset = urlParams.get('code');
         const targetPreset = urlParams.get('target');
+
         if (preselected) {
           select.value = preselected;
           await onServiceChange(preselected);
+        } else if (codePreset) {
+          const matchedSvc = allServices.find(s => s.service_code === codePreset);
+          if (matchedSvc) {
+            select.value = matchedSvc.id;
+            await onServiceChange(matchedSvc.id);
+          }
         } else if (targetPreset) {
           const updateSvc = allServices.find(s => s.service_code === 'ACC_UPDATE');
           if (updateSvc) {
@@ -144,6 +202,75 @@
         window.showToast('Failed to load banking services.', 'error');
       }
     }
+
+    function refreshFeeUI() {
+      const feeBox = document.getElementById('feeCardChequeBox');
+      const leavesGrp = document.getElementById('leavesSelectGroup');
+      const bundleWrap = document.getElementById('bundleToggleWrap');
+      const bundleChk = document.getElementById('bundleAddOnCheck');
+      const bundleLbl = document.getElementById('bundleAddOnLabel');
+      const feeBadge = document.getElementById('feeAmountBadge');
+      const balEl = document.getElementById('custBalInline');
+      const insuffEl = document.getElementById('insufficientFeeAlert');
+      const titleEl = document.getElementById('feeBoxTitle');
+      const subEl = document.getElementById('feeBoxSubtitle');
+
+      if (!feeBox) return;
+
+      const isCardReplace = activeServiceCode === 'CARD_REPLACE';
+      const isCheque = activeServiceCode === 'CHEQUE_BOOK';
+      const isBundle = activeServiceCode === 'CARD_AND_CHEQUE';
+      const isActivate = activeServiceCode === 'CARD_ACTIVATE';
+
+      if (!isCardReplace && !isCheque && !isBundle && !isActivate) {
+        feeBox.style.display = 'none';
+        currentFeeAmount = 0;
+        return;
+      }
+
+      feeBox.style.display = 'block';
+      balEl.innerText = `${currentBalance.toFixed(2)} BDT`;
+
+      const addOnChecked = bundleChk ? bundleChk.checked : false;
+
+      if (isBundle) {
+        currentFeeAmount = 690;
+        titleEl.innerText = '💳+📒 কার্ড রিপ্লেসমেন্ট ও নতুন চেকবই একসাথে (Bundle)';
+        subEl.innerText = 'উভয় সেবার জন্য অ্যাকাউন্ট ব্যালেন্স থেকে ৳৬৯০ টাকা কেটে নেওয়া হবে।';
+        leavesGrp.style.display = 'block';
+        bundleWrap.style.display = 'none';
+      } else if (isCheque) {
+        currentFeeAmount = addOnChecked ? 690 : 345;
+        titleEl.innerText = '📒 অতিরিক্ত চেকবই আবেদন (চেকবই পাতা শেষ হলে)';
+        subEl.innerText = addOnChecked
+          ? 'অতিরিক্ত চেকবই (৳৩৪৫) + হারানো কার্ড রিপ্লেসমেন্ট (৳৩৪৫) = মোট ৳৬৯০।'
+          : 'নতুন চেকবইয়ের জন্য আপনার অ্যাকাউন্ট থেকে ৳৩৪৫.০০ টাকা কর্তন করা হবে।';
+        leavesGrp.style.display = 'block';
+        bundleWrap.style.display = 'block';
+        bundleLbl.innerText = 'সাথে হারানো কার্ড রিপ্লেসমেন্টও প্রয়োজন? (+৳৩৪৫ = মোট ৳৬৯০)';
+      } else if (isCardReplace) {
+        currentFeeAmount = addOnChecked ? 690 : 345;
+        titleEl.innerText = '🔄 হারানো / ক্ষতিগ্রস্ত কার্ড রিপ্লেসমেন্ট';
+        subEl.innerText = addOnChecked
+          ? 'কার্ড রিপ্লেসমেন্ট (৳৩৪৫) + নতুন চেকবই (৳৩৪৫) = মোট ৳৬৯০। নতুন কার্ড নম্বর অটো জেনারেট হবে।'
+          : 'নতুন কার্ড নম্বরের জন্য ৳৩৪৫.০০ ফি কর্তন করা হবে; অ্যাডমিন রেডি ও ডেলিভারি ইমেইল পাঠাবেন।';
+        leavesGrp.style.display = addOnChecked ? 'block' : 'none';
+        bundleWrap.style.display = 'block';
+        bundleLbl.innerText = 'সাথে নতুন চেকবইও নিতে চান? (+৳৩৪৫ = মোট ৳৬৯০)';
+      } else if (isActivate) {
+        currentFeeAmount = 0;
+        titleEl.innerText = '🔓 ব্লক হওয়া কার্ড পুনরায় অ্যাক্টিভ করার আবেদন';
+        subEl.innerText = `বর্তমান কার্ড স্ট্যাটাস: ${currentCardStatus}। কেন কার্ড ব্লক করেছিলেন এবং অ্যাক্টিভ করতে চান তা নিচের কমেন্টে লিখুন — অ্যাডমিন যাচাই করে কার্ড অ্যাক্টিভ করে দেবেন।`;
+        leavesGrp.style.display = 'none';
+        bundleWrap.style.display = 'none';
+      }
+
+      feeBadge.innerText = currentFeeAmount > 0 ? `৳${currentFeeAmount.toFixed(2)}` : 'FREE (৳0)';
+      insuffEl.style.display = (currentFeeAmount > 0 && currentBalance < currentFeeAmount) ? 'block' : 'none';
+    }
+
+    const bundleChkEl = document.getElementById('bundleAddOnCheck');
+    if (bundleChkEl) bundleChkEl.addEventListener('change', refreshFeeUI);
 
     async function onServiceChange(serviceId) {
       const box = document.getElementById('docRequirementBox');
@@ -169,23 +296,45 @@
           `).join('');
         }
 
-        const sId = parseInt(serviceId, 10);
-        const serviceGuidelines = {
-          1: '💡 <strong>Smart Banking PLC নিয়ম:</strong> আবেদনকারীর NID/পাসপোর্ট, ২ কপি ছবি, নমিনির NID ও ছবি, ইউটিলিটি বিল এবং আয়ের প্রমাণ (Salary Certificate / Trade License)। প্রাথমিক জমা ৫০০ টাকা। ১৮ বছরের নিচে অভিভাবকের মাধ্যমে অ্যাকাউন্ট খুলতে হবে।',
-          3: '💡 <strong>কার্ড সেবা নিয়ম:</strong> ঢাকা ৪ দিন, মেট্রো ৫ দিন, গ্রামীণ ৬ দিনের মধ্যে ডেলিভারি। MySmartBank App বা 16218 দিয়ে PIN সেট করুন।',
-          4: '💡 <strong>কার্ড রিপ্লেসমেন্ট নিয়ম:</strong> পুরোনো কার্ড, NID ও স্বাক্ষর জমা দিন। জরুরি কার্ড ব্লকিংয়ের জন্য অবিলম্বে কল করুন 16218 নম্বরে।',
-          5: '💡 <strong>চেকবই রিকোয়েস্ট নিয়ম:</strong> চেকের পাতা অপশন: ২০, ৫০ বা ১০০ পাতা। ব্যাংক স্বাক্ষর যাচাই শেষে ২–৪ কার্যদিবসে প্রস্তুত হবে।',
-          8: '💡 <strong>লোন আবেদন নিয়ম:</strong> আবেদনকারীর বয়স ২২–৬৫ বছর, নিয়মিত আয়, শেষ ৬ মাসের ব্যাংক স্টেটমেন্ট, পে-স্লিপ এবং Personal Guarantor-এর NID ও ছবি আবশ্যক।'
+        const selectedService = allServices.find(s => String(s.id) === String(serviceId));
+        activeServiceCode = selectedService ? selectedService.service_code : '';
+
+        const bundleChkEl = document.getElementById('bundleAddOnCheck');
+        if (bundleChkEl) bundleChkEl.checked = false;
+
+        const subjEl = document.getElementById('subject');
+        if (selectedService) {
+          if (activeServiceCode === 'CARD_REPLACE' && !subjEl.value) {
+            subjEl.value = 'Lost / Damaged Debit Card Replacement Request';
+          } else if (activeServiceCode === 'CHEQUE_BOOK' && !subjEl.value) {
+            subjEl.value = 'Additional Cheque Book Request';
+          } else if (activeServiceCode === 'CARD_AND_CHEQUE' && !subjEl.value) {
+            subjEl.value = 'Card Replacement & Additional Cheque Book Bundle Request';
+          } else if (activeServiceCode === 'CARD_ACTIVATE' && !subjEl.value) {
+            subjEl.value = 'Request to Reactivate Blocked Debit Card';
+          }
+        }
+
+        refreshFeeUI();
+
+        const codeGuidelines = {
+          ACC_OPEN: '💡 <strong>Smart Banking PLC নিয়ম:</strong> আবেদনকারীর NID/পাসপোর্ট, ২ কপি ছবি, নমিনির NID ও ছবি, ইউটিলিটি বিল এবং আয়ের প্রমাণ (Salary Certificate / Trade License)। প্রাথমিক জমা ৫০০ টাকা।',
+          CARD_NEW: '💡 <strong>কার্ড সেবা নিয়ম:</strong> নতুন অ্যাকাউন্টের সাথে প্রথম কার্ড বিনামূল্যে ইস্যু হয়। ব্রাঞ্চ থেকে ডেলিভারির পর ড্যাশবোর্ডে গিয়ে অ্যাক্টিভ করুন।',
+          CARD_REPLACE: '💡 <strong>কার্ড রিপ্লেসমেন্ট নিয়ম (ফি: ৳৩৪৫):</strong> হারানো কার্ডের রিপ্লেসমেন্ট ফি ৩৪৫ টাকা। ব্যাংক অ্যাডমিন স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর তৈরি করে শাখা পিকআপ ও ডেলিভারি ইমেইল পাঠাবেন।',
+          CHEQUE_BOOK: '💡 <strong>চেকবই রিকোয়েস্ট নিয়ম (ফি: ৳৩৪৫):</strong> প্রথম ১০ পাতার চেকবই নতুন অ্যাকাউন্টে বিনামূল্যে দেওয়া হয়। অতিরিক্ত চেকবইয়ের জন্য ৩৪৫ টাকা অ্যাকাউন্ট ব্যালেন্স থেকে কাটা হবে।',
+          CARD_AND_CHEQUE: '💡 <strong>কার্ড ও চেকবই বান্ডেল (ফি: ৳৬৯০):</strong> নতুন রিপ্লেসমেন্ট কার্ড (৳৩৪৫) এবং অতিরিক্ত চেকবই (৳৩৪৫) একসাথে পেতে অ্যাকাউন্ট থেকে ৬৯০ টাকা কাটা হবে।',
+          CARD_ACTIVATE: '💡 <strong>ব্লক কার্ড অ্যাক্টিভেশন:</strong> নিরাপত্তা যাচাইয়ের জন্য নিচের কমেন্ট বক্সে কার্ডটি অ্যাক্টিভ করার কারণ বিস্তারিত লিখুন।',
+          LOAN_INQUIRY: '💡 <strong>লোন আবেদন নিয়ম:</strong> আবেদনকারীর বয়স ২২–৬৫ বছর, নিয়মিত আয়, শেষ ৬ মাসের ব্যাংক স্টেটমেন্ট এবং Personal Guarantor-এর তথ্য আবশ্যক।'
         };
 
         const existingNote = box.querySelector('.service-official-note');
         if (existingNote) existingNote.remove();
 
-        if (serviceGuidelines[sId]) {
+        if (activeServiceCode && codeGuidelines[activeServiceCode]) {
           const noteDiv = document.createElement('div');
           noteDiv.className = 'service-official-note';
           noteDiv.style.cssText = 'margin-top:12px; padding:10px 14px; background:#eff6ff; border-left:4px solid #0284c7; border-radius:4px; font-size:0.83rem; color:#1e3a8a; line-height:1.5;';
-          noteDiv.innerHTML = serviceGuidelines[sId];
+          noteDiv.innerHTML = codeGuidelines[activeServiceCode];
           box.appendChild(noteDiv);
         }
 
@@ -193,12 +342,11 @@
 
         // Check if Account Information Update
         const updateBox = document.getElementById('accountUpdateBox');
-        const selectedService = allServices.find(s => String(s.id) === String(serviceId));
         const isUpdateService = selectedService && (selectedService.service_code === 'ACC_UPDATE' || (selectedService.name && (selectedService.name.includes('Update') || selectedService.name.includes('Information'))));
         if (updateBox) {
           updateBox.style.display = isUpdateService ? 'block' : 'none';
-          if (isUpdateService && !document.getElementById('subject').value) {
-            document.getElementById('subject').value = 'Account Information Update';
+          if (isUpdateService && !subjEl.value) {
+            subjEl.value = 'Account Information Update';
           }
         }
       } catch (err) {
@@ -263,6 +411,24 @@
         }
       }
 
+      if (currentFeeAmount > 0 && currentBalance < currentFeeAmount) {
+        window.showToast(`অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${currentFeeAmount.toFixed(2)} থাকতে হবে।`, 'error');
+        return;
+      }
+
+      if (activeServiceCode === 'CARD_ACTIVATE' && !details) {
+        window.showToast('ব্লক হওয়া কার্ড অ্যাক্টিভ করার কারণ কমেন্ট বক্সে লিখুন।', 'error');
+        document.getElementById('details').focus();
+        return;
+      }
+
+      if (currentFeeAmount > 0 && !confirm(`এই আবেদনের সাথে আপনার অ্যাকাউন্ট থেকে ৳${currentFeeAmount.toFixed(2)} সার্ভিস ফি কেটে নেওয়া হবে। নিশ্চিত করতে OK চাপুন।`)) {
+        return;
+      }
+
+      const addOnChecked = document.getElementById('bundleAddOnCheck')?.checked || false;
+      const leavesVal = parseInt(document.getElementById('requestedLeaves')?.value || '10', 10);
+
       try {
         btn.disabled = true;
         btn.innerText = 'Creating request...';
@@ -271,6 +437,9 @@
           service_id: parseInt(service_id, 10),
           subject,
           details,
+          requested_leaves: leavesVal,
+          include_card_replace: activeServiceCode === 'CHEQUE_BOOK' && addOnChecked,
+          include_cheque_book: activeServiceCode === 'CARD_REPLACE' && addOnChecked,
         });
 
         window.showToast(res.message || 'Request created! Redirecting to document upload...', 'success');

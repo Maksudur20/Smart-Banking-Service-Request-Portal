@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>কার্ড ও চেকবই ডেস্ক - Smart Banking PLC Admin</title>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.1">
+  <style>
+    .desk-actions-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 195px;
+    }
+    .mini-btn {
+      font-size: 0.76rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-align: left;
+      transition: opacity 0.15s ease;
+    }
+    .mini-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .mini-btn-email { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .mini-btn-email:hover:not(:disabled) { background: #dbeafe; }
+    .mini-btn-deliver { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .mini-btn-deliver:hover:not(:disabled) { background: #d1fae5; }
+    .mini-btn-replace { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .mini-btn-replace:hover:not(:disabled) { background: #ede9fe; }
+    .mini-btn-activate { background: #059669; color: #fff; border-color: #059669; }
+    .mini-btn-block { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="app-sidebar"></div>
+
+    <div class="main-wrapper">
+      <header class="top-navbar">
+        <div class="top-nav-left">
+          <h2 style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;" data-bn="🃏 কার্ড ও চেকবই অপারেশনস ডেস্ক" data-en="🃏 Cards & Cheque Books Operations Desk">🃏 কার্ড ও চেকবই অপারেশনস ডেস্ক</h2>
+        </div>
+        <div class="top-nav-right">
+          <button onclick="window.UI.handleRefresh(this, loadCardsCheques)" class="btn btn-secondary btn-sm" data-bn="🔄 রিফ্রেশ" data-en="🔄 Refresh">🔄 রিফ্রেশ</button>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap; gap:14px;">
+            <div>
+              <h3 class="card-title" data-bn="গ্রাহকদের ডেবিট কার্ড ও চেকবই ইস্যু এবং ডেলিভারি নিয়ন্ত্রণ" data-en="Customer Debit Card & Cheque Book Issuance Control">গ্রাহকদের ডেবিট কার্ড ও চেকবই ইস্যু এবং ডেলিভারি নিয়ন্ত্রণ</h3>
+              <p class="card-subtitle" data-bn="শাখায় কার্ড বা চেকবই পৌঁছালে পিকআপ ইমেইল পাঠান, গ্রহণের পর Delivered ক্লিক করুন, অথবা ব্লক/হারানো কার্ড ব্যবস্থাপনা করুন।" data-en="Send branch pickup emails when cards or cheque books arrive, mark Delivered upon customer collection, or rotate/reactivate cards.">
+                শাখায় কার্ড বা চেকবই পৌঁছালে পিকআপ ইমেইল পাঠান, গ্রহণের পর Delivered ক্লিক করুন, অথবা ব্লক/হারানো কার্ড ব্যবস্থাপনা করুন।
+              </p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="deskSearch" class="form-control" placeholder="নাম / অ্যাকাউন্ট / রেফারেন্স..." style="width:230px; padding:6px 12px; font-size:0.85rem;">
+              <select id="deskFilter" class="form-control" style="width:auto; padding:6px 12px; font-size:0.85rem;">
+                <option value="">All Customers</option>
+                <option value="pending_pickup">Pending Branch Pickup</option>
+                <option value="blocked">Blocked Cards Only</option>
+                <option value="active">Active Cards Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-bn="গ্রাহক ও অ্যাকাউন্ট" data-en="Customer & Account">গ্রাহক ও অ্যাকাউন্ট</th>
+                  <th data-bn="ডেবিট কার্ড স্ট্যাটাস" data-en="Debit Card Status">ডেবিট কার্ড স্ট্যাটাস</th>
+                  <th data-bn="কার্ড অ্যাকশন (ইমেইল / ডেলিভারি / নিয়ন্ত্রণ)" data-en="Card Actions">কার্ড অ্যাকশন (ইমেইল / ডেলিভারি / নিয়ন্ত্রণ)</th>
+                  <th data-bn="চেকবই ও পাতার সংখ্যা" data-en="Cheque Book & Leaves">চেকবই ও পাতার সংখ্যা</th>
+                  <th data-bn="চেকবই অ্যাকশন (ইমেইল / ডেলিভারি)" data-en="Cheque Book Actions">চেকবই অ্যাকশন (ইমেইল / ডেলিভারি)</th>
+                </tr>
+              </thead>
+              <tbody id="deskTableBody">
+                <tr>
+                  <td colspan="5" style="text-align:center; padding:32px; color:var(--text-light);">লোড হচ্ছে...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
+  <script>
+    window.Auth.requireAuth('ADMIN');
+    window.UI.renderAdminSidebar('cards-cheques');
+
+    const initSearch = new URLSearchParams(window.location.search).get('search');
+    if (initSearch) document.getElementById('deskSearch').value = initSearch;
+
+    async function loadCardsCheques() {
+      const search = document.getElementById('deskSearch').value.trim();
+      const filter = document.getElementById('deskFilter').value;
+      const isBn = (window.UI ? window.UI.getLanguage() : 'bn') === 'bn';
+      const tbody = document.getElementById('deskTableBody');
+
+      try {
+        const params = {};
+        if (search) params.search = search;
+        if (filter) params.filter = filter;
+
+        const res = await window.api.get('/api/admin/cards-cheques', params);
+        const items = res.items || [];
+
+        if (items.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">${isBn ? 'কোনো গ্রাহক পাওয়া যায়নি।' : 'No matching records found.'}</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = items.map(c => {
+          const cid = c.customer_id;
+          const cardMasked = c.card_number_masked || (isBn ? 'ইস্যু হয়নি' : 'Not Issued');
+          const cStatus = c.card_status || 'Not Issued';
+          const qStatus = c.cheque_book_status || 'Not Issued';
+          const leaves = parseInt(c.cheque_book_leaves_remaining || 0, 10);
+
+          return `
+            <tr>
+              <td>
+                <div style="font-weight:700; color:#0f172a;">${c.full_name}</div>
+                <div style="font-size:0.78rem; color:#64748b;">${c.email}</div>
+                <div style="font-size:0.8rem; margin-top:4px;">
+                  <code>${c.account_number || 'N/A'}</code> &bull;
+                  <span style="font-size:0.72rem; color:${c.kyc_status === 'Approved' ? '#059669' : '#d97706'}; font-weight:700;">KYC: ${c.kyc_status}</span>
+                </div>
+                ${c.open_card_cheque_requests > 0 ? `<div style="margin-top:4px;"><a href="/admin/admin-requests.html?search=${encodeURIComponent(c.customer_reference)}" style="font-size:0.74rem; color:#0284c7; font-weight:700;">📋 ${c.open_card_cheque_requests} Open Service Req &rarr;</a></div>` : ''}
+              </td>
+
+              <td>
+                <div style="font-family:ui-monospace, monospace; font-weight:700; font-size:0.85rem; color:#1e293b;">${cardMasked}</div>
+                <div style="margin-top:4px;">${window.UI.renderStatusBadge(cStatus)}</div>
+                ${c.card_ready_email_sent ? `<div style="font-size:0.72rem; color:#0284c7; margin-top:4px; font-weight:600;">📧 Ready Email Sent</div>` : ''}
+              </td>
+
+              <td>
+                <div class="desk-actions-col">
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-ready-email', {})" class="mini-btn mini-btn-email">
+                    📧 ${isBn ? 'কার্ড রেডি ইমেইল পাঠান' : 'Send Card Ready Email'}
+                  </button>
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-deliver', {})" class="mini-btn mini-btn-deliver">
+                    📦 ${isBn ? 'কার্ড Delivered (ইমেইল)' : 'Mark Card Delivered'}
+                  </button>
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'পুরোনো কার্ড বাতিল করে নতুন কার্ড নম্বর জেনারেট করতে চান?' : 'Replace card & generate new card number?'}')" class="mini-btn mini-btn-replace">
+                    🔄 ${isBn ? 'নতুন কার্ড নম্বর ইস্যু' : 'Issue New Card Number'}
+                  </button>
+                  ${cStatus === 'Blocked' ? `
+                    <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-status', { status: 'Active' })" class="mini-btn mini-btn-activate">
+                      🔓 ${isBn ? 'ব্লক কার্ড অ্যাক্টিভ করুন' : 'Activate Blocked Card'}
+                    </button>
+                  ` : (cStatus === 'Active' ? `
+                    <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-status', { status: 'Blocked' }, true, '${isBn ? 'কার্ডটি ব্লক করতে চান?' : 'Block this card?'}')" class="mini-btn mini-btn-block">
+                      🔒 ${isBn ? 'কার্ড ব্লক করুন' : 'Block Card'}
+                    </button>
+                  ` : '')}
+                </div>
+              </td>
+
+              <td>
+                <div style="font-family:ui-monospace, monospace; font-weight:700; font-size:0.85rem; color:#0f172a;">${c.cheque_book_number || '-'}</div>
+                <div style="font-size:0.84rem; font-weight:800; color:${leaves > 0 ? '#059669' : '#dc2626'}; margin-top:2px;">
+                  ${leaves} ${isBn ? 'টি পাতা বাকি' : 'leaves left'}
+                </div>
+                <div style="margin-top:4px;">${window.UI.renderStatusBadge(qStatus)}</div>
+                ${c.cheque_ready_email_sent ? `<div style="font-size:0.72rem; color:#0284c7; margin-top:4px; font-weight:600;">📧 Ready Email Sent</div>` : ''}
+              </td>
+
+              <td>
+                <div class="desk-actions-col">
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/cheque-ready-email', {})" class="mini-btn mini-btn-email">
+                    📧 ${isBn ? 'চেকবই রেডি ইমেইল পাঠান' : 'Send Cheque Ready Email'}
+                  </button>
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/cheque-deliver', {})" class="mini-btn mini-btn-deliver">
+                    📦 ${isBn ? 'চেকবই Delivered (ইমেইল)' : 'Mark Cheque Delivered'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:32px; color:#ef4444;">ডেটা লোড ব্যর্থ হয়েছে।</td></tr>`;
+      }
+    }
+
+    async function deskAction(btn, url, payload, askConfirm = false, confirmMsg = '') {
+      if (askConfirm && !confirm(confirmMsg)) return;
+      const orig = btn.innerHTML;
+      try {
+        btn.disabled = true;
+        btn.innerText = 'Processing...';
+        const res = await window.api.post(url, payload || {});
+        window.showToast(res.message || 'Done!', 'success');
+        await loadCardsCheques();
+      } catch (err) {
+        window.showToast(err.message || 'Action failed.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    document.getElementById('deskFilter').addEventListener('change', loadCardsCheques);
+    document.getElementById('deskSearch').addEventListener('input', () => {
+      clearTimeout(window._deskTimer);
+      window._deskTimer = setTimeout(loadCardsCheques, 350);
+    });
+
+    window.loadCardsCheques = loadCardsCheques;
+    loadCardsCheques();
+  </script>
+</body>
+</html>

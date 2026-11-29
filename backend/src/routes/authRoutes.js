@@ -25,6 +25,8 @@ router.post('/change-password', authenticateToken, authController.changePassword
 router.post('/logout', authenticateToken, authController.logout);
 router.get('/me', authenticateToken, authController.getMe);
 router.patch('/me', authenticateToken, authController.updateProfile);
+router.post('/me/card-activate', authenticateToken, authController.activateMyCard);
+router.post('/me/card-block', authenticateToken, authController.blockMyCard);
 
 module.exports = router;
 

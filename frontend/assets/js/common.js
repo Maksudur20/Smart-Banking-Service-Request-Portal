@@ -64,10 +64,19 @@ const UI = {
         badgeClass = 'badge-completed';
         break;
       case 'Dispatched':
+      case 'Ready for Pickup':
         badgeClass = 'badge-doc-review';
         break;
       case 'Delivered':
+      case 'Active':
         badgeClass = 'badge-approved';
+        break;
+      case 'Inactive':
+      case 'Pending Pickup':
+        badgeClass = 'badge-pending-admin';
+        break;
+      case 'Blocked':
+        badgeClass = 'badge-rejected';
         break;
       default:
         badgeClass = 'badge-draft';
@@ -80,6 +89,7 @@ const UI = {
       'Document Review': { bn: 'ডকুমেন্ট রিভিউ', en: 'Document Review' },
       'AI Validation': { bn: 'এআই ভ্যালিডেশন', en: 'AI Validation' },
       'Pending Admin Review': { bn: 'অফিসার রিভিউ অপেক্ষমাণ', en: 'Pending Admin Review' },
+      'Ready for Pickup': { bn: 'ব্রাঞ্চে প্রস্তুত', en: 'Ready for Pickup' },
       'Approved': { bn: 'অনুমোদিত', en: 'Approved' },
       'Completed': { bn: 'সম্পন্ন', en: 'Completed' },
       'Correction Required': { bn: 'সংশোধন আবশ্যক', en: 'Correction Required' },
@@ -89,7 +99,12 @@ const UI = {
       'Resolved': { bn: 'সমাধানকৃত', en: 'Resolved' },
       'Closed': { bn: 'বন্ধ', en: 'Closed' },
       'Dispatched': { bn: 'ডেলিভারিতে প্রেরিত', en: 'Dispatched' },
-      'Delivered': { bn: 'ডেলিভারি সম্পন্ন', en: 'Delivered' }
+      'Delivered': { bn: 'ডেলিভারি সম্পন্ন', en: 'Delivered' },
+      'Active': { bn: 'সক্রিয় (Active)', en: 'Active' },
+      'Inactive': { bn: 'অ্যাক্টিভেশনের অপেক্ষায়', en: 'Ready to Activate' },
+      'Pending Pickup': { bn: 'ব্রাঞ্চ পিকআপের অপেক্ষায়', en: 'Pending Pickup' },
+      'Blocked': { bn: 'ব্লককৃত (Blocked)', en: 'Blocked' },
+      'Not Issued': { bn: 'ইস্যু হয়নি', en: 'Not Issued' }
     };
     const displayLabel = statusMap[s] ? (isBn ? statusMap[s].bn : statusMap[s].en) : s;
 
@@ -505,6 +520,7 @@ const UI = {
       'loadClosureRequests',
       'loadClosureStatus',
       'loadWithdrawals',
+      'loadCardsCheques',
       'initPage',
       'loadDashboard'
     ];
@@ -805,6 +821,9 @@ const UI = {
         <a href="/admin/admin-requests.html" class="nav-item ${activePage === 'requests' ? 'active' : ''}">
           <span>📑</span> ${isBn ? 'সার্ভিস আবেদন রিভিউ' : 'Request Review Queue'}
         </a>
+        <a href="/admin/admin-cards-cheques.html" class="nav-item ${activePage === 'cards-cheques' ? 'active' : ''}">
+          <span>🃏</span> ${isBn ? 'কার্ড ও চেকবই ডেস্ক' : 'Cards & Cheque Books'}
+        </a>
         <a href="/admin/admin-customers.html" class="nav-item ${activePage === 'customers' ? 'active' : ''}">
           <span>👥</span> ${isBn ? 'গ্রাহক ডিরেক্টরি' : 'Customer Directory'}
         </a>
@@ -1077,40 +1096,23 @@ const UI = {
       },
       card: {
         query: 'কার্ড সেবা ও রিপ্লেসমেন্ট পাওয়ার নিয়ম কী?',
-        bn: `💳 <strong>Smart Banking PLC — কার্ড সেবা ও রিপ্লেসমেন্ট (Card Service & Replacement)</strong><br><br>
-📄 <strong>প্রয়োজনীয় কাগজপত্র:</strong><br>
-1. Smart Banking Account Number।<br>
-2. জাতীয় পরিচয়পত্র (NID) ও পাসপোর্ট সাইজ ছবি।<br>
-3. স্বাক্ষরসহ Debit Card Application Form।<br>
-4. পুরোনো কার্ড (ক্ষতিগ্রস্ত বা নষ্ট হলে)।<br><br>
-🔄 <strong>ধাপে ধাপে আবেদন প্রক্রিয়া:</strong><br>
-1. Smart Banking-এর সক্রিয় ব্যাংক অ্যাকাউন্ট থাকতে হবে।<br>
-2. পোর্টালে <strong>"New Service Request"</strong> > <strong>"Card Replacement Request"</strong> নির্বাচন করুন।<br>
-3. প্রয়োজনীয় তথ্য পূরণ করে NID ও স্বাক্ষরের কপি আপলোড করুন।<br>
-4. ব্যাংক আবেদন যাচাই করে নতুন কার্ড প্রস্তুত করবে।<br>
-5. <strong>MySmartBank App</strong> অথবা Contact Center (16218)-এর মাধ্যমে কার্ড অ্যাক্টিভেশন ও গোপন PIN সেট করুন।<br><br>
-⏱️ <strong>সম্ভাব্য সময়সীমা:</strong><br>
-• ঢাকা শাখা: ৪ দিনের মধ্যে।<br>
-• ঢাকার বাইরের মেট্রো শাখা: ৫ দিনের মধ্যে।<br>
-• গ্রামীণ শাখা: ৬ দিনের মধ্যে।<br><br>
-<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 কার্ডের আবেদন করুন</a>`
+        bn: `💳 <strong>Smart Banking PLC — কার্ড সেবা ও রিপ্লেসমেন্ট</strong><br><br>
+🏦 <strong>নতুন অ্যাকাউন্টের কার্ড:</strong><br>
+KYC অনুমোদনের সাথে বিনামূল্যে ডেবিট কার্ড ইস্যু হয়। কার্ড ব্রাঞ্চে প্রস্তুত হলে এবং ডেলিভারির পর ইমেইল পাবেন। এরপর ড্যাশবোর্ডে গিয়ে <strong>Activate Card</strong> করতে পারবেন (অথবা হারালে তাৎক্ষণিক <strong>Block Card</strong>)।<br><br>
+🔄 <strong>কার্ড হারালে নতুন কার্ড (ফি: ৳৩৪৫):</strong><br>
+1. পোর্টালের <strong>"New Service Request" &gt; "Card Replacement Request"</strong> নির্বাচন করুন (৳৩৪৫ ফি; চেকবইসহ একসাথে ৳৬৯০)।<br>
+2. ব্যাংক অফিসার স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর জেনারেট করে ব্রাঞ্চ পিকআপ ও ডেলিভারি ইমেইল পাঠাবেন।<br><br>
+<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 কার্ডের আবেদন করুন</a>`
       },
       cheque: {
         query: 'নতুন চেকবই নেওয়ার আবেদন কীভাবে করব?',
-        bn: `📑 <strong>Smart Banking PLC — চেকবই রিকোয়েস্ট (Cheque Book Request)</strong><br><br>
-📄 <strong>প্রয়োজনীয় তথ্য ও কাগজপত্র:</strong><br>
-1. Smart Banking Account Number ও অ্যাকাউন্টের নাম।<br>
-2. অ্যাকাউন্টধারীর স্বাক্ষর (Signature Specimen)।<br>
-3. নিবন্ধিত মোবাইল নম্বর।<br>
-4. প্রয়োজনীয় চেকের পাতার সংখ্যা (২০, ৫০ বা ১০০ পাতা)।<br><br>
-🔄 <strong>ধাপে ধাপে আবেদন প্রক্রিয়া:</strong><br>
-1. <strong>MySmartBank App</strong> অথবা ওয়েব পোর্টালে লগইন করুন।<br>
-2. <strong>"New Service Request"</strong> > <strong>"Cheque Book Request"</strong> নির্বাচন করুন।<br>
-3. অ্যাকাউন্ট সিলেক্ট করে চেকের পাতার সংখ্যা উল্লেখ করুন।<br>
-4. আবেদন Submit করুন।<br>
-5. ব্যাংক স্বাক্ষর যাচাইয়ের পর ২–৪ দিনের মধ্যে চেকবই রেডি হয়ে যাবে।<br><br>
-💰 <em>ফি: ব্যাংকের সর্বশেষ Schedule of Charges অনুযায়ী নির্ধারিত হবে।</em><br><br>
-<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📑 চেকবই রিকোয়েস্ট করুন</a>`
+        bn: `📑 <strong>Smart Banking PLC — চেকবই রিকোয়েস্ট</strong><br><br>
+🏦 <strong>স্টার্টার চেকবই:</strong> নতুন অ্যাকাউন্টে KYC অনুমোদিত হলে <strong>১০ পাতার চেকবই</strong> বিনামূল্যে দেওয়া হয়।<br><br>
+🔄 <strong>পাতা শেষ হলে অতিরিক্ত চেকবই (ফি: ৳৩৪৫):</strong><br>
+1. <strong>"New Service Request" &gt; "Cheque Book Request"</strong> নির্বাচন করুন।<br>
+2. অ্যাকাউন্ট ব্যালেন্সে কমপক্ষে <strong>৳৩৪৫</strong> (অথবা কার্ড রিপ্লেসমেন্টসহ একসাথে <strong>৳৬৯০</strong>) থাকতে হবে যা আবেদন জমার সময় কাটা হবে।<br>
+3. ব্যাংক ব্রাঞ্চে আসলে এবং ডেলিভারি হলে ইমেইল নোটিশ পাঠানো হবে।<br><br>
+<a href="/customer/service-request.html?code=CHEQUE_BOOK" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📑 চেকবই রিকোয়েস্ট করুন</a>`
       },
       loan: {
         query: 'লোন আবেদন ও প্রয়োজনীয় কাগজপত্র কী কী?',
@@ -1487,7 +1489,7 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
       });
     };
 
-    trigger.addEventListener('click', (e) => {
+      trigger.addEventListener('click', (e) => {
       e.preventDefault();
       render();
       const prefillEl = prefillEmailInputId ? document.getElementById(prefillEmailInputId) : null;
@@ -1498,6 +1500,237 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
       trigger.style.display = 'none';
       mountEl.style.display = 'block';
     });
+  },
+
+  /**
+   * Shared Customer Portal Widget: Debit Card (with Number Reveal, Activate, Block, Blocked Notice) + Cheque Book Status
+   */
+  mountCustomerCardAndChequeWidget(containerId, userObj, onRefreshCallback) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    const u = userObj || {};
+    const cust = u.customer || u;
+    const isBn = this.getLanguage() === 'bn';
+
+    const cardStatus = cust.card_status || 'Not Issued';
+    const fullCardNo = cust.card_number || null;
+    const maskedCardNo = cust.card_number_masked || (isBn ? 'এখনো ইস্যু হয়নি' : 'Not Issued');
+    const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(cardStatus);
+    const expiryDate = cust.card_expiry_date
+      ? new Date(cust.card_expiry_date).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })
+      : '--/--';
+
+    const chequeNo = cust.cheque_book_number || '-';
+    const chequeStatus = cust.cheque_book_status || 'Not Issued';
+    const leavesRemaining = parseInt(cust.cheque_book_leaves_remaining || 0, 10);
+
+    let cardBg = 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)';
+    if (cardStatus === 'Active') cardBg = 'linear-gradient(135deg, #065f46 0%, #0284c7 100%)';
+    else if (cardStatus === 'Blocked') cardBg = 'linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)';
+    else if (cardStatus === 'Pending Pickup' || cardStatus === 'Not Issued') cardBg = 'linear-gradient(135deg, #334155 0%, #475569 100%)';
+
+    let cardActionsHtml = '';
+    if (cardStatus === 'Inactive') {
+      cardActionsHtml = `
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#1e40af; margin-bottom:10px;">
+          ${isBn ? '📦 আপনার কার্ড ডেলিভারি সম্পন্ন হয়েছে! ব্যবহার শুরু করতে নিচের বাটনে ক্লিক করে কার্ডটি অ্যাক্টিভ করুন।' : '📦 Your card has been delivered! Click below to activate it for use.'}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnCustActivateCard" class="btn btn-success btn-sm" style="flex:1; font-weight:700;">
+            ${isBn ? '🟢 কার্ড অ্যাক্টিভ করুন' : '🟢 Activate Card'}
+          </button>
+          <button type="button" id="btnCustBlockCard" class="btn btn-danger btn-sm" style="font-weight:700;">
+            ${isBn ? '🔒 ব্লক করুন' : '🔒 Block Card'}
+          </button>
+        </div>
+      `;
+    } else if (cardStatus === 'Active') {
+      cardActionsHtml = `
+        <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#065f46; margin-bottom:10px;">
+          ${isBn ? '🟢 আপনার ডেবিট কার্ড বর্তমানে সম্পূর্ণ সক্রিয় ও ব্যবহারযোগ্য। কার্ড হারিয়ে গেলে বা চুরি হলে সাথে সাথে ব্লক করুন।' : '🟢 Your Debit Card is Active. Block immediately if lost or stolen.'}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnCustBlockCard" class="btn btn-danger btn-sm" style="flex:1; font-weight:700;">
+            ${isBn ? '🔒 কার্ড ব্লক করুন (হারিয়ে গেলে)' : '🔒 Block Card (If Lost)'}
+          </button>
+          <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-secondary btn-sm" style="font-weight:600;">
+            ${isBn ? '🔄 রিপ্লেসমেন্ট (৳৩৪৫)' : '🔄 Replace (345 BDT)'}
+          </a>
+        </div>
+      `;
+    } else if (cardStatus === 'Blocked') {
+      cardActionsHtml = `
+        <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#991b1b; margin-bottom:10px; line-height:1.5;">
+          <strong>${isBn ? '🔒 কার্ডটি ব্লক অবস্থায় আছে:' : '🔒 Card is Blocked:'}</strong>
+          ${isBn ? 'ব্লক করা কার্ড নিজে থেকে অ্যাক্টিভ করা সম্ভব নয়। পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করুন, অথবা হারিয়ে গেলে নতুন কার্ডের আবেদন করুন।' : 'Blocked cards cannot be self-activated. Submit a service request comment for Admin reactivation, or request a replacement card.'}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="/customer/service-request.html?code=CARD_ACTIVATE" class="btn btn-primary btn-sm" style="flex:1; background:#0284c7; border-color:#0284c7; text-align:center; font-weight:700;">
+            ${isBn ? '🔓 অ্যাক্টিভ করার আবেদন (কমেন্ট)' : '🔓 Request Activation'}
+          </a>
+          <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-danger btn-sm" style="text-align:center; font-weight:700;">
+            ${isBn ? '🔄 নতুন কার্ড (৳৩৪৫)' : '🔄 New Card (345 BDT)'}
+          </a>
+        </div>
+      `;
+    } else if (cardStatus === 'Pending Pickup') {
+      cardActionsHtml = `
+        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#92400e;">
+          ${isBn
+            ? (cust.card_ready_email_sent
+              ? '📧 আপনার কার্ডটি শাখায় সংগ্রহের জন্য প্রস্তুত! ব্রাঞ্চে গিয়ে কার্ড সংগ্রহ করলে অ্যাডমিন ডেলিভারি নিশ্চিত করবেন, এরপর এখানে কার্ড অ্যাক্টিভ করতে পারবেন।'
+              : '⏳ আপনার ডেবিট কার্ডটি প্রিন্টিং ও শাখায় পাঠানোর প্রক্রিয়ায় রয়েছে। শাখায় পৌঁছালে আপনাকে ইমেইলের মাধ্যমে জানানো হবে।')
+            : (cust.card_ready_email_sent
+              ? '📧 Your card is Ready at your branch! Once collected and marked Delivered, you can activate it here.'
+              : '⏳ Your Debit Card is queued for branch issuance. You will receive an email when ready for pickup.')}
+        </div>
+      `;
+    } else {
+      cardActionsHtml = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#64748b;">
+          ${isBn ? 'কেওয়াইসি অনুমোদিত হলে আপনার বিনামূল্যে ডেবিট কার্ড ও ১০ পাতার চেকবই স্বয়ংক্রিয়ভাবে তৈরি হবে।' : 'Your free starter Debit Card and 10-leaf Cheque Book will be provisioned automatically once KYC is approved.'}
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:24px; margin-bottom:24px;">
+        <!-- Virtual Debit Card Box -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">${isBn ? '💳 আমার ডেবিট কার্ড' : '💳 My Debit Card'}</h3>
+            ${this.renderStatusBadge(cardStatus)}
+          </div>
+          <div class="card-body">
+            <div style="background:${cardBg}; color:#fff; border-radius:14px; padding:20px; margin-bottom:14px; box-shadow:0 8px 20px rgba(15,23,42,0.18); position:relative; overflow:hidden;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+                <span style="font-weight:800; font-size:0.95rem; letter-spacing:0.5px;">SMART BANKING PLC</span>
+                <span style="font-size:0.75rem; background:rgba(255,255,255,0.2); padding:3px 10px; border-radius:999px; font-weight:700;">DEBIT</span>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px;">
+                <div id="portalCardNumDisplay" style="font-family:ui-monospace, monospace; font-size:1.2rem; font-weight:800; letter-spacing:2px;">
+                  ${cardDelivered ? (fullCardNo || maskedCardNo) : maskedCardNo}
+                </div>
+                ${cardDelivered && fullCardNo ? `
+                  <button type="button" id="btnToggleCardMask" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:6px; padding:4px 8px; font-size:0.72rem; cursor:pointer;">
+                    👁️ ${isBn ? 'মাস্ক' : 'Mask'}
+                  </button>
+                ` : ''}
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:0.78rem; opacity:0.9;">
+                <div>
+                  <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">${isBn ? 'কার্ডধারী' : 'CARD HOLDER'}</div>
+                  <div style="font-weight:700;">${(u.full_name || 'CUSTOMER').toUpperCase()}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">${isBn ? 'মেয়াদ' : 'VALID THRU'}</div>
+                  <div style="font-weight:700;">${expiryDate}</div>
+                </div>
+              </div>
+            </div>
+            ${cardActionsHtml}
+          </div>
+        </div>
+
+        <!-- Cheque Book Box -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">${isBn ? '📒 আমার চেকবই ও পাতার হিসাব' : '📒 My Cheque Book & Leaves'}</h3>
+            ${this.renderStatusBadge(chequeStatus)}
+          </div>
+          <div class="card-body" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:center;">
+                <div>
+                  <div style="font-size:0.75rem; color:#64748b; font-weight:600;">${isBn ? 'চেকবই নম্বর' : 'Cheque Book Serial'}</div>
+                  <div style="font-family:ui-monospace, monospace; font-weight:800; color:#0f172a; font-size:1rem; margin-top:2px;">${chequeNo}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:0.75rem; color:#64748b; font-weight:600;">${isBn ? 'অবশিষ্ট চেক পাতা' : 'Leaves Remaining'}</div>
+                  <div style="font-size:1.75rem; font-weight:800; color:${leavesRemaining > 0 ? '#059669' : '#dc2626'}; line-height:1.1;">
+                    ${leavesRemaining} <span style="font-size:0.85rem; font-weight:600;">${isBn ? 'পাতা' : 'leaves'}</span>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1; font-size:0.8rem; color:#475569; line-height:1.5;">
+                ${chequeStatus === 'Pending Pickup'
+                  ? (cust.cheque_ready_email_sent
+                    ? (isBn ? '📧 আপনার চেকবই শাখায় প্রস্তুত! NID নিয়ে শাখা থেকে সংগ্রহ করুন।' : '📧 Your cheque book is Ready at branch! Collect with NID.')
+                    : (isBn ? '⏳ নতুন অ্যাকাউন্টের ১০ পাতার স্টার্টার চেকবই প্রস্তুত হচ্ছে। ব্রাঞ্চে আসলে ইমেইলে জানানো হবে।' : '⏳ Starter 10-leaf Cheque Book is being prepared. You will get an email once ready.'))
+                  : (chequeStatus === 'Delivered'
+                    ? (isBn ? '✅ চেকবই ডেলিভারি সম্পন্ন হয়েছে। পাতা শেষ হয়ে গেলে নিচ থেকে ৳৩৪৫ ফি পরিশোধ করে নতুন চেকবই আবেদন করুন।' : '✅ Delivered. Once finished, order a new book below for BDT 345.')
+                    : (isBn ? 'কেওয়াইসি অনুমোদনের পর ১০ পাতার ফ্রি স্টার্টার চেকবই ইস্যু করা হবে।' : 'A free 10-leaf starter cheque book is issued upon KYC approval.'))}
+              </div>
+            </div>
+
+            <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#0369a1; line-height:1.5;">
+              💰 <strong>${isBn ? 'ফি নির্দেশিকা:' : 'Service Fees:'}</strong>
+              ${isBn
+                ? 'অতিরিক্ত চেকবই <strong>৳৩৪৫</strong> • হারানো কার্ড রিপ্লেসমেন্ট <strong>৳৩৪৫</strong> • কার্ড ও চেকবই একসাথে <strong>৳৬৯০</strong>'
+                : 'Additional Cheque Book <strong>BDT 345</strong> • Lost Card Replace <strong>BDT 345</strong> • Both Bundle <strong>BDT 690</strong>'}
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="/customer/service-request.html?code=CHEQUE_BOOK" class="btn btn-primary btn-sm" style="flex:1; text-align:center; font-weight:700;">
+                ${isBn ? '📒 নতুন চেকবই (৳৩৪৫)' : '📒 Order Cheque Book (345)'}
+              </a>
+              <a href="/customer/service-request.html?code=CARD_AND_CHEQUE" class="btn btn-secondary btn-sm" style="flex:1; text-align:center; font-weight:700; border-color:#7c3aed; color:#6d28d9;">
+                ${isBn ? '💳+📒 উভয়ই একসাথে (৳৬৯০)' : '💳+📒 Both Bundle (690)'}
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Wire show/hide card digits
+    const toggleMaskBtn = document.getElementById('btnToggleCardMask');
+    if (toggleMaskBtn && fullCardNo) {
+      let showingFull = true;
+      toggleMaskBtn.addEventListener('click', () => {
+        showingFull = !showingFull;
+        const disp = document.getElementById('portalCardNumDisplay');
+        if (disp) disp.innerText = showingFull ? fullCardNo : maskedCardNo;
+        toggleMaskBtn.innerText = showingFull ? `👁️ ${isBn ? 'মাস্ক' : 'Mask'}` : `👁️ ${isBn ? 'দেখুন' : 'Show'}`;
+      });
+    }
+
+    // Wire Activate Card button
+    const actBtn = document.getElementById('btnCustActivateCard');
+    if (actBtn) {
+      actBtn.addEventListener('click', async () => {
+        try {
+          actBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-activate', {});
+          window.showToast(res.message || 'Card activated!', 'success');
+          if (typeof onRefreshCallback === 'function') await onRefreshCallback();
+        } catch (err) {
+          window.showToast(err.message || 'Activation failed.', 'error');
+          actBtn.disabled = false;
+        }
+      });
+    }
+
+    // Wire Block Card button
+    const blkBtn = document.getElementById('btnCustBlockCard');
+    if (blkBtn) {
+      blkBtn.addEventListener('click', async () => {
+        const msg = isBn
+          ? '⚠️ আপনি কি নিশ্চিত যে আপনার ডেবিট কার্ডটি ব্লক করতে চান?\n\nব্লক করার পর আপনি নিজে থেকে এটি অ্যাক্টিভ করতে পারবেন না — পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টের মাধ্যমে কমেন্ট করে ব্যাংক অ্যাডমিনের সহায়তা নিতে হবে।'
+          : '⚠️ Are you sure you want to BLOCK your Debit Card?\n\nOnce blocked, you cannot self-activate it directly — you will need to submit a Service Request comment for Admin review.';
+        if (!confirm(msg)) return;
+        try {
+          blkBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-block', {});
+          window.showToast(res.message || 'Card blocked.', 'success');
+          if (typeof onRefreshCallback === 'function') await onRefreshCallback();
+        } catch (err) {
+          window.showToast(err.message || 'Failed to block card.', 'error');
+          blkBtn.disabled = false;
+        }
+      });
+    }
   }
 };
 

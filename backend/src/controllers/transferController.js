@@ -261,7 +261,7 @@ async function getMyTransactions(req, res, next) {
 
     const enriched = result.rows.map(tx => {
       const normType = String(tx.type || '').trim().toUpperCase();
-      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
       return {
         ...tx,
         direction: isCredit ? 'CREDIT' : 'DEBIT',

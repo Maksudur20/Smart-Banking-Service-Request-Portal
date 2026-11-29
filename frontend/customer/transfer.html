@@ -109,9 +109,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.9"></script>
-  <script src="/assets/js/auth.js?v=3.9"></script>
-  <script src="/assets/js/common.js?v=3.9"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('transfer');
@@ -183,7 +183,7 @@
               <tbody>
                 ${list.map(t => {
                   const normType = String(t.type || '').trim().toUpperCase();
-                  const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+                  const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
                   let badgeText = isBn ? 'আউটগোয়িং ট্রান্সফার' : 'Outgoing Transfer';
                   let badgeClass = 'badge-rejected';
 
@@ -193,6 +193,15 @@
                   } else if (normType === 'TRANSFER_IN') {
                     badgeText = isBn ? 'ইনকামিং / ক্রেডিট' : 'Incoming / Credit';
                     badgeClass = 'badge-approved';
+                  } else if (normType === 'FEE') {
+                    badgeText = isBn ? 'সার্ভিস ফি (ডেবিট)' : 'Service Fee';
+                    badgeClass = 'badge-rejected';
+                  } else if (normType === 'REFUND') {
+                    badgeText = isBn ? 'ফি রিফান্ড (ক্রেডিট)' : 'Fee Refund';
+                    badgeClass = 'badge-approved';
+                  } else if (normType === 'WITHDRAWAL') {
+                    badgeText = isBn ? 'নগদ উত্তোলন' : 'Cash Withdrawal';
+                    badgeClass = 'badge-rejected';
                   } else if (isCredit) {
                     badgeText = isBn ? 'ক্রেডিট' : 'Credit';
                     badgeClass = 'badge-approved';

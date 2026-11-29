@@ -1,5 +1,9 @@
 const db = require('../config/database');
 const notificationService = require('../services/notificationService');
+const {
+  computeServiceRequestFee,
+  generateNextRequestNumber,
+} = require('../utils/cardChequeHelper');
 
 /**
  * Submit a new service request
@@ -36,16 +40,76 @@ async function createRequest(req, res, next) {
 
     await client.query('BEGIN');
 
-    // Generate formatted request number: SBR-YYYY-0000X
-    const year = new Date().getFullYear();
-    const countRes = await client.query('SELECT COUNT(*) FROM service_requests');
-    const seq = parseInt(countRes.rows[0].count, 10) + 1;
-    const requestNumber = `SBR-${year}-${String(seq).padStart(5, '0')}`;
+    // Lock customer record to enforce operational status & atomic fee deduction
+    const custRes = await client.query(
+      `SELECT id, account_number, balance, kyc_status, account_operational_status, card_status
+       FROM customers
+       WHERE id = $1 FOR UPDATE`,
+      [customerId]
+    );
+    if (custRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Customer profile not found.' });
+    }
+    const customer = custRes.rows[0];
+
+    if (customer.account_operational_status === 'Closed') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        message: 'এই ব্যাংক অ্যাকাউন্টটি বন্ধ (Closed) রয়েছে। নতুন সার্ভিস আবেদন করার আগে অ্যাকাউন্ট পুনরায় চালু করুন।',
+      });
+    }
+
+    const { feeAmount, includesCard, includesCheque, requestedLeaves } = computeServiceRequestFee(
+      service.service_code,
+      req.body
+    );
+
+    if (service.service_code === 'CARD_ACTIVATE' && customer.card_status === 'Active') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'আপনার ডেবিট কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।',
+      });
+    }
+
+    let updatedBalance = parseFloat(customer.balance || 0);
+    if (feeAmount > 0) {
+      if (updatedBalance < feeAmount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          code: 'INSUFFICIENT_BALANCE',
+          required_fee: feeAmount,
+          available_balance: updatedBalance,
+          message: `অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${feeAmount.toFixed(2)} টাকা ফি প্রযোজ্য (বর্তমান ব্যালেন্স: ৳${updatedBalance.toFixed(2)})। অনুগ্রহ করে ডিপোজিট করে আবার চেষ্টা করুন।`,
+        });
+      }
+
+      const debitRes = await client.query(
+        `UPDATE customers
+         SET balance = balance - $1, updated_at = NOW()
+         WHERE id = $2
+         RETURNING balance`,
+        [feeAmount, customerId]
+      );
+      updatedBalance = parseFloat(debitRes.rows[0].balance);
+    }
+
+    const requestNumber = await generateNextRequestNumber(client);
+    const isInstantReviewService =
+      feeAmount > 0 ||
+      ['CARD_ACTIVATE', 'CARD_REPLACE', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_NEW', 'ACC_UPDATE'].includes(service.service_code);
+    const initialStatus = isInstantReviewService ? 'Pending Admin Review' : 'Submitted';
 
     // Insert request
     const insertQuery = `
-      INSERT INTO service_requests (request_number, customer_id, service_id, subject, details, status, submitted_at)
-      VALUES ($1, $2, $3, $4, $5, 'Submitted', CURRENT_TIMESTAMP)
+      INSERT INTO service_requests (
+        request_number, customer_id, service_id, subject, details, status,
+        fee_amount, requested_leaves, includes_card, includes_cheque, submitted_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP)
       RETURNING *
     `;
     const reqRes = await client.query(insertQuery, [
@@ -54,14 +118,48 @@ async function createRequest(req, res, next) {
       service_id,
       subject.trim(),
       details ? details.trim() : null,
+      initialStatus,
+      feeAmount,
+      requestedLeaves,
+      includesCard,
+      includesCheque,
     ]);
     const newRequest = reqRes.rows[0];
+
+    // Record fee debit transaction in ledger if fee charged
+    if (feeAmount > 0) {
+      let feeLabel = `${service.name} Fee`;
+      if (includesCard && includesCheque) {
+        feeLabel = `Card Replacement + Cheque Book Bundle Fee (${feeAmount} BDT)`;
+      } else if (includesCheque) {
+        feeLabel = `Cheque Book Fee (${requestedLeaves} leaves - ${feeAmount} BDT)`;
+      } else if (includesCard) {
+        feeLabel = `Lost/Damaged Card Replacement Fee (${feeAmount} BDT)`;
+      }
+
+      const txnNum = `TXN-FEE-${Date.now()}-${customerId}`;
+      await client.query(
+        `INSERT INTO real_transactions (
+           transaction_number, customer_id, account_number, type, amount,
+           counterparty_account, counterparty_name, reference, balance_after
+         )
+         VALUES ($1, $2, $3, 'Fee', $4, 'SMART_BANK_FEES', 'Smart Banking PLC Fee Desk', $5, $6)`,
+        [txnNum, customerId, customer.account_number, feeAmount, `${feeLabel} (${requestNumber})`, updatedBalance]
+      );
+    }
 
     // Record initial status in request_status_history
     await client.query(
       `INSERT INTO request_status_history (request_id, old_status, new_status, changed_by_user_id, remarks)
-       VALUES ($1, NULL, 'Submitted', $2, 'Customer created and submitted request form.')`,
-      [newRequest.id, req.user.id]
+       VALUES ($1, NULL, $2, $3, $4)`,
+      [
+        newRequest.id,
+        initialStatus,
+        req.user.id,
+        feeAmount > 0
+          ? `Customer submitted request. Service fee BDT ${feeAmount.toFixed(2)} deducted from account.`
+          : 'Customer created and submitted request form.',
+      ]
     );
 
     // Create in-app notification
@@ -69,7 +167,10 @@ async function createRequest(req, res, next) {
       userId: req.user.id,
       requestId: newRequest.id,
       title: 'Service Request Submitted',
-      message: `Your request (${requestNumber}) for "${service.name}" was submitted successfully. Please attach the required documents to expedite review.`,
+      message:
+        feeAmount > 0
+          ? `Your request (${requestNumber}) for "${service.name}" was submitted. Fee BDT ${feeAmount.toFixed(2)} deducted (New balance: BDT ${updatedBalance.toFixed(2)}).`
+          : `Your request (${requestNumber}) for "${service.name}" was submitted successfully. Please attach any supporting documents if required.`,
     });
 
     // Record audit log
@@ -79,7 +180,13 @@ async function createRequest(req, res, next) {
       [
         req.user.id,
         String(newRequest.id),
-        JSON.stringify({ request_number: requestNumber, service: service.service_code }),
+        JSON.stringify({
+          request_number: requestNumber,
+          service: service.service_code,
+          fee_charged: feeAmount,
+          includes_card: includesCard,
+          includes_cheque: includesCheque,
+        }),
         req.ip || '127.0.0.1',
       ]
     );
@@ -88,8 +195,13 @@ async function createRequest(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `Request ${requestNumber} created successfully!`,
+      message:
+        feeAmount > 0
+          ? `✅ আবেদন ${requestNumber} সফলভাবে জমা হয়েছে! সার্ভিস ফি ৳${feeAmount.toFixed(2)} অ্যাকাউন্ট থেকে কর্তন করা হয়েছে।`
+          : `Request ${requestNumber} created successfully!`,
       request: newRequest,
+      fee_charged: feeAmount,
+      new_balance: updatedBalance,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -170,6 +282,7 @@ async function getRequestById(req, res, next) {
       SELECT sr.*, s.name AS service_name, s.service_code, s.description AS service_description,
              u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
              c.customer_reference, c.account_number, c.address AS customer_address,
+             c.card_status, c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status,
              admin_u.full_name AS assigned_admin_name
       FROM service_requests sr
       JOIN services s ON s.id = sr.service_id
@@ -258,8 +371,8 @@ async function cancelRequest(req, res, next) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
 
-    // Cancellation business rule: only before final decision (Approved/Completed/Rejected)
-    if (['Approved', 'Rejected', 'Completed', 'Cancelled'].includes(existingReq.status)) {
+    // Cancellation business rule: only before final decision or physical issuance
+    if (['Approved', 'Ready for Pickup', 'Delivered', 'Rejected', 'Completed', 'Cancelled'].includes(existingReq.status)) {
       return res.status(400).json({
         success: false,
         message: `Cannot cancel a request that is already in '${existingReq.status}' status.`,
@@ -272,6 +385,31 @@ async function cancelRequest(req, res, next) {
       `UPDATE service_requests SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
       [requestId]
     );
+
+    const paidFee = parseFloat(existingReq.fee_amount || 0);
+    if (paidFee > 0) {
+      const refRes = await client.query(
+        `UPDATE customers SET balance = balance + $1, updated_at = NOW() WHERE id = $2 RETURNING account_number, balance`,
+        [paidFee, existingReq.customer_id]
+      );
+      if (refRes.rows.length > 0) {
+        await client.query(
+          `INSERT INTO real_transactions (
+             transaction_number, customer_id, account_number, type, amount,
+             counterparty_account, counterparty_name, reference, balance_after
+           )
+           VALUES ($1, $2, $3, 'Refund', $4, 'SMART_BANK_FEES', 'Smart Banking PLC Fee Refund', $5, $6)`,
+          [
+            `TXN-REF-${Date.now()}-${existingReq.customer_id}`,
+            existingReq.customer_id,
+            refRes.rows[0].account_number,
+            paidFee,
+            `Fee Refund on Request Cancellation (${existingReq.request_number})`,
+            parseFloat(refRes.rows[0].balance),
+          ]
+        );
+      }
+    }
 
     await client.query(
       `INSERT INTO request_status_history (request_id, old_status, new_status, changed_by_user_id, remarks)

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Banking Services Catalogue - Smart Banking Portal</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=3.8">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.1">
   <style>
     .service-card-grid {
       display: grid;
@@ -30,6 +30,7 @@
       justify-content: space-between;
       align-items: flex-start;
       margin-bottom: 12px;
+      gap: 8px;
     }
     .service-name {
       font-size: 1.15rem;
@@ -106,34 +107,24 @@
               </thead>
               <tbody>
                 <tr>
+                  <td><strong data-bn="নতুন অ্যাকাউন্ট স্টার্টার কিট" data-en="Starter Kit (New A/C)">নতুন অ্যাকাউন্ট স্টার্টার কিট</strong></td>
+                  <td data-bn="১০ পাতার চেকবই + ১টি ডেবিট কার্ড (বিনামূল্যে)" data-en="10-leaf Cheque Book + Debit Card (FREE)">১০ পাতার চেকবই + ১টি ডেবিট কার্ড (বিনামূল্যে)</td>
+                  <td data-bn="KYC অনুমোদনের পর শাখায় আসলে ও ডেলিভারির পর ইমেইলে জানানো হবে" data-en="Branch pickup & delivery emails sent automatically after KYC approval">KYC অনুমোদনের পর শাখায় আসলে ও ডেলিভারির পর ইমেইলে জানানো হবে</td>
+                </tr>
+                <tr>
+                  <td><strong data-bn="অতিরিক্ত চেকবই / হারানো কার্ড" data-en="Extra Cheque / Lost Card">অতিরিক্ত চেকবই / হারানো কার্ড</strong></td>
+                  <td data-bn="অতিরিক্ত চেকবই ৳৩৪৫ • হারানো কার্ড ৳৩৪৫ • একসাথে ৳৬৯০" data-en="Cheque Book 345 BDT • Card Replace 345 BDT • Both 690 BDT">অতিরিক্ত চেকবই ৳৩৪৫ • হারানো কার্ড ৳৩৪৫ • একসাথে ৳৬৯০</td>
+                  <td data-bn="আবেদনের সময় অ্যাকাউন্ট ব্যালেন্স থেকে ফি কর্তন হবে" data-en="Applicable fee is deducted from account balance upon submission">আবেদনের সময় অ্যাকাউন্ট ব্যালেন্স থেকে ফি কর্তন হবে</td>
+                </tr>
+                <tr>
+                  <td><strong data-bn="কার্ড অ্যাক্টিভেশন ও ব্লকিং" data-en="Card Control & Block">কার্ড অ্যাক্টিভেশন ও ব্লকিং</strong></td>
+                  <td data-bn="ড্যাশবোর্ড / প্রোফাইল থেকে সরাসরি Activate ও Block সুবিধা" data-en="Self-service Activate & instant Block in Portal">ড্যাশবোর্ড / প্রোফাইল থেকে সরাসরি Activate ও Block সুবিধা</td>
+                  <td data-bn="ব্লক করা কার্ড অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করতে হবে" data-en="Blocked cards require a Service Request comment for Officer reactivation">ব্লক করা কার্ড অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করতে হবে</td>
+                </tr>
+                <tr>
                   <td><strong data-bn="আবেদন যাচাই" data-en="Application Verification">আবেদন যাচাই</strong></td>
                   <td data-bn="ব্যাংক অফিসার যাচাই ও স্বয়ংক্রিয় এআই স্ক্যান" data-en="Bank Officer Verification & Automated AI Scan">ব্যাংক অফিসার যাচাই ও স্বয়ংক্রিয় এআই স্ক্যান</td>
                   <td data-bn="ডকুমেন্টের স্পষ্টতা যাচাই শেষে ব্যাংক কর্মকর্তা দ্বারা চূড়ান্ত অনুমোদন" data-en="Final approval issued by bank officer following document legibility review">ডকুমেন্টের স্পষ্টতা যাচাই শেষে ব্যাংক কর্মকর্তা দ্বারা চূড়ান্ত অনুমোদন</td>
-                </tr>
-                <tr>
-                  <td><strong data-bn="পরিচয় যাচাই" data-en="Identity Verification">পরিচয় যাচাই</strong></td>
-                  <td data-bn="এনআইডি স্মার্ট কার্ড / বায়োমেট্রিক কেওয়াইসি" data-en="NID Smart Card / Biometric KYC">এনআইডি স্মার্ট কার্ড / বায়োমেট্রিক কেওয়াইসি</td>
-                  <td data-bn="সরকারি স্মার্ট এনআইডি, পাসপোর্ট বা বৈধ জন্মনিবন্ধন প্রযোজ্য" data-en="Official Smart NID, Passport, or valid Birth Registration applicable">সরকারি স্মার্ট এনআইডি, পাসপোর্ট বা বৈধ জন্মনিবন্ধন প্রযোজ্য</td>
-                </tr>
-                <tr>
-                  <td><strong data-bn="আবেদন স্ট্যাটাস" data-en="Application Status">আবেদন স্ট্যাটাস</strong></td>
-                  <td><span class="badge badge-warning" data-bn="Pending" data-en="Pending">Pending</span> <span class="badge badge-success" data-bn="Approved" data-en="Approved">Approved</span> <span class="badge badge-danger" data-bn="Rejected" data-en="Rejected">Rejected</span></td>
-                  <td data-bn="আবেদনের প্রতিটি ধাপ ড্যাশবোর্ড থেকে রিয়েল-টাইমে ট্র্যাক করা যায়" data-en="Every stage of your request can be tracked in real-time from your dashboard">আবেদনের প্রতিটি ধাপ ড্যাশবোর্ড থেকে রিয়েল-টাইমে ট্র্যাক করা যায়</td>
-                </tr>
-                <tr>
-                  <td><strong data-bn="সার্ভিস ফি" data-en="Service Charges">সার্ভিস ফি</strong></td>
-                  <td data-bn="ব্যাংকের শিডিউল অফ চার্জেস অনুযায়ী" data-en="As per Bank's Schedule of Charges">ব্যাংকের শিডিউল অফ চার্জেস অনুযায়ী</td>
-                  <td data-bn="অ্যাকাউন্টের ধরন ও কার্ডের ক্যাটাগরি ভেদে নির্ধারিত ফি কার্যকর" data-en="Applicable charges apply according to account type and card category">অ্যাকাউন্টের ধরন ও কার্ডের ক্যাটাগরি ভেদে নির্ধারিত ফি কার্যকর</td>
-                </tr>
-                <tr>
-                  <td><strong data-bn="আবেদন ট্র্যাকিং" data-en="Request Tracking">আবেদন ট্র্যাকিং</strong></td>
-                  <td data-bn="ইউনিক অ্যাপ্লিকেশন আইডি (যেমন: SBR-2026-00001)" data-en="Unique Application ID (e.g., SBR-2026-00001)">ইউনিক অ্যাপ্লিকেশন আইডি (যেমন: <code>SBR-2026-00001</code>)</td>
-                  <td data-bn="আবেদন সাবমিট করলেই ইউনিক ট্র্যাকিং নম্বর পাওয়া যাবে" data-en="A unique tracking reference is automatically assigned upon submission">আবেদন সাবমিট করলেই ইউনিক ট্র্যাকিং নম্বর পাওয়া যাবে</td>
-                </tr>
-                <tr>
-                  <td><strong data-bn="অভিযোগ প্রতিকার" data-en="Grievance Redressal">অভিযোগ প্রতিকার</strong></td>
-                  <td data-bn="২৪/৭ অভিযোগ দাখিল ও সমাধান ডেস্ক" data-en="24/7 Complaint Submission & Resolution Desk">২৪/৭ অভিযোগ দাখিল ও সমাধান ডেস্ক</td>
-                  <td data-bn="যেকোনো সমস্যা বা বিরোধ ২৪ থেকে ৪৮ ঘণ্টার মধ্যে সমাধান করা হয়" data-en="Any issue or dispute is systematically resolved within 24 to 48 hours">যেকোনো সমস্যা বা বিরোধ ২৪ থেকে ৪৮ ঘণ্টার মধ্যে সমাধান করা হয়</td>
                 </tr>
               </tbody>
             </table>
@@ -141,15 +132,14 @@
 
           <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:0.8rem; color:var(--text-muted); padding-top:6px; border-top:1px dashed #e2e8f0;">
             <span data-bn="🌐 <strong>অফিসিয়াল পোর্টাল:</strong> Smart Banking PLC" data-en="🌐 <strong>Official Portal:</strong> Smart Banking PLC">🌐 <strong>অফিসিয়াল পোর্টাল:</strong> Smart Banking PLC</span>
-            <span data-bn="📱 <strong>ডিজিটাল সেবা:</strong> MySmartBank App" data-en="📱 <strong>Digital App:</strong> MySmartBank App">📱 <strong>ডিজিটাল সেবা:</strong> MySmartBank App</span>
             <span data-bn="✉️ <strong>ইমেইল:</strong> contactcenter@smartbank.com.bd" data-en="✉️ <strong>Email:</strong> contactcenter@smartbank.com.bd">✉️ <strong>ইমেইল:</strong> contactcenter@smartbank.com.bd</span>
             <span data-bn="📞 <strong>বিদেশ থেকে:</strong> +88 09610016218" data-en="📞 <strong>From Overseas:</strong> +88 09610016218">📞 <strong>বিদেশ থেকে:</strong> +88 09610016218</span>
           </div>
         </div>
 
         <div style="margin-bottom: 16px;">
-          <h2 style="font-size:1.15rem; font-weight:700; color:var(--navy); margin-bottom:4px;" data-bn="🏦 উপলব্ধ ডিজিটাল ব্যাংকিং সেবাসমূহ (10 Digital Services)" data-en="🏦 Available Digital Banking Services (10 Digital Services)">
-            🏦 উপলব্ধ ডিজিটাল ব্যাংকিং সেবাসমূহ (10 Digital Services)
+          <h2 style="font-size:1.15rem; font-weight:700; color:var(--navy); margin-bottom:4px;" data-bn="🏦 উপলব্ধ ডিজিটাল ব্যাংকিং সেবাসমূহ" data-en="🏦 Available Digital Banking Services">
+            🏦 উপলব্ধ ডিজিটাল ব্যাংকিং সেবাসমূহ
           </h2>
           <p style="color:var(--text-muted); font-size: 0.9rem;" data-bn="নিচের যেকোনো সেবা বেছে নিয়ে সরাসরি অনলাইনে আবেদন করুন এবং প্রয়োজনীয় ডকুমেন্টস সাবমিট করুন।" data-en="Select any service below to apply online directly and submit necessary documentation.">
             নিচের যেকোনো সেবা বেছে নিয়ে সরাসরি অনলাইনে আবেদন করুন এবং প্রয়োজনীয় ডকুমেন্টস সাবমিট করুন।
@@ -165,9 +155,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('services');
@@ -179,22 +169,30 @@
         const services = res.services || [];
         const container = document.getElementById('servicesGrid');
 
-        container.innerHTML = services.map(s => `
-          <div class="service-box">
-            <div class="service-header">
-              <span class="service-cat">${s.category || 'Banking'}</span>
-              <span style="font-size:0.78rem; color:var(--text-light);">${isBn ? 'কোড' : 'Code'}: ${s.service_code}</span>
+        container.innerHTML = services.map(s => {
+          let feeBadge = '';
+          if (s.service_code === 'CHEQUE_BOOK' || s.service_code === 'CARD_REPLACE') {
+            feeBadge = `<span style="background:#fef3c7; color:#b45309; padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;">💰 ${isBn ? 'ফি: ৳৩৪৫' : 'Fee: BDT 345'}</span>`;
+          } else if (s.service_code === 'CARD_AND_CHEQUE') {
+            feeBadge = `<span style="background:#ede9fe; color:#6d28d9; padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;">💰 ${isBn ? 'বান্ডেল: ৳৬৯০' : 'Bundle: BDT 690'}</span>`;
+          }
+          return `
+            <div class="service-box">
+              <div class="service-header">
+                <span class="service-cat">${s.category || 'Banking'}</span>
+                ${feeBadge || `<span style="font-size:0.78rem; color:var(--text-light);">${isBn ? 'কোড' : 'Code'}: ${s.service_code}</span>`}
+              </div>
+              <h3 class="service-name">${s.name}</h3>
+              <p class="service-desc">${s.description}</p>
+              <div class="service-meta">
+                ⏱ ${isBn ? 'কার্যকর সময়:' : 'Standard Turnaround:'} <strong>${s.processing_time_days} ${isBn ? 'কর্মদিবস' : 'business days'}</strong>
+              </div>
+              <a href="/customer/service-request.html?serviceId=${s.id}" class="btn btn-primary btn-block">
+                ${isBn ? 'এই সেবার আবেদন করুন &rarr;' : 'Apply for this Service &rarr;'}
+              </a>
             </div>
-            <h3 class="service-name">${s.name}</h3>
-            <p class="service-desc">${s.description}</p>
-            <div class="service-meta">
-              ⏱ ${isBn ? 'কার্যকর সময়:' : 'Standard Turnaround:'} <strong>${s.processing_time_days} ${isBn ? 'কর্মদিবস' : 'business days'}</strong>
-            </div>
-            <a href="/customer/service-request.html?serviceId=${s.id}" class="btn btn-primary btn-block">
-              ${isBn ? 'এই সেবার আবেদন করুন &rarr;' : 'Apply for this Service &rarr;'}
-            </a>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       } catch (err) {
         console.error(err);
         window.showToast(isBn ? 'সেবা তালিকা লোড করা যায়নি।' : 'Failed to load services catalogue.', 'error');
@@ -205,4 +203,3 @@
   </script>
 </body>
 </html>
-

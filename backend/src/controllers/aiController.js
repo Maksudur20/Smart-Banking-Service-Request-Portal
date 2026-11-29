@@ -184,6 +184,9 @@ CORE OBJECTIVES & BEHAVIOR:
   * Smart Chalti (স্মার্ট চলতি): Working capital suite (CC-Hypo, OD, L/C, LTR, Time Loan, Work Order Financing, Bank Guarantee, and SOD against FDR/DPS up to 90%).
 - RETAIL BANKING & ACCOUNTS:
   * Smart Savings Account: Minimum initial deposit 500 BDT. Requires NID, 2 photos, nominee NID/photo, utility bill.
+  * Starter Cheque Book & Debit Card: Newly approved accounts automatically receive a FREE 10-leaf starter Cheque Book and Debit Card. Email notices are sent when ready at branch and when delivered.
+  * Card Portal Control: Customers can view their delivered card number and click "Activate Card" in Dashboard/Profile, or instantly "Block Card" if lost/compromised. Once Blocked, customers cannot self-activate — they must submit a Service Request ("Blocked Card Activation Request") with comment for Admin reactivation.
+  * Card & Cheque Book Fees: Additional Cheque Book fee = 345 BDT (300 + 15% VAT). Lost/Damaged Card Replacement fee = 345 BDT (auto-generates new card number). Combined Card Replacement + Cheque Book Bundle = 690 BDT (deducted from account balance at request submission).
   * Cash Withdrawal via Cheque: Requires valid cheque leaf, payee name, signature match.
   * Fund Transfer: P2P transfer between Smart Banking accounts with real-time balance update.
   * Account Closure: Requires application, NID, returning unused cheque book and debit card. Fee: Savings 200 BDT, Current 300 BDT + 15% VAT.
@@ -311,11 +314,14 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
       if (m.includes('বন্ধ') || m.includes('close') || m.includes('closure')) {
         return `অ্যাকাউন্ট ক্লোজিং ফি: সেভিংস অ্যাকাউন্ট বন্ধের জন্য ২০০ টাকা এবং কারেন্ট অ্যাকাউন্টের জন্য ৩০০ টাকা (সাথে ১৫% ভ্যাট প্রযোজ্য)। ডিপিএস বা এফডিআর নিষ্পত্তির জন্য কোনো ক্লোজিং ফি নেই।`;
       }
+      if ((m.includes('কার্ড') || m.includes('card')) && (m.includes('চেক') || m.includes('cheque'))) {
+        return `হারানো কার্ড রিপ্লেসমেন্ট ও নতুন চেকবই একসাথে নিতে মোট **৬৯০ টাকা** (৩৪৫ + ৩৪৫ টাকা, ভ্যাটসহ) ফি অ্যাকাউন্ট ব্যালেন্স থেকে কর্তন করা হয়।`;
+      }
       if (m.includes('কার্ড') || m.includes('card')) {
-        return `ডেবিট কার্ড রিপ্লেসমেন্ট ফি ব্যাংকের সর্বশেষ Schedule of Charges অনুযায়ী ৩০০ টাকা (+১৫% ভ্যাট)।`;
+        return `নতুন অ্যাকাউন্টের প্রথম ডেবিট কার্ড বিনামূল্যে দেওয়া হয়। কার্ড হারিয়ে গেলে রিপ্লেসমেন্ট ফি **৩৪৫ টাকা** (৩০০ টাকা + ১৫% ভ্যাট), যা আবেদনের সময় অ্যাকাউন্ট ব্যালেন্স থেকে কর্তন করা হয়।`;
       }
       if (m.includes('চেক') || m.includes('cheque')) {
-        return `চেকবইয়ের ফি পাতার সংখ্যার (২০, ৫০ বা ১০০ পাতা) ওপর ভিত্তি করে ব্যাংকের Schedule of Charges অনুযায়ী নির্ধারিত হয়।`;
+        return `নতুন অ্যাকাউন্ট খোলার সাথে **১০ পাতার স্টার্টার চেকবই** বিনামূল্যে দেওয়া হয়। পাতা শেষ হয়ে গেলে পরবর্তী প্রতিটি চেকবইয়ের জন্য **৩৪৫ টাকা** ফি (ভ্যাটসহ) অ্যাকাউন্ট থেকে কাটা হয়।`;
       }
     }
 
@@ -396,55 +402,30 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
     if ((m.includes('card') || m.includes('কার্ড')) && (m.includes('replacement') || m.includes('রিপ্লেসমেন্ট') || m.includes('service') || m.includes('সেবা') || m.includes('নতুন') || m.includes('new') || m.includes('debit') || m.includes('ডেবিট'))) {
       return `💳 **Smart Banking PLC — কার্ড সেবা ও রিপ্লেসমেন্ট নির্দেশিকা (Card Service & Replacement)**
 
-📄 **প্রয়োজনীয় কাগজপত্র:**
-1. Smart Banking Account Number।
-2. জাতীয় পরিচয়পত্র (NID)।
-3. পাসপোর্ট সাইজ ছবি।
-4. স্বাক্ষরসহ Debit Card Application Form।
-5. পুরোনো কার্ড (ক্ষতিগ্রস্ত বা নষ্ট হলে)।
-6. কার্ড রিপ্লেসমেন্টের ক্ষেত্রে ব্যাংক চাইলে অতিরিক্ত তথ্য বা আবেদনপত্র।
+🏦 **নতুন অ্যাকাউন্টের কার্ড:**
+- নতুন অ্যাকাউন্ট অনুমোদনের সাথে একটি **ডেবিট কার্ড** বিনামূল্যে ইস্যু করা হয়। কার্ড শাখায় প্রস্তুত হলে এবং ডেলিভারি হওয়ার পর ইমেইলে নোটিফিকেশন পাবেন।
+- ডেলিভারির পর আপনার **ড্যাশবোর্ড / প্রোফাইল** থেকে কার্ড নম্বর দেখে **Activate Card** বাটনে ক্লিক করে কার্ড চালু করতে পারবেন।
 
-🔄 **ধাপে ধাপে আবেদন প্রক্রিয়া:**
-1. Smart Banking-এর গ্রাহক হতে হবে এবং একটি সক্রিয় ব্যাংক অ্যাকাউন্ট থাকতে হবে।
-2. পোর্টালে **"New Service Request"** > **"Card Replacement Request"** নির্বাচন করুন (অথবা Debit Card Application Form সংগ্রহ করুন)।
-3. প্রয়োজনীয় তথ্য দিয়ে ফর্ম পূরণ করুন।
-4. ছবি ও প্রয়োজনীয় কাগজপত্র (NID ও স্বাক্ষর) আপলোড করুন।
-5. আবেদন সাবমিট করুন (অথবা নিকটস্থ Smart Banking শাখায় জমা দিন)।
-6. ব্যাংক কর্তৃপক্ষ আবেদন যাচাই করবে।
-7. অনুমোদনের পর নতুন কার্ড আপনার ঠিকানায় অথবা শাখায় পৌঁছে যাবে।
-8. **MySmartBank App** অথবা Contact Center-এর মাধ্যমে কার্ড অ্যাক্টিভেশন ও গোপন PIN সেট করুন।
+🔄 **কার্ড হারানো / রিপ্লেসমেন্ট (ফি: ৳৩৪৫):**
+1. প্রথমে ড্যাশবোর্ড থেকে কার্ডটি **Block Card** করুন।
+2. পোর্টালে **"New Service Request"** > **"Card Replacement Request"** নির্বাচন করুন (ফি **৩৪৫ টাকা**; চেকবইসহ একসাথে নিলে **৬৯০ টাকা** অ্যাকাউন্ট থেকে কর্তন হবে)।
+3. ব্যাংক অ্যাডমিন পুরোনো কার্ড বাতিল করে স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর তৈরি করবেন এবং শাখা সংগ্রহ ও ডেলিভারি ইমেইল পাঠাবেন।
 
-⏱️ **সম্ভাব্য সময়সীমা:**
-- ঢাকা শাখা: ৪ দিনের মধ্যে।
-- ঢাকার বাইরের মেট্রো শাখা: ৫ দিনের মধ্যে।
-- গ্রামীণ শাখা: ৬ দিনের মধ্যে।
-*(কার্ডের ধরন ও রিপ্লেসমেন্ট ফি ব্যাংকের Schedule of Charges অনুযায়ী প্রযোজ্য)*`;
+⏱️ **সম্ভাব্য সময়সীমা:** ঢাকা ৪ দিন, মেট্রো ৫ দিন, গ্রামীণ শাখা ৬ দিনের মধ্যে ডেলিভারি।`;
     }
 
     // ৩. চেকবই রিকোয়েস্ট (Cheque Book Request)
     if (m.includes('cheque') || m.includes('check') || m.includes('bohi') || m.includes('চেক') || m.includes('বই')) {
       return `📑 **Smart Banking PLC — চেকবই রিকোয়েস্ট নির্দেশিকা (Cheque Book Request)**
 
-📄 **প্রয়োজনীয় তথ্য ও কাগজপত্র:**
-1. Smart Banking Account Number।
-2. Account Holder-এর নাম।
-3. Cheque Requisition Slip / অনলাইন আবেদন।
-4. অ্যাকাউন্টধারীর স্বাক্ষর (Signature Specimen)।
-5. যোগাযোগের নিবন্ধিত মোবাইল নম্বর।
-6. প্রয়োজনীয় Cheque Leaves-এর সংখ্যা (২০, ৫০ বা ১০০ পাতা)।
+🏦 **প্রাথমিক (স্টার্টার) চেকবই:**
+- নতুন অ্যাকাউন্ট খুলে KYC অনুমোদিত হলে **১০ পাতার একটি স্টার্টার চেকবই** বিনামূল্যে প্রদান করা হয়।
+- চেকবই শাখায় আসলে এবং ডেলিভারি করার পর ইমেইলে মেসেজ পাঠানো হয়।
 
-🔄 **ধাপে ধাপে প্রক্রিয়া:**
-1. **MySmartBank App**-এ লগইন করুন অথবা আমাদের ওয়েব পোর্টালে যান।
-2. **"New Service Request"** > **"Cheque Book Request"** অপশন নির্বাচন করুন।
-3. অ্যাকাউন্ট নম্বর নির্বাচন করুন।
-4. প্রয়োজনীয় Cheque Leaves-এর সংখ্যা উল্লেখ করুন।
-5. আবেদন Submit করুন।
-6. ব্যাংক আবেদন ও স্বাক্ষর যাচাই করবে।
-7. অনুমোদনের পর চেকবই সংগ্রহ করুন।
-
-🌐 **আবেদনের মাধ্যম:** MySmartBank App, অনলাইন পোর্টাল অথবা সরাসরি ব্যাংক শাখা।
-⏱️ **সম্ভাব্য সময়:** ২–৪ দিন।
-💰 **ফি:** ব্যাংকের সর্বশেষ Schedule of Charges অনুযায়ী।`;
+🔄 **পাতা শেষ হলে অতিরিক্ত চেকবই আবেদন (ফি: ৳৩৪৫):**
+1. পোর্টালে **"New Service Request"** > **"Cheque Book Request"** নির্বাচন করুন (কার্ড রিপ্লেসমেন্টসহ একসাথে নিলে **"Card & Cheque Book Bundle"** — মোট **৬৯০ টাকা**)।
+2. আবেদনের সময় আপনার অ্যাকাউন্টে কমপক্ষে **৩৪৫ টাকা** (অথবা উভয়ের জন্য **৬৯০ টাকা**) থাকতে হবে — যা আবেদন জমার সাথে সাথে কর্তন হবে।
+3. ব্যাংক কর্মকর্তা যাচাই শেষে ব্রাঞ্চ পিকআপ ও ডেলিভারি ইমেইল পাঠাবেন।`;
     }
 
     // ৪. লোন আবেদন (Loan Application)
@@ -486,30 +467,20 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
 
     // ৫. কার্ড হারানো / ব্লক (Lost Card / Block Card)
     if (m.includes('block') || m.includes('lost') || m.includes('harie') || m.includes('churi') || m.includes('stolen') || m.includes('হারিয়ে') || m.includes('চুরি') || m.includes('ব্লক')) {
-      return `🚨 **Smart Banking PLC — কার্ড হারানো / জরুরি ব্লক নির্দেশিকা (Lost / Block Card)**
+      return `🚨 **Smart Banking PLC — কার্ড হারানো / ব্লক ও পুনরায় অ্যাক্টিভ নির্দেশিকা**
 
-⚠️ **জরুরি সেবা — যা প্রয়োজন হতে পারে:**
-1. Smart Banking Account Number।
-2. কার্ডধারীর নাম।
-3. নিবন্ধিত মোবাইল নম্বর।
-4. পরিচয় যাচাইয়ের জন্য প্রয়োজনীয় তথ্য।
+🔒 **তাৎক্ষণিক কার্ড ব্লক করার নিয়ম:**
+1. **Customer Dashboard** অথবা **My Profile > My Debit Card** সেকশনে গিয়ে সরাসরি **"Block Card"** বাটনে ক্লিক করুন।
 
-🔄 **ধাপে ধাপে তাৎক্ষণিক করণীয়:**
-1. কার্ড হারিয়ে বা চুরি হয়ে গেলে দ্রুত ব্যাংককে জানান।
-2. **MySmartBank App**-এ লগইন করুন।
-3. **Card Management** অপশনে যান।
-4. হারানো কার্ডটি নির্বাচন করুন।
-5. **Block Card** অপশন নির্বাচন করে কার্ডটি তাৎক্ষণিক ফ্রিজ করুন।
-6. প্রয়োজনীয় Verification সম্পন্ন করুন এবং কার্ড ব্লক নিশ্চিত করুন।
-7. নতুন কার্ড প্রয়োজন হলে **"New Service Request"** > **"Card Replacement Request"** করুন।
-8. কোনো অননুমোদিত লেনদেন হয়ে থাকলে দ্রুত পোর্টালে **"Complaints / Support"** অপশনে গিয়ে Complaint করুন।
+🔓 **ব্লক করা কার্ড পুনরায় অ্যাক্টিভ করতে চাইলে:**
+- নিরাপত্তার কারণে ব্লক হওয়া কার্ড গ্রাহক নিজে থেকে অ্যাক্টিভ করতে পারবেন না।
+- পোর্টালের **"New Service Request"** > **"Blocked Card Activation Request"** অপশনে গিয়ে কারণ উল্লেখ করে কমেন্ট করুন — ব্যাংক অ্যাডমিন যাচাই করে কার্ডটি পুনরায় অ্যাক্টিভ করে দেবেন।
 
-📞 **জরুরি যোগাযোগ — Smart Banking 24/7 Contact Center:**
-- **বাংলাদেশ থেকে কল:** 16218 (২৪/৭ কল সেন্টার)
-- **বিদেশ থেকে কল:** +88 09610016218
-- **ইমেইল:** contactcenter@smartbank.com.bd
+🔄 **কার্ড স্থায়ীভাবে হারিয়ে গেলে (নতুন কার্ড):**
+- **"Card Replacement Request"** আবেদন করুন (ফি **৩৪৫ টাকা**, অথবা চেকবইসহ একসাথে **৬৯০ টাকা**)।
+- ব্যাংক অফিসার স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর তৈরি করে ব্রাঞ্চ সংগ্রহ ও ডেলিভারি ইমেইল পাঠাবেন।
 
-🔒 **সতর্কতা:** কার্ড হারালে দেরি না করে ব্লক করুন। কাউকে কখনো আপনার PIN, CVV বা OTP জানাবেন না।`;
+📞 **২৪/৭ হেল্পলাইন:** **16218** (বিদেশ থেকে **+88 09610016218**) | ইমেইল: contactcenter@smartbank.com.bd`;
     }
 
     if (m.includes('nid') || m.includes('national id') || m.includes('document') || m.includes('file') || m.includes('upload') || m.includes('ডকুমেন্ট') || m.includes('কাগজ') || m.includes('আপলোড')) {
@@ -542,12 +513,11 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
   }
 
   if (m.includes('block') || m.includes('lost') || m.includes('harie') || m.includes('churi') || m.includes('stolen')) {
-    return `🚨 **Smart Banking PLC — Emergency Card Block Procedure:**
-1. Log in to the **MySmartBank App** > go to **Card Management** > select **Block Card** to freeze immediately.
-2. Call our 24/7 Contact Center at **16218** (or **+88 09610016218** from abroad).
-3. If unauthorized charges occurred, submit a dispute under **"Complaints / Support"**.
-4. Request a replacement from **"New Service Request"** > **"Card Replacement Request"**.
-*Never share your PIN, CVV, or OTP with anyone.*`;
+    return `🚨 **Smart Banking PLC — Emergency Card Block & Recovery:**
+1. Go to your **Dashboard** or **Profile > My Debit Card** and click **Block Card** immediately to freeze it.
+2. **Reactivate a Blocked Card:** Blocked cards cannot be self-activated. Submit **"New Service Request" > "Blocked Card Activation Request"** with a comment explaining the reason — a bank officer will verify and activate it for you.
+3. **Permanently Lost Card:** Submit **"Card Replacement Request"** (Fee: **BDT 345**, or **BDT 690** bundled with Cheque Book). Admin will auto-generate a new card number, send a Branch Ready email, and confirm Delivery so you can activate your new card in the portal.
+4. 24/7 Contact Center: **16218** (or **+88 09610016218**).`;
   }
 
   if (m.includes('close') || m.includes('closing') || m.includes('closure')) {
@@ -571,17 +541,15 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
 
   if (m.includes('card') || m.includes('debit') || m.includes('credit') || m.includes('replacement')) {
     return `💳 **Smart Banking PLC — Card Services & Replacement:**
-- **Requirements:** Smart Banking Account Number, NID copy, passport photo, signed application form.
-- **Delivery Timeline:** Dhaka (within 4 days), Outside Dhaka Metro (within 5 days), Rural branches (within 6 days).
-- **Activation:** Set PIN via MySmartBank App or Contact Center (**16218**).`;
+- **New Accounts:** A starter Debit Card is issued free upon KYC approval. Once Ready & Delivered via email, activate it from your **Customer Portal Dashboard / Profile**.
+- **Card Controls:** You can activate a delivered card or instantly block your card from the portal. If blocked, submit a **"Blocked Card Activation Request"** comment for Admin review.
+- **Lost Card Replacement:** Request via **"New Service Request" > "Card Replacement Request"** (**BDT 345** fee deducted from balance, or **BDT 690** bundled with a new Cheque Book). Admin generates a fresh card number and notifies you by email.`;
   }
 
   if (m.includes('cheque') || m.includes('check') || m.includes('bohi')) {
-    return `📑 **Smart Banking PLC — Cheque Book Request:**
-- Available in 20, 50, or 100 leaves.
-- Requires Account Number and Signature Specimen.
-- Apply via **MySmartBank App** or **"New Service Request"** > **"Cheque Book Request"**.
-- Turnaround time: 2–4 business days. Fee as per latest Schedule of Charges.`;
+    return `📑 **Smart Banking PLC — Cheque Book Lifecycle & Fee:**
+- **Starter Book:** New KYC-approved accounts receive a **10-leaf starter Cheque Book** free. Admin sends branch pickup email & delivery confirmation email.
+- **Additional Cheque Books:** Once finished, apply via **"New Service Request" > "Cheque Book Request"** — **BDT 345** fee is deducted from your balance (**BDT 690** if bundled with Card Replacement).`;
   }
 
   if (m.includes('loan') || m.includes('rin') || m.includes('emi') || m.includes('interest')) {

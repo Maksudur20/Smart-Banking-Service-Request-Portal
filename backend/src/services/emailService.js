@@ -215,9 +215,314 @@ async function sendDeliveryEmail(email, customerName, itemName, accountNumber) {
   return sendEmail({ to: email, subject, html, label: 'Delivery Notice' });
 }
 
+/**
+ * Send Card Ready for Pickup Email (branch pickup notification)
+ */
+async function sendCardReadyEmail(email, customerName, accountNumber, cardType = 'Debit Card') {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeType = escapeHtml(cardType);
+  const subject = `🃏 Smart Banking PLC — Your ${cardType} is Ready for Pickup`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #1e40af, #1d4ed8); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Issuance Notice</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          We are pleased to inform you that your <strong>${safeType}</strong> for account <code>${safeAcc}</code> has been prepared and is now <strong>ready for pickup</strong> at your nearest branch.
+        </p>
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #1d4ed8; font-size: 0.95rem;">📋 Pickup Instructions:</div>
+          <ul style="font-size: 0.88rem; color: #1e40af; margin: 8px 0 0 0; padding-left: 20px; line-height: 1.8;">
+            <li>Bring your original <strong>National ID (NID)</strong> card</li>
+            <li>Visit any <strong>Smart Banking PLC Branch</strong> near you</li>
+            <li>Mention your Account Number: <strong>${safeAcc}</strong></li>
+            <li>Collection hours: <strong>Sunday–Thursday, 10 AM – 4 PM</strong></li>
+          </ul>
+        </div>
+        <p style="color: #64748b; font-size: 0.85rem; line-height: 1.5;">
+          Please collect your card within <strong>30 days</strong>. If you have any questions, contact our helpline at <strong>16218</strong>.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD READY] 🃏 ${cardType} ready notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Ready' });
+}
+
+/**
+ * Send Cheque Book Ready for Pickup Email
+ */
+async function sendChequeBookReadyEmail(email, customerName, accountNumber, leaves = 10) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const subject = `📒 Smart Banking PLC — Your Cheque Book (${leaves} leaves) is Ready for Pickup`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Cheque Book Issuance Notice</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your <strong>Cheque Book (${leaves} leaves)</strong> for account <code>${safeAcc}</code> is now <strong>ready for pickup</strong> at your branch.
+        </p>
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #15803d; font-size: 0.95rem;">📋 Cheque Book Details:</div>
+          <div style="font-size: 0.88rem; color: #166534; margin-top: 6px; line-height: 1.8;">
+            Account Number: <strong>${safeAcc}</strong><br>
+            Number of Leaves: <strong>${leaves}</strong><br>
+            Status: <strong>Ready at Branch</strong>
+          </div>
+        </div>
+        <div style="background: #fefce8; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin: 16px 0;">
+          <div style="font-weight: 700; color: #92400e; font-size: 0.88rem;">⚠️ Pickup Requirements:</div>
+          <ul style="font-size: 0.85rem; color: #78350f; margin: 6px 0 0 0; padding-left: 18px; line-height: 1.8;">
+            <li>Original <strong>National ID (NID)</strong> mandatory</li>
+            <li>Collect within <strong>30 days</strong></li>
+            <li>Branch hours: Sun–Thu, 10 AM – 4 PM</li>
+          </ul>
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CHEQUE READY] 📒 Cheque Book (${leaves}L) notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Cheque Book Ready' });
+}
+
+/**
+ * Send Card Delivered / Collected Confirmation Email
+ */
+async function sendCardDeliveredEmail(email, customerName, maskedCardNumber, accountNumber, cardType = 'Debit Card') {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
+  const subject = `✅ Smart Banking PLC — Your ${cardType} Has Been Delivered`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #1e40af, #1d4ed8); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Delivery Confirmation</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Congratulations! Your <strong>${cardType}</strong> has been successfully collected/delivered. You can now log in to your <strong>Smart Banking Customer Portal</strong> to view your card number and click <strong>Activate Card</strong> before first use.
+        </p>
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #1d4ed8; font-size: 0.95rem;">🃏 Card Details:</div>
+          <div style="font-size: 0.88rem; color: #1e40af; margin-top: 6px; line-height: 1.8;">
+            Card Number: <strong>${safeCard}</strong><br>
+            Account Number: <strong>${safeAcc}</strong><br>
+            Delivery Status: <strong style="color: #15803d;">✅ Delivered (Ready to Activate in Portal)</strong>
+          </div>
+        </div>
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 18px; margin: 16px 0;">
+          <div style="font-weight: 700; color: #991b1b; font-size: 0.88rem;">🔐 Security Reminder:</div>
+          <ul style="font-size: 0.85rem; color: #7f1d1d; margin: 6px 0 0 0; padding-left: 18px; line-height: 1.8;">
+            <li>Activate your card anytime from the Customer Portal dashboard or profile</li>
+            <li>Never share your card PIN, CVV, or OTP with anyone</li>
+            <li>You can instantly block your card from the portal if lost or stolen</li>
+            <li>24/7 Helpline for card issues: <strong>16218</strong></li>
+          </ul>
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD DELIVERED] ✅ ${cardType} delivered notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Delivered' });
+}
+
+/**
+ * Send Card Activated Confirmation Email (by customer in portal or admin after block)
+ */
+async function sendCardActivatedEmail(email, customerName, maskedCardNumber, accountNumber, byAdmin = false) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
+  const subject = `🟢 Smart Banking PLC — Your Debit Card is Now Active`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #059669, #047857); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Activation Confirmed</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          ${byAdmin
+            ? 'Following your service request, a Smart Banking officer has verified and <strong>re-activated</strong> your Debit Card.'
+            : 'Your Debit Card has been successfully <strong>activated</strong> via your Customer Portal.'}
+          Your card is now ready for POS, ATM, and online payments.
+        </p>
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #15803d; font-size: 0.95rem;">🃏 Card Status:</div>
+          <div style="font-size: 0.88rem; color: #166534; margin-top: 6px; line-height: 1.8;">
+            Card Number: <strong>${safeCard}</strong><br>
+            Account Number: <strong>${safeAcc}</strong><br>
+            Status: <strong>🟢 Active</strong>
+          </div>
+        </div>
+        <p style="color: #64748b; font-size: 0.85rem; line-height: 1.5;">
+          If you did not authorize this activation or notice suspicious activity, immediately block your card in the portal or call <strong>16218</strong>.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD ACTIVATED] 🟢 Card activation notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Activated' });
+}
+
+/**
+ * Send Cheque Book Delivered / Collected Confirmation Email
+ */
+async function sendChequeBookDeliveredEmail(email, customerName, accountNumber, leaves = 10) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const subject = `✅ Smart Banking PLC — Your Cheque Book Has Been Collected`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Cheque Book Collection Confirmed</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your <strong>Cheque Book (${leaves} leaves)</strong> for account <code>${safeAcc}</code> has been successfully <strong>collected</strong>.
+        </p>
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #15803d; font-size: 0.95rem;">📒 Cheque Book Details:</div>
+          <div style="font-size: 0.88rem; color: #166534; margin-top: 6px; line-height: 1.8;">
+            Account Number: <strong>${safeAcc}</strong><br>
+            Leaves Issued: <strong>${leaves}</strong><br>
+            Status: <strong>Delivered ✅</strong>
+          </div>
+        </div>
+        <p style="color: #64748b; font-size: 0.85rem; line-height: 1.5;">
+          Please keep your cheque book in a secure place. For additional cheque books, you may submit a request via the Smart Banking portal (fee: BDT 345). Helpline: <strong>16218</strong>.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CHEQUE DELIVERED] ✅ Cheque Book (${leaves}L) delivered notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Cheque Book Delivered' });
+}
+
+/**
+ * Send Card Replacement Issued Email (new card after lost/damaged report)
+ */
+async function sendCardReplacedEmail(email, customerName, maskedNewCardNumber, accountNumber) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeCard = escapeHtml(maskedNewCardNumber || 'XXXX XXXX XXXX XXXX');
+  const subject = `🔄 Smart Banking PLC — Your Replacement Card is Ready`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #7c3aed, #6d28d9); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Replacement Notice</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your replacement card request has been processed. A new card has been issued and is <strong>ready for pickup</strong> at your branch.
+        </p>
+        <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #6d28d9; font-size: 0.95rem;">🃏 New Card Details:</div>
+          <div style="font-size: 0.88rem; color: #5b21b6; margin-top: 6px; line-height: 1.8;">
+            New Card Number: <strong>${safeCard}</strong><br>
+            Account Number: <strong>${safeAcc}</strong><br>
+            Status: <strong>Pending Pickup at Branch</strong>
+          </div>
+        </div>
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 18px; margin: 16px 0;">
+          <div style="font-weight: 700; color: #991b1b; font-size: 0.88rem;">⚠️ Important:</div>
+          <ul style="font-size: 0.85rem; color: #7f1d1d; margin: 6px 0 0 0; padding-left: 18px; line-height: 1.8;">
+            <li>Your <strong>old card has been permanently blocked</strong></li>
+            <li>Bring NID to collect your new card from any branch</li>
+            <li>Activate your new card via the customer portal after collection</li>
+          </ul>
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD REPLACED] 🔄 Replacement card notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Replaced' });
+}
+
+/**
+ * Send Card Security Alert (blocked by customer)
+ */
+async function sendCardBlockedAlert(email, customerName, maskedCardNumber, accountNumber) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
+  const subject = `🔒 Smart Banking PLC — Your Card Has Been Blocked`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #dc2626, #b91c1c); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Security Alert</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your card ending in <strong>${safeCard.slice(-9)}</strong> for account <code>${safeAcc}</code> has been <strong style="color:#dc2626;">blocked</strong> as per your request.
+        </p>
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #991b1b; font-size: 0.95rem;">🔒 Card Blocked:</div>
+          <div style="font-size: 0.88rem; color: #7f1d1d; margin-top: 6px; line-height: 1.8;">
+            Card: <strong>${safeCard}</strong><br>
+            Account: <strong>${safeAcc}</strong><br>
+            Status: <strong>Blocked</strong>
+          </div>
+        </div>
+        <p style="color: #64748b; font-size: 0.85rem; line-height: 1.5;">
+          If you did NOT request this block, contact us immediately at <strong>16218</strong>. To reactivate your card, submit a service request via the customer portal.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD BLOCKED] 🔒 Card block alert sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Blocked Alert' });
+}
+
 module.exports = {
   sendAdminLoginOTP,
   sendPasswordResetOTP,
   sendPasswordChangedNotice,
-  sendDeliveryEmail
+  sendDeliveryEmail,
+  sendCardReadyEmail,
+  sendChequeBookReadyEmail,
+  sendCardDeliveredEmail,
+  sendCardActivatedEmail,
+  sendChequeBookDeliveredEmail,
+  sendCardReplacedEmail,
+  sendCardBlockedAlert,
 };

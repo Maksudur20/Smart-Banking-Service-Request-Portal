@@ -58,9 +58,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('customers');
@@ -101,9 +101,14 @@
               <td><span class="badge ${badgeClass}">${c.kyc_status || 'Pending'}</span></td>
               <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(c.created_at).toLocaleDateString()}</td>
               <td>
-                <a href="/admin/admin-kyc.html?customerId=${custId}" class="table-action-btn ${c.kyc_status === 'Approved' ? 'secondary' : 'primary'}">
-                  ${c.kyc_status === 'Approved' ? (isBn ? 'কেওয়াইসি বিবরণ ↗' : 'View KYC ↗') : (isBn ? 'কেওয়াইসি রিভিউ &rarr;' : 'Review KYC &rarr;')}
-                </a>
+                <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
+                  <a href="/admin/admin-kyc.html?customerId=${custId}" class="table-action-btn ${c.kyc_status === 'Approved' ? 'secondary' : 'primary'}">
+                    ${c.kyc_status === 'Approved' ? (isBn ? 'কেওয়াইসি বিবরণ ↗' : 'View KYC ↗') : (isBn ? 'কেওয়াইসি রিভিউ &rarr;' : 'Review KYC &rarr;')}
+                  </a>
+                  <a href="/admin/admin-cards-cheques.html?search=${encodeURIComponent(c.account_number || c.customer_reference || '')}" class="table-action-btn secondary" style="font-size:0.74rem; padding:3px 8px;">
+                    🃏 ${isBn ? 'কার্ড ও চেকবই' : 'Card & Cheque'} (${c.card_status || 'N/A'} | ${c.cheque_book_leaves_remaining || 0}L)
+                  </a>
+                </div>
               </td>
             </tr>
           `;

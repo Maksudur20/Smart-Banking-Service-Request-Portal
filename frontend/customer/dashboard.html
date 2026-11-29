@@ -180,6 +180,9 @@
           </a>
         </div>
 
+        <!-- My Debit Card & Cheque Book Lifecycle Section -->
+        <div id="cardChequeDashboardSection"></div>
+
         <!-- Account Details Card & Real Transactions -->
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; margin-bottom:24px;">
           <!-- My Account Card -->
@@ -242,9 +245,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.9"></script>
-  <script src="/assets/js/auth.js?v=3.9"></script>
-  <script src="/assets/js/common.js?v=3.9"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('dashboard');
@@ -274,6 +277,9 @@
 
         const kycStat = currentCustomer.kyc_status || user.kyc_status || 'Pending';
         renderKYCBanner(kycStat, currentCustomer.kyc_rejection_reason || user.kyc_rejection_reason);
+        if (window.UI && typeof window.UI.mountCustomerCardAndChequeWidget === 'function') {
+          window.UI.mountCustomerCardAndChequeWidget('cardChequeDashboardSection', user, initDashboard);
+        }
         loadRecentTransactions();
         loadRecentRequests();
       } catch (err) {
@@ -371,7 +377,7 @@
 
         container.innerHTML = txList.slice(0, 5).map(tx => {
           const normType = String(tx.type || '').trim().toUpperCase();
-          const isCredit = tx.is_credit === true || tx.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+          const isCredit = tx.is_credit === true || tx.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
 
           // Build a clean, clear descriptive title and subtitle
           let title = tx.reference || tx.type;
@@ -397,6 +403,12 @@
           } else if (normType === 'WITHDRAWAL') {
             title = isBn ? 'নগদ উত্তোলন' : 'Cash Withdrawal';
             subtitle = tx.reference || (isBn ? 'চেকের মাধ্যমে উত্তোলন' : 'Cheque Withdrawal');
+          } else if (normType === 'FEE') {
+            title = isBn ? 'সার্ভিস চার্জ / ফি (ডেবিট)' : 'Banking Service Fee (Debit)';
+            subtitle = tx.reference || (isBn ? 'কার্ড/চেকবই সার্ভিস ফি' : 'Card / Cheque Book Service Fee');
+          } else if (normType === 'REFUND') {
+            title = isBn ? 'ফি রিফান্ড (ক্রেডিট)' : 'Service Fee Refund (Credit)';
+            subtitle = tx.reference || (isBn ? 'ফেরতকৃত সার্ভিস ফি' : 'Refunded Service Charge');
           }
 
           const amtStr = parseFloat(tx.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { uploadFileBuffer, deleteDocument } = require('../services/cloudinaryService');
+const { provisionStarterKit } = require('../utils/cardChequeHelper');
 
 /**
  * Get current customer's KYC details and documents
@@ -284,12 +285,11 @@ async function reviewKYCApplication(req, res, next) {
     let newOpStatus = customer.account_operational_status;
     let notificationTitle = '';
     let notificationMsg = '';
+    let starterKit = null;
 
     if (decision === 'APPROVE') {
       newKycStatus = 'Approved';
       newOpStatus = 'Active';
-      notificationTitle = 'KYC Verification Approved';
-      notificationMsg = `Congratulations ${customer.full_name}! Your KYC verification has been approved by bank administration. Outgoing fund transfers and full digital banking privileges are now activated on your account.`;
 
       // Update all documents to Approved
       await client.query(
@@ -321,6 +321,17 @@ async function reviewKYCApplication(req, res, next) {
       [newKycStatus, newOpStatus, decision === 'APPROVE' ? null : remarks, adminId || null, customerId]
     );
 
+    if (decision === 'APPROVE') {
+      starterKit = await provisionStarterKit({
+        client,
+        customerId,
+        userId: customer.user_id,
+        accountNumber: customer.account_number,
+      });
+      notificationTitle = 'KYC Approved — Account & Starter Kit Active';
+      notificationMsg = `Congratulations ${customer.full_name}! Your KYC verification has been approved and full banking privileges are active. Your starter Debit Card and 10-leaf Cheque Book (${starterKit ? starterKit.cheque_book_number : 'Queued'}) have been prepared for branch issuance — you will receive an email once ready for collection.`;
+    }
+
     // Create In-App Notification
     await client.query(
       `INSERT INTO notifications (user_id, title, message, channel)
@@ -346,7 +357,8 @@ async function reviewKYCApplication(req, res, next) {
       message: `KYC application marked as ${newKycStatus} successfully.`,
       new_status: newKycStatus,
       kyc_status: newKycStatus,
-      account_operational_status: newOpStatus
+      account_operational_status: newOpStatus,
+      starter_kit: starterKit,
     });
   } catch (err) {
     await client.query('ROLLBACK');

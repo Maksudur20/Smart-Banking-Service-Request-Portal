@@ -451,10 +451,12 @@ async function updateWithdrawalStatus(req, res, next) {
         });
       }
 
-      // Debit customer balance
+      // Debit customer balance and decrement remaining cheque leaves if tracked
       const debitRes = await client.query(
         `UPDATE customers 
-         SET balance = balance - $1, updated_at = NOW() 
+         SET balance = balance - $1,
+             cheque_book_leaves_remaining = GREATEST(0, COALESCE(cheque_book_leaves_remaining, 0) - 1),
+             updated_at = NOW() 
          WHERE id = $2 
          RETURNING balance`,
         [withdrawAmount, currentWithdrawal.customer_id]

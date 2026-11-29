@@ -86,10 +86,25 @@
                 </div>
 
                 <div style="background:#f8fafc; border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; margin-bottom:12px;">
-                  <strong style="color:var(--navy); font-size:0.88rem;">Banking Service:</strong> <span id="cService" style="font-weight:600;">...</span><br>
+                  <strong style="color:var(--navy); font-size:0.88rem;">Banking Service:</strong> <span id="cService" style="font-weight:600;">...</span>
+                  <span id="cFeeBadge" style="display:none; margin-left:8px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:999px; padding:2px 10px; font-size:0.75rem; font-weight:700;"></span><br>
                   <strong style="color:var(--navy); font-size:0.88rem;">Subject:</strong> <span id="cSubject">...</span><br>
                   <strong style="color:var(--navy); font-size:0.88rem;">Customer Comment / Details:</strong>
                   <div id="cDetails" style="color:#0f172a; white-space:pre-wrap; margin-top:4px; background:#fff; padding:10px; border:1px solid #e2e8f0; border-radius:6px; font-size:0.9rem;">...</div>
+                </div>
+
+                <!-- Live Card & Cheque Book Snapshot for Customer -->
+                <div id="cardChequeSnapshotBox" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; font-size:0.84rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                  <div>
+                    <div style="font-size:0.74rem; color:#1d4ed8; font-weight:700; text-transform:uppercase;">💳 Customer Debit Card</div>
+                    <div style="margin-top:4px;">Number: <strong id="snapCardNum" style="font-family:ui-monospace, monospace;">-</strong></div>
+                    <div>Status: <span id="snapCardStatus">-</span></div>
+                  </div>
+                  <div>
+                    <div style="font-size:0.74rem; color:#047857; font-weight:700; text-transform:uppercase;">📒 Customer Cheque Book</div>
+                    <div style="margin-top:4px;">Serial: <strong id="snapChequeNum" style="font-family:ui-monospace, monospace;">-</strong> (<strong id="snapChequeLeaves">0</strong> leaves left)</div>
+                    <div>Status: <span id="snapChequeStatus">-</span></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -190,12 +205,37 @@
                   <div class="form-hint">These remarks will be recorded in the audit log and sent to the customer.</div>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
+                <!-- Card & Cheque Book Operations Box (Conditionally Displayed) -->
+                <div id="cardChequeOpsBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-top:16px;">
+                  <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🃏 Card &amp; Cheque Book Lifecycle Actions</div>
+                  <div style="display:flex; flex-direction:column; gap:8px;">
+                    <button type="button" onclick="performCardChequeOp('issue-card')" id="btnIssueNewCard" class="btn btn-primary btn-sm" style="display:none; background:#7c3aed; border-color:#7c3aed; font-weight:700;">
+                      🔄 Issue New Card Number (Auto-Change)
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('card-ready-email')" id="btnCardReadyEmail" class="btn btn-secondary btn-sm" style="display:none; border-color:#2563eb; color:#1d4ed8; font-weight:700;">
+                      📧 Notify: Card Ready at Branch
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('card-deliver')" id="btnCardDeliver" class="btn btn-primary btn-sm" style="display:none; background:#0284c7; border-color:#0284c7; font-weight:700;">
+                      📦 Mark Card Delivered (Send Email)
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('cheque-ready-email')" id="btnChequeReadyEmail" class="btn btn-secondary btn-sm" style="display:none; border-color:#059669; color:#047857; font-weight:700;">
+                      📧 Notify: Cheque Book Ready at Branch
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('cheque-deliver')" id="btnChequeDeliver" class="btn btn-primary btn-sm" style="display:none; background:#059669; border-color:#059669; font-weight:700;">
+                      📦 Mark Cheque Book Delivered (Send Email)
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('activate-card')" id="btnAdminActivateCard" class="btn btn-success btn-sm" style="display:none; font-weight:700;">
+                      🔓 Activate Customer Blocked Card
+                    </button>
+                  </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px;">
                   <button onclick="submitDecision('APPROVE')" id="btnApprove" class="btn btn-success btn-block">
                     ✅ Approve Application
                   </button>
                   <button onclick="submitDecision('DELIVER')" id="btnDeliver" class="btn btn-primary btn-block" style="background:#0284c7; border-color:#0284c7; display:none;">
-                    📦 Mark as Delivered (Send Delivery Email)
+                    📦 Mark Request Delivered (Send Delivery Email)
                   </button>
                   <button onclick="submitDecision('CORRECTION_REQUIRED')" id="btnCorrection" class="btn btn-warning btn-block">
                     ⚠️ Request Document Correction
@@ -212,9 +252,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.0"></script>
-  <script src="/assets/js/auth.js?v=4.0"></script>
-  <script src="/assets/js/common.js?v=4.0"></script>
+  <script src="/assets/js/api.js?v=4.1"></script>
+  <script src="/assets/js/auth.js?v=4.1"></script>
+  <script src="/assets/js/common.js?v=4.1"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -222,6 +262,7 @@
     const urlParams = new URLSearchParams(window.location.search);
     const requestId = urlParams.get('id');
     let originalCustomerSnapshot = {};
+    let currentRequestRecord = null;
 
     if (!requestId) {
       window.location.href = '/admin/admin-requests.html';
@@ -275,6 +316,7 @@
       try {
         const res = await window.api.get(`/api/admin/requests/${requestId}`);
         const r = res.request;
+        currentRequestRecord = r;
         const docs = res.documents || [];
         const history = res.statusHistory || [];
 
@@ -285,15 +327,59 @@
         document.getElementById('cAcc').innerText = r.account_number || 'N/A';
         document.getElementById('cPhone').innerText = r.customer_phone || 'N/A';
         document.getElementById('cService').innerText = r.service_name;
+
+        const feeBadge = document.getElementById('cFeeBadge');
+        if (feeBadge) {
+          const feeVal = parseFloat(r.fee_amount || 0);
+          if (feeVal > 0) {
+            feeBadge.innerText = `💰 Fee Deducted: BDT ${feeVal.toFixed(0)}`;
+            feeBadge.style.display = 'inline-block';
+          } else {
+            feeBadge.style.display = 'none';
+          }
+        }
+
         document.getElementById('cSubject').innerText = r.subject;
         document.getElementById('cDetails').innerText = r.details || 'None provided.';
 
+        // Populate live Card & Cheque Book snapshot
+        document.getElementById('snapCardNum').innerText = r.card_number_masked || 'Not Issued';
+        document.getElementById('snapCardStatus').innerHTML = window.UI.renderStatusBadge(r.card_status || 'Not Issued');
+        document.getElementById('snapChequeNum').innerText = r.cheque_book_number || '-';
+        document.getElementById('snapChequeLeaves').innerText = r.cheque_book_leaves_remaining || 0;
+        document.getElementById('snapChequeStatus').innerHTML = window.UI.renderStatusBadge(r.cheque_book_status || 'Not Issued');
+
         populateCustomerEditForm(r);
 
-        const isPhysical = ['CHEQUE_BOOK', 'CARD_NEW', 'CARD_REPLACE'].includes(r.service_code) || (r.service_name && (r.service_name.includes('Card') || r.service_name.includes('Cheque')));
+        const isCardSvc = Boolean(r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code));
+        const isChequeSvc = Boolean(r.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(r.service_code));
+        const isCardReplace = ['CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code) || Boolean(r.includes_card && parseFloat(r.fee_amount || 0) > 0);
+        const isActivateReq = r.service_code === 'CARD_ACTIVATE' || r.card_status === 'Blocked';
+        const isPhysical = isCardSvc || isChequeSvc || (r.service_name && (r.service_name.includes('Card') || r.service_name.includes('Cheque')));
+
+        const opsBox = document.getElementById('cardChequeOpsBox');
+        const btnIssue = document.getElementById('btnIssueNewCard');
+        const btnCardReady = document.getElementById('btnCardReadyEmail');
+        const btnCardDel = document.getElementById('btnCardDeliver');
+        const btnChqReady = document.getElementById('btnChequeReadyEmail');
+        const btnChqDel = document.getElementById('btnChequeDeliver');
+        const btnAct = document.getElementById('btnAdminActivateCard');
+
+        const isFinalBad = ['Rejected', 'Cancelled'].includes(r.status);
+        if (opsBox) {
+          const showAnyOp = !isFinalBad && (isCardSvc || isChequeSvc || isActivateReq);
+          opsBox.style.display = showAnyOp ? 'block' : 'none';
+          if (btnIssue) btnIssue.style.display = isCardReplace ? 'block' : 'none';
+          if (btnCardReady) btnCardReady.style.display = isCardSvc ? 'block' : 'none';
+          if (btnCardDel) btnCardDel.style.display = isCardSvc ? 'block' : 'none';
+          if (btnChqReady) btnChqReady.style.display = isChequeSvc ? 'block' : 'none';
+          if (btnChqDel) btnChqDel.style.display = isChequeSvc ? 'block' : 'none';
+          if (btnAct) btnAct.style.display = isActivateReq ? 'block' : 'none';
+        }
+
         const btnDeliver = document.getElementById('btnDeliver');
         if (btnDeliver) {
-          if (isPhysical && r.status !== 'Delivered' && r.status !== 'Rejected') {
+          if (isPhysical && !['Delivered', 'Rejected', 'Cancelled', 'Completed'].includes(r.status)) {
             btnDeliver.style.display = 'block';
           } else {
             btnDeliver.style.display = 'none';
@@ -505,6 +591,47 @@
         }, 800);
       } catch (err) {
         window.showToast(err.message || 'Failed to submit decision.', 'error');
+      }
+    }
+
+    async function performCardChequeOp(actionType) {
+      if (!currentRequestRecord) return;
+      const cid = currentRequestRecord.customer_id;
+      const leaves = parseInt(currentRequestRecord.requested_leaves, 10) || 10;
+      const remarks = document.getElementById('adminRemarks').value.trim();
+
+      let url = '';
+      let payload = { requestId: parseInt(requestId, 10), remarks };
+
+      if (actionType === 'issue-card') {
+        if (!confirm('Issue a brand new Debit Card number and permanently replace the old card?')) return;
+        url = `/api/admin/customers/${cid}/issue-card`;
+      } else if (actionType === 'card-ready-email') {
+        url = `/api/admin/customers/${cid}/card-ready-email`;
+      } else if (actionType === 'card-deliver') {
+        if (!confirm('Mark Debit Card as Delivered and send confirmation email?')) return;
+        url = `/api/admin/customers/${cid}/card-deliver`;
+      } else if (actionType === 'cheque-ready-email') {
+        url = `/api/admin/customers/${cid}/cheque-ready-email`;
+        payload.leaves = leaves;
+      } else if (actionType === 'cheque-deliver') {
+        if (!confirm(`Mark Cheque Book (${leaves} leaves) as Delivered and send confirmation email?`)) return;
+        url = `/api/admin/customers/${cid}/cheque-deliver`;
+        payload.leaves = leaves;
+      } else if (actionType === 'activate-card') {
+        if (!confirm('Verify and re-activate customer Debit Card?')) return;
+        url = `/api/admin/customers/${cid}/card-status`;
+        payload.status = 'Active';
+      } else {
+        return;
+      }
+
+      try {
+        const res = await window.api.post(url, payload);
+        window.showToast(res.message || 'Operation completed!', 'success');
+        await loadRequest();
+      } catch (err) {
+        window.showToast(err.message || 'Operation failed.', 'error');
       }
     }
 
