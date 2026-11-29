@@ -6,6 +6,9 @@
   <title>Other Bank Customer Demo Portal - Inter-Bank Clearing Network</title>
   <link rel="stylesheet" href="/assets/css/styles.css?v=4.3">
   <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
     body.ob-body {
       background: #f1f5f9;
       min-height: 100vh;
@@ -16,13 +19,18 @@
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
       padding: 16px 28px;
+      border-bottom: 3px solid #38bdf8;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+    }
+    .ob-topbar-inner {
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 14px;
-      border-bottom: 3px solid #38bdf8;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      gap: 16px;
     }
     .ob-brand-wrap {
       display: flex;
@@ -30,16 +38,17 @@
       gap: 14px;
     }
     .ob-brand-badge {
-      width: 44px;
-      height: 44px;
+      width: 48px;
+      height: 48px;
       border-radius: 12px;
       background: linear-gradient(135deg, #0ea5e9, #2563eb);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 1.25rem;
+      font-size: 1.35rem;
       box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+      flex-shrink: 0;
     }
     .ob-top-actions {
       display: flex;
@@ -48,35 +57,48 @@
       flex-wrap: wrap;
     }
     .ob-container {
-      max-width: 1280px;
-      margin: 24px auto;
-      padding: 0 20px 48px;
+      max-width: 1520px;
+      width: 100%;
+      margin: 26px auto;
+      padding: 0 28px 64px;
     }
     .ob-bank-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 1220px) {
+      .ob-bank-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .ob-bank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ob-container { padding: 0 16px 48px; }
+      .ob-topbar { padding: 14px 16px; }
     }
     .ob-bank-pill {
       background: #ffffff;
       border: 2px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 14px 16px;
+      border-radius: 14px;
+      padding: 16px 18px;
       cursor: pointer;
       transition: all 0.18s ease;
       text-align: left;
       position: relative;
       overflow: hidden;
+      min-height: 102px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
     .ob-bank-pill:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
     }
     .ob-bank-pill.active {
       border-color: var(--bank-color, #0284c7);
       background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.16);
     }
     .ob-bank-pill::before {
       content: '';
@@ -88,44 +110,61 @@
       background: var(--bank-color, #0284c7);
     }
     .ob-hero-card {
-      border-radius: 16px;
+      border-radius: 18px;
       color: #ffffff;
-      padding: 24px 28px;
-      margin-bottom: 22px;
+      padding: 28px 32px;
+      margin-bottom: 26px;
       display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 28px;
       align-items: center;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.15);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
     }
-    @media (max-width: 860px) {
-      .ob-hero-card { grid-template-columns: 1fr; }
-      .ob-main-grid { grid-template-columns: 1fr !important; }
-    }
-    .ob-main-grid {
+    .ob-workspace-grid {
       display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 22px;
-      align-items: start;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 1024px) {
+      .ob-hero-card { grid-template-columns: 1fr; padding: 22px; }
+      .ob-workspace-grid { grid-template-columns: 1fr; }
+    }
+    .ob-card-body {
+      padding: 24px 28px;
+    }
+    .ob-form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 680px) {
+      .ob-form-row-2 { grid-template-columns: 1fr; }
+    }
+    .ob-body .form-control {
+      min-height: 44px;
+      padding: 10px 14px;
+      font-size: 0.94rem;
     }
     .ob-tab-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 18px;
-      background: #f8fafc;
+      margin-bottom: 20px;
+      background: #f1f5f9;
       padding: 6px;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid #e2e8f0;
     }
     .ob-tab-btn {
       flex: 1;
-      min-width: 145px;
-      padding: 10px 12px;
+      min-width: 165px;
+      padding: 11px 16px;
       border: none;
-      border-radius: 8px;
+      border-radius: 9px;
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       cursor: pointer;
       background: transparent;
       color: #475569;
@@ -134,7 +173,7 @@
     .ob-tab-btn.active {
       background: #0f172a;
       color: #ffffff;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
     }
     .ob-quick-chip {
       display: inline-flex;
@@ -144,8 +183,8 @@
       color: #0369a1;
       border: 1px solid #bae6fd;
       border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 0.78rem;
+      padding: 6px 13px;
+      font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -156,9 +195,41 @@
       background: #f8fafc;
       border: 1px solid #cbd5e1;
       border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+    .ob-passbook-card {
+      border-radius: 14px;
+      padding: 20px 22px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+      margin-bottom: 18px;
+    }
+    .ob-channel-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      margin-bottom: 10px;
       font-size: 0.85rem;
+    }
+    .ob-table.data-table {
+      width: 100%;
+      min-width: 100%;
+    }
+    .ob-table.data-table td {
+      white-space: normal;
+      word-break: break-word;
+      vertical-align: top;
+      padding: 15px 18px;
+    }
+    .ob-table.data-table td.ob-nowrap {
+      white-space: nowrap;
     }
     .ob-modal-backdrop {
       position: fixed;
@@ -168,7 +239,7 @@
       align-items: center;
       justify-content: center;
       z-index: 9999;
-      padding: 16px;
+      padding: 20px;
     }
     .ob-modal-backdrop.open {
       display: flex;
@@ -176,28 +247,30 @@
     .ob-modal-card {
       background: #ffffff;
       border-radius: 16px;
-      max-width: 480px;
+      max-width: 640px;
       width: 100%;
-      padding: 24px;
+      padding: 28px 32px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
     }
   </style>
 </head>
 <body class="ob-body">
   <header class="ob-topbar">
-    <div class="ob-brand-wrap">
-      <div class="ob-brand-badge">🏛️</div>
-      <div>
-        <div style="font-weight:800; font-size:1.12rem;" data-bn="অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)" data-en="Other Bank Customer Demo Portal (BD Inter-Bank Network)">অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)</div>
-        <div style="font-size:0.8rem; color:#cbd5e1;" data-bn="NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন" data-en="Real-time NPSB / BEFTN / RTGS inter-bank clearing &amp; external bank account operations">NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন</div>
+    <div class="ob-topbar-inner">
+      <div class="ob-brand-wrap">
+        <div class="ob-brand-badge">🏛️</div>
+        <div>
+          <div style="font-weight:800; font-size:1.18rem;" data-bn="অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)" data-en="Other Bank Customer Demo Portal (BD Inter-Bank Network)">অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)</div>
+          <div style="font-size:0.84rem; color:#cbd5e1;" data-bn="NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন" data-en="Real-time NPSB / BEFTN / RTGS inter-bank clearing &amp; external bank account operations">NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন</div>
+        </div>
       </div>
-    </div>
-    <div class="ob-top-actions">
-      <button type="button" id="obLangBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.3); font-weight:700;">
-        🌐 বাংলা / English
-      </button>
-      <a href="/index.html" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#ffffff; border:1px solid rgba(255,255,255,0.28); text-decoration:none; font-weight:700;" data-bn="🏠 হোম" data-en="🏠 Home">🏠 হোম</a>
-      <a href="/customer/transfer.html" id="smartPortalLink" class="btn btn-primary btn-sm" style="text-decoration:none; font-weight:700;" data-bn="🏦 Smart Banking পোর্টাল" data-en="🏦 Smart Banking Portal">🏦 Smart Banking পোর্টাল</a>
+      <div class="ob-top-actions">
+        <button type="button" id="obLangBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.3); font-weight:700; padding:8px 14px;">
+          🌐 বাংলা / English
+        </button>
+        <a href="/index.html" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#ffffff; border:1px solid rgba(255,255,255,0.28); text-decoration:none; font-weight:700; padding:8px 14px;" data-bn="🏠 হোম" data-en="🏠 Home">🏠 হোম</a>
+        <a href="/customer/transfer.html" id="smartPortalLink" class="btn btn-primary btn-sm" style="text-decoration:none; font-weight:700; padding:8px 16px;" data-bn="🏦 Smart Banking পোর্টাল" data-en="🏦 Smart Banking Portal">🏦 Smart Banking পোর্টাল</a>
+      </div>
     </div>
   </header>
 
@@ -243,185 +316,238 @@
       </div>
     </section>
 
-    <!-- Main Operations + Statement Grid -->
-    <div class="ob-main-grid">
+    <!-- Main Operations Workspace + Digital Passbook Side Panel -->
+    <div class="ob-workspace-grid">
       <!-- Left: Banking Operations -->
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="card-header">
-          <h3 class="card-title" data-bn="২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা" data-en="2. Transactions &amp; Banking Operations">২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা</h3>
-          <p class="card-subtitle" data-bn="অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।" data-en="Send funds to Smart Banking PLC or other partner banks, deposit cash, or pay utility bills.">অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।</p>
+          <div>
+            <h3 class="card-title" data-bn="২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা" data-en="2. Transactions &amp; Banking Operations">২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা</h3>
+            <p class="card-subtitle" data-bn="অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।" data-en="Send funds to Smart Banking PLC or other partner banks, deposit cash, or pay utility bills.">অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।</p>
+          </div>
         </div>
 
-        <div class="ob-tab-row">
-          <button type="button" class="ob-tab-btn active" data-tab="to-smartbank" data-bn="🏦 Smart Bank-এ পাঠান" data-en="🏦 Send to Smart Bank">🏦 Smart Bank-এ পাঠান</button>
-          <button type="button" class="ob-tab-btn" data-tab="to-partner" data-bn="🌐 অন্য ব্যাংকে পাঠান" data-en="🌐 Send to Other Bank">🌐 অন্য ব্যাংকে পাঠান</button>
-          <button type="button" class="ob-tab-btn" data-tab="deposit-bill" data-bn="💵 জমা ও ইউটিলিটি বিল" data-en="💵 Cash In &amp; Bill Pay">💵 জমা ও ইউটিলিটি বিল</button>
-        </div>
-
-        <!-- Tab 1: Send to Smart Banking PLC -->
-        <form id="sendToSmartBankForm">
-          <div id="loggedInSmartHelper" style="display:none; margin-bottom:14px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem;">
-            <span style="color:#0369a1; font-weight:700;" data-bn="আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:" data-en="Your Signed-In Smart Banking A/C:">আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:</span>
-            <button type="button" id="fillMySmartAccountBtn" class="ob-quick-chip" style="margin-left:6px;"></button>
+        <div class="ob-card-body">
+          <div class="ob-tab-row">
+            <button type="button" class="ob-tab-btn active" data-tab="to-smartbank" data-bn="🏦 Smart Bank-এ পাঠান" data-en="🏦 Send to Smart Bank">🏦 Smart Bank-এ পাঠান</button>
+            <button type="button" class="ob-tab-btn" data-tab="to-partner" data-bn="🌐 অন্য ব্যাংকে পাঠান" data-en="🌐 Send to Other Bank">🌐 অন্য ব্যাংকে পাঠান</button>
+            <button type="button" class="ob-tab-btn" data-tab="deposit-bill" data-bn="💵 জমা ও ইউটিলিটি বিল" data-en="💵 Cash In &amp; Bill Pay">💵 জমা ও ইউটিলিটি বিল</button>
           </div>
 
-          <div class="form-group">
-            <label class="form-label required" data-bn="প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর" data-en="Recipient Smart Banking Account No.">প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর</label>
-            <div style="display:flex; gap:8px;">
-              <input type="text" id="sbTargetAccount" class="form-control" placeholder="e.g. SB-2026-XXXXXX" required>
-              <button type="button" id="verifySmartAccountBtn" class="btn btn-secondary btn-sm" style="white-space:nowrap; font-weight:700;" data-bn="🔍 যাচাই করুন" data-en="🔍 Verify">🔍 যাচাই করুন</button>
+          <!-- Tab 1: Send to Smart Banking PLC -->
+          <form id="sendToSmartBankForm">
+            <div id="loggedInSmartHelper" style="display:none; margin-bottom:16px; padding:12px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; font-size:0.85rem;">
+              <span style="color:#0369a1; font-weight:700;" data-bn="আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:" data-en="Your Signed-In Smart Banking A/C:">আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:</span>
+              <button type="button" id="fillMySmartAccountBtn" class="ob-quick-chip" style="margin-left:8px;"></button>
             </div>
-            <div id="sbLookupResult" style="margin-top:6px; font-size:0.82rem;"></div>
-          </div>
 
-          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
             <div class="form-group">
-              <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
-              <select id="sbChannel" class="form-control">
-                <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
-                <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
-                <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
-              </select>
+              <label class="form-label required" data-bn="প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর" data-en="Recipient Smart Banking Account No.">প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর</label>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <input type="text" id="sbTargetAccount" class="form-control" style="flex:1; min-width:220px;" placeholder="e.g. SB-2026-XXXXXX" required>
+                <button type="button" id="verifySmartAccountBtn" class="btn btn-secondary" style="white-space:nowrap; font-weight:700; min-height:44px; padding:0 18px;" data-bn="🔍 যাচাই করুন" data-en="🔍 Verify">🔍 যাচাই করুন</button>
+              </div>
+              <div id="sbLookupResult" style="margin-top:6px; font-size:0.85rem;"></div>
             </div>
-            <div class="form-group">
-              <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
-              <input type="number" id="sbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 5000" required>
-            </div>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
-            <input type="text" id="sbNote" class="form-control" maxlength="120" placeholder="e.g. Salary / Invoice / Family Support">
-          </div>
-
-          <div class="ob-summary-strip" id="sbFeeSummary">
-            Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
-          </div>
-
-          <button type="submit" id="sbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="🚀 Smart Banking PLC-তে ফান্ড পাঠান" data-en="🚀 Transfer to Smart Banking PLC">
-            🚀 Smart Banking PLC-তে ফান্ড পাঠান
-          </button>
-        </form>
-
-        <!-- Tab 2: Send to Another Partner Bank -->
-        <form id="sendToPartnerForm" style="display:none;">
-          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
-            <div class="form-group">
-              <label class="form-label required" data-bn="গন্তব্য ব্যাংক" data-en="Destination Bank">গন্তব্য ব্যাংক</label>
-              <select id="pbTargetBank" class="form-control" required></select>
-            </div>
-            <div class="form-group">
-              <label class="form-label" data-bn="ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)" data-en="Pick Existing Demo A/C (Optional)">ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)</label>
-              <select id="pbPresetAccount" class="form-control">
-                <option value="">-- Manual Account Entry --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
-            <div class="form-group">
-              <label class="form-label required" data-bn="প্রাপকের অ্যাকাউন্ট নম্বর" data-en="Destination Account No.">প্রাপকের অ্যাকাউন্ট নম্বর</label>
-              <input type="text" id="pbTargetAccount" class="form-control" placeholder="e.g. 1501204488001" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label required" data-bn="প্রাপকের নাম" data-en="Beneficiary Name">প্রাপকের নাম</label>
-              <input type="text" id="pbTargetHolder" class="form-control" placeholder="e.g. Mahmudul Hasan" required>
-            </div>
-          </div>
-
-          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
-            <div class="form-group">
-              <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
-              <select id="pbChannel" class="form-control">
-                <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
-                <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
-                <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
-              <input type="number" id="pbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 2500" required>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
-            <input type="text" id="pbNote" class="form-control" maxlength="120" placeholder="e.g. Vendor settlement">
-          </div>
-
-          <div class="ob-summary-strip" id="pbFeeSummary">
-            Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
-          </div>
-
-          <button type="submit" id="pbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন" data-en="🌐 Execute Inter-Bank Transfer">
-            🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন
-          </button>
-        </form>
-
-        <!-- Tab 3: Cash Deposit & Utility Bill Payment -->
-        <div id="depositBillSection" style="display:none;">
-          <form id="quickActionForm">
-            <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="ob-form-row-2">
               <div class="form-group">
-                <label class="form-label required" data-bn="কার্যক্রম" data-en="Operation Type">কার্যক্রম</label>
-                <select id="qaType" class="form-control">
-                  <option value="DEPOSIT">💵 Cash Deposit (Add Balance)</option>
-                  <option value="BILL_PAY">💡 Utility Bill / Merchant Pay</option>
+                <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
+                <select id="sbChannel" class="form-control">
+                  <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
+                  <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
+                  <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
                 </select>
               </div>
               <div class="form-group">
                 <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
-                <input type="number" id="qaAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 1500" required>
+                <input type="number" id="sbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 5000" required>
               </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label" data-bn="বিবরণ / বিল নম্বর" data-en="Description / Bill Reference">বিবরণ / বিল নম্বর</label>
-              <input type="text" id="qaNote" class="form-control" maxlength="120" placeholder="e.g. DESCO Electricity Bill / Branch Deposit">
+              <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
+              <input type="text" id="sbNote" class="form-control" maxlength="120" placeholder="e.g. Salary / Invoice / Family Support">
             </div>
 
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|1250|DESCO Electricity Bill">⚡ DESCO ৳1,250</button>
-              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|990|Titas Gas Monthly Bill">🔥 Titas Gas ৳990</button>
-              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|650|Dhaka WASA Water Bill">💧 WASA ৳650</button>
-              <button type="button" class="ob-quick-chip" data-qa-preset="DEPOSIT|10000|ATM / Branch Cash Deposit">💵 Cash In ৳10,000</button>
+            <div class="ob-summary-strip" id="sbFeeSummary">
+              Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
             </div>
 
-            <button type="submit" id="qaSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="✅ ব্যাংকিং লেনদেন সম্পন্ন করুন" data-en="✅ Complete Banking Operation">
-              ✅ ব্যাংকিং লেনদেন সম্পন্ন করুন
+            <button type="submit" id="sbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700; min-height:46px; font-size:0.96rem;" data-bn="🚀 Smart Banking PLC-তে ফান্ড পাঠান" data-en="🚀 Transfer to Smart Banking PLC">
+              🚀 Smart Banking PLC-তে ফান্ড পাঠান
             </button>
           </form>
+
+          <!-- Tab 2: Send to Another Partner Bank -->
+          <form id="sendToPartnerForm" style="display:none;">
+            <div class="ob-form-row-2">
+              <div class="form-group">
+                <label class="form-label required" data-bn="গন্তব্য ব্যাংক" data-en="Destination Bank">গন্তব্য ব্যাংক</label>
+                <select id="pbTargetBank" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" data-bn="ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)" data-en="Pick Existing Demo A/C (Optional)">ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)</label>
+                <select id="pbPresetAccount" class="form-control">
+                  <option value="">-- Manual Account Entry --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ob-form-row-2">
+              <div class="form-group">
+                <label class="form-label required" data-bn="প্রাপকের অ্যাকাউন্ট নম্বর" data-en="Destination Account No.">প্রাপকের অ্যাকাউন্ট নম্বর</label>
+                <input type="text" id="pbTargetAccount" class="form-control" placeholder="e.g. 1501204488001" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label required" data-bn="প্রাপকের নাম" data-en="Beneficiary Name">প্রাপকের নাম</label>
+                <input type="text" id="pbTargetHolder" class="form-control" placeholder="e.g. Mahmudul Hasan" required>
+              </div>
+            </div>
+
+            <div class="ob-form-row-2">
+              <div class="form-group">
+                <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
+                <select id="pbChannel" class="form-control">
+                  <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
+                  <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
+                  <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
+                <input type="number" id="pbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 2500" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
+              <input type="text" id="pbNote" class="form-control" maxlength="120" placeholder="e.g. Vendor settlement">
+            </div>
+
+            <div class="ob-summary-strip" id="pbFeeSummary">
+              Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
+            </div>
+
+            <button type="submit" id="pbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700; min-height:46px; font-size:0.96rem;" data-bn="🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন" data-en="🌐 Execute Inter-Bank Transfer">
+              🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন
+            </button>
+          </form>
+
+          <!-- Tab 3: Cash Deposit & Utility Bill Payment -->
+          <div id="depositBillSection" style="display:none;">
+            <form id="quickActionForm">
+              <div class="ob-form-row-2">
+                <div class="form-group">
+                  <label class="form-label required" data-bn="কার্যক্রম" data-en="Operation Type">কার্যক্রম</label>
+                  <select id="qaType" class="form-control">
+                    <option value="DEPOSIT">💵 Cash Deposit (Add Balance)</option>
+                    <option value="BILL_PAY">💡 Utility Bill / Merchant Pay</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
+                  <input type="number" id="qaAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 1500" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" data-bn="বিবরণ / বিল নম্বর" data-en="Description / Bill Reference">বিবরণ / বিল নম্বর</label>
+                <input type="text" id="qaNote" class="form-control" maxlength="120" placeholder="e.g. DESCO Electricity Bill / Branch Deposit">
+              </div>
+
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
+                <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|1250|DESCO Electricity Bill">⚡ DESCO ৳1,250</button>
+                <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|990|Titas Gas Monthly Bill">🔥 Titas Gas ৳990</button>
+                <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|650|Dhaka WASA Water Bill">💧 WASA ৳650</button>
+                <button type="button" class="ob-quick-chip" data-qa-preset="DEPOSIT|10000|ATM / Branch Cash Deposit">💵 Cash In ৳10,000</button>
+              </div>
+
+              <button type="submit" id="qaSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700; min-height:46px; font-size:0.96rem;" data-bn="✅ ব্যাংকিং লেনদেন সম্পন্ন করুন" data-en="✅ Complete Banking Operation">
+                ✅ ব্যাংকিং লেনদেন সম্পন্ন করুন
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 
-      <!-- Right: Account Statement & Clearing Ledger -->
-      <div class="card">
-        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <!-- Right: Active Account Passbook Summary & Clearing Channel Directory -->
+      <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+        <div class="card-header">
           <div>
-            <h3 class="card-title" data-bn="৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার" data-en="3. Live Account Statement &amp; Clearing Ledger">৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার</h3>
-            <p class="card-subtitle" id="statementSubtitle" data-bn="সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন" data-en="Credits and debits for the selected account">সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন</p>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" id="viewAccStmtBtn" class="btn btn-primary btn-sm" data-bn="অ্যাকাউন্ট স্টেটমেন্ট" data-en="Account Statement">অ্যাকাউন্ট স্টেটমেন্ট</button>
-            <button type="button" id="viewAllLedgerBtn" class="btn btn-secondary btn-sm" data-bn="সকল ক্লিয়ারিং" data-en="All Clearing">সকল ক্লিয়ারিং</button>
+            <h3 class="card-title" data-bn="অ্যাকাউন্ট প্রোফাইল ও নেটওয়ার্ক তথ্য" data-en="Account Summary &amp; Clearing Info">অ্যাকাউন্ট প্রোফাইল ও নেটওয়ার্ক তথ্য</h3>
+            <p class="card-subtitle" data-bn="অ্যাকাউন্ট নম্বর কপি করে Smart Bank থেকেও টেস্ট ট্রান্সফার করতে পারবেন" data-en="Copy this account number to test inward transfers from Smart Bank">অ্যাকাউন্ট নম্বর কপি করে Smart Bank থেকেও টেস্ট ট্রান্সফার করতে পারবেন</p>
           </div>
         </div>
+        <div class="ob-card-body" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="ob-passbook-card" id="sidePassbookCard">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span id="pbCardBankCode" style="background:rgba(255,255,255,0.18); padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:800;">DBBL</span>
+                <span id="pbCardType" style="font-size:0.78rem; opacity:0.88;">Savings Account</span>
+              </div>
+              <div id="pbCardHolder" style="font-size:1.12rem; font-weight:800; margin-bottom:4px;">—</div>
+              <div id="pbCardBranch" style="font-size:0.8rem; opacity:0.85; margin-bottom:14px;">—</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(255,255,255,0.12); padding:10px 14px; border-radius:10px;">
+                <div>
+                  <div style="font-size:0.7rem; opacity:0.8;" data-bn="অ্যাকাউন্ট নম্বর" data-en="Account Number">অ্যাকাউন্ট নম্বর</div>
+                  <div id="pbCardAccNo" style="font-family:ui-monospace, monospace; font-size:1.05rem; font-weight:800; letter-spacing:0.8px;">—</div>
+                </div>
+                <button type="button" id="copyExtAccBtn" class="btn btn-sm" style="background:#ffffff; color:#0f172a; font-weight:800; border:none;" data-bn="📋 কপি করুন" data-en="📋 Copy A/C">📋 কপি করুন</button>
+              </div>
+            </div>
 
-        <div class="table-container" style="max-height:510px; overflow-y:auto;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th data-bn="রেফারেন্স ও সময়" data-en="Ref &amp; Time">রেফারেন্স ও সময়</th>
-                <th data-bn="চ্যানেল" data-en="Channel">চ্যানেল</th>
-                <th data-bn="বিবরণ / পক্ষসমূহ" data-en="Details / Parties">বিবরণ / পক্ষসমূহ</th>
-                <th data-bn="পরিমাণ" data-en="Amount">পরিমাণ</th>
-              </tr>
-            </thead>
-            <tbody id="statementTableBody">
-              <tr><td colspan="4" class="text-center text-muted">Loading transactions...</td></tr>
-            </tbody>
-          </table>
+            <div style="font-weight:800; font-size:0.9rem; margin-bottom:10px; color:#0f172a;" data-bn="বাংলাদেশ ব্যাংক ইন্টার-ব্যাংক ক্লিয়ারিং চ্যানেল" data-en="BD Inter-Bank Clearing Channels">বাংলাদেশ ব্যাংক ইন্টার-ব্যাংক ক্লিয়ারিং চ্যানেল</div>
+            <div class="ob-channel-item">
+              <div><strong>NPSB</strong> <span style="color:#64748b;">(National Payment Switch)</span></div>
+              <span class="badge badge-approved">Instant • Fee ৳10</span>
+            </div>
+            <div class="ob-channel-item">
+              <div><strong>BEFTN</strong> <span style="color:#64748b;">(Electronic Funds Transfer)</span></div>
+              <span class="badge badge-submitted">Free • Fee ৳0</span>
+            </div>
+            <div class="ob-channel-item" style="margin-bottom:0;">
+              <div><strong>RTGS</strong> <span style="color:#64748b;">(Real Time Gross Settlement)</span></div>
+              <span class="badge badge-pending-admin">Priority • Fee ৳100</span>
+            </div>
+          </div>
+
+          <div style="margin-top:16px; padding:12px 14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; font-size:0.82rem; color:#1e40af; line-height:1.5;">
+            <strong data-bn="💡 উভয়মুখী ডেমো নির্দেশিকা:" data-en="💡 Bi-Directional Demo Guide:">💡 উভয়মুখী ডেমো নির্দেশিকা:</strong>
+            <span data-bn="এই পোর্টাল থেকে পাঠানো টাকা Smart Banking গ্রাহকের ব্যালেন্সে সরাসরি যুক্ত হয়, এবং Smart Banking-এর Fund Transfer পেজ থেকে পাঠানো টাকা এখানে রিয়েল-টাইম জমা হয়।" data-en="Funds sent here credit Smart Banking accounts immediately, and transfers from Smart Banking credit these partner accounts in real time.">এই পোর্টাল থেকে পাঠানো টাকা Smart Banking গ্রাহকের ব্যালেন্সে সরাসরি যুক্ত হয়, এবং Smart Banking-এর Fund Transfer পেজ থেকে পাঠানো টাকা এখানে রিয়েল-টাইম জমা হয়।</span>
+          </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Full-Width Account Statement & Clearing Ledger -->
+    <div class="card">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h3 class="card-title" data-bn="৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার" data-en="3. Live Account Statement &amp; Clearing Ledger">৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার</h3>
+          <p class="card-subtitle" id="statementSubtitle" data-bn="সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন" data-en="Credits and debits for the selected account">সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="viewAccStmtBtn" class="btn btn-primary btn-sm" style="padding:8px 16px;" data-bn="অ্যাকাউন্ট স্টেটমেন্ট" data-en="Account Statement">অ্যাকাউন্ট স্টেটমেন্ট</button>
+          <button type="button" id="viewAllLedgerBtn" class="btn btn-secondary btn-sm" style="padding:8px 16px;" data-bn="সকল ক্লিয়ারিং" data-en="All Clearing">সকল ক্লিয়ারিং</button>
+        </div>
+      </div>
+
+      <div class="table-container" style="max-height:540px; overflow-y:auto;">
+        <table class="data-table ob-table">
+          <thead>
+            <tr>
+              <th style="width:18%;" data-bn="রেফারেন্স ও সময়" data-en="Ref &amp; Time">রেফারেন্স ও সময়</th>
+              <th style="width:12%;" data-bn="চ্যানেল" data-en="Channel">চ্যানেল</th>
+              <th style="width:27%;" data-bn="প্রেরক (From)" data-en="Sender (From)">প্রেরক (From)</th>
+              <th style="width:27%;" data-bn="প্রাপক (To) ও নোট" data-en="Recipient (To) &amp; Note">প্রাপক (To) ও নোট</th>
+              <th style="width:16%; text-align:right;" data-bn="পরিমাণ ও ফি" data-en="Amount &amp; Fee">পরিমাণ ও ফি</th>
+            </tr>
+          </thead>
+          <tbody id="statementTableBody">
+            <tr><td colspan="5" class="text-center text-muted" style="padding:28px;">Loading transactions...</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </main>
@@ -442,7 +568,7 @@
           <label class="form-label required" data-bn="গ্রাহকের পূর্ণ নাম" data-en="Account Holder Full Name">গ্রাহকের পূর্ণ নাম</label>
           <input type="text" id="newAccHolder" class="form-control" placeholder="e.g. Tariqul Islam" required>
         </div>
-        <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="ob-form-row-2">
           <div class="form-group">
             <label class="form-label" data-bn="শাখার নাম" data-en="Branch Name">শাখার নাম</label>
             <input type="text" id="newAccBranch" class="form-control" value="Motijheel Principal Branch">
@@ -616,9 +742,12 @@
 
       const acc = getSelectedAccount();
       const hero = document.getElementById('activeBankHero');
+      const passbook = document.getElementById('sidePassbookCard');
 
       if (bank) {
-        hero.style.background = `linear-gradient(135deg, ${bank.theme_color || '#0284c7'} 0%, #0f172a 100%)`;
+        const bgGrad = `linear-gradient(135deg, ${bank.theme_color || '#0284c7'} 0%, #0f172a 100%)`;
+        hero.style.background = bgGrad;
+        if (passbook) passbook.style.background = bgGrad;
         document.getElementById('heroBankBadge').textContent = bank.bank_code;
         document.getElementById('heroBankName').textContent = bank.bank_name;
         document.getElementById('heroBankMeta').textContent = `Routing: ${bank.routing_number} | SWIFT: ${bank.swift_code || 'N/A'} | Channels: ${bank.supported_channels}`;
@@ -630,6 +759,13 @@
         document.getElementById('heroAccountDetails').textContent = isBn ? 'উপরে "+ নতুন ডেমো ব্যাংক অ্যাকাউন্ট খুলুন" বাটনে ক্লিক করুন।' : 'Click "+ Open New Demo Bank Account" above to create one.';
         document.getElementById('heroAccountBalance').textContent = formatBdt(0);
         document.getElementById('heroAccountStatus').textContent = 'Status: N/A';
+        if (document.getElementById('pbCardBankCode')) {
+          document.getElementById('pbCardBankCode').textContent = bank ? bank.bank_code : '—';
+          document.getElementById('pbCardType').textContent = '—';
+          document.getElementById('pbCardHolder').textContent = 'No account selected';
+          document.getElementById('pbCardBranch').textContent = '—';
+          document.getElementById('pbCardAccNo').textContent = '—';
+        }
         return;
       }
 
@@ -642,6 +778,13 @@
           `<strong>${esc(acc.account_holder_name)}</strong> • ${esc(acc.account_type)} • ${esc(acc.branch_name)}`;
         document.getElementById('heroAccountBalance').textContent = formatBdt(acc.balance);
         document.getElementById('heroAccountStatus').textContent = `A/C: ${acc.account_number} • Status: ${acc.status}`;
+        if (document.getElementById('pbCardBankCode')) {
+          document.getElementById('pbCardBankCode').textContent = `${acc.bank_code} • ${acc.bank_name}`;
+          document.getElementById('pbCardType').textContent = acc.account_type;
+          document.getElementById('pbCardHolder').textContent = acc.account_holder_name;
+          document.getElementById('pbCardBranch').textContent = `${acc.branch_name} • Routing: ${acc.routing_number || '—'}`;
+          document.getElementById('pbCardAccNo').textContent = acc.account_number;
+        }
       }
     }
 
@@ -653,9 +796,7 @@
 
       const subtitle = document.getElementById('statementSubtitle');
       if (portalState.ledgerMode === 'account' && acc) {
-        subtitle.textContent = isBn
-          ? `${acc.bank_name} — A/C ${acc.account_number} (${acc.account_holder_name})`
-          : `${acc.bank_name} — A/C ${acc.account_number} (${acc.account_holder_name})`;
+        subtitle.textContent = `${acc.bank_name} — A/C ${acc.account_number} (${acc.account_holder_name})`;
       } else {
         subtitle.textContent = isBn
           ? 'Smart Banking PLC ও সকল পার্টনার ব্যাংকের সাম্প্রতিক ক্লিয়ারিং লেনদেন'
@@ -663,7 +804,7 @@
       }
 
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted" style="padding:26px;">${isBn ? 'এই মুহূর্তে কোনো লেনদেন রেকর্ড নেই।' : 'No transactions recorded yet.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted" style="padding:28px;">${isBn ? 'এই মুহূর্তে কোনো লেনদেন রেকর্ড নেই।' : 'No transactions recorded yet.'}</td></tr>`;
         return;
       }
 
@@ -684,23 +825,27 @@
 
         return `
           <tr>
-            <td>
-              <div style="font-family:ui-monospace, monospace; font-size:0.76rem; font-weight:700; color:#0f172a;">${esc(tx.tx_ref)}</div>
-              <div style="font-size:0.72rem; color:#64748b;">${esc(dt)}</div>
+            <td class="ob-nowrap">
+              <div style="font-family:ui-monospace, monospace; font-size:0.8rem; font-weight:700; color:#0f172a;">${esc(tx.tx_ref)}</div>
+              <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">${esc(dt)}</div>
             </td>
-            <td>
-              <span class="badge ${tx.channel === 'NPSB' ? 'badge-approved' : tx.channel === 'RTGS' ? 'badge-pending-admin' : 'badge-submitted'}" style="font-size:0.72rem;">
+            <td class="ob-nowrap">
+              <span class="badge ${tx.channel === 'NPSB' ? 'badge-approved' : tx.channel === 'RTGS' ? 'badge-pending-admin' : 'badge-submitted'}" style="font-size:0.74rem;">
                 ${esc(tx.channel)}
               </span>
             </td>
-            <td style="font-size:0.8rem;">
-              <div><strong>From:</strong> ${esc(tx.from_holder_name)} <span style="color:#64748b;">(${esc(tx.from_bank_code)} • ${esc(tx.from_account_number)})</span></div>
-              <div><strong>To:</strong> ${esc(tx.to_holder_name)} <span style="color:#0284c7;">(${esc(tx.to_bank_code)} • ${esc(tx.to_account_number)})</span></div>
-              ${tx.note ? `<div style="color:#64748b; font-size:0.74rem; margin-top:2px;">Note: ${esc(tx.note)}</div>` : ''}
+            <td style="font-size:0.84rem;">
+              <div style="font-weight:700; color:#0f172a;">${esc(tx.from_holder_name)}</div>
+              <div style="font-size:0.78rem; color:#64748b;">${esc(tx.from_bank_name || tx.from_bank_code)} • <code>${esc(tx.from_account_number)}</code></div>
             </td>
-            <td style="text-align:right;">
-              <div style="font-weight:800; font-family:ui-monospace, monospace; color:${amountColor};">${sign}${formatBdt(amt)}</div>
-              ${fee > 0 ? `<div style="font-size:0.72rem; color:#64748b;">Fee: ${formatBdt(fee)}</div>` : ''}
+            <td style="font-size:0.84rem;">
+              <div style="font-weight:700; color:#0369a1;">${esc(tx.to_holder_name)}</div>
+              <div style="font-size:0.78rem; color:#64748b;">${esc(tx.to_bank_name || tx.to_bank_code)} • <code>${esc(tx.to_account_number)}</code></div>
+              ${tx.note ? `<div style="color:#475569; font-size:0.76rem; margin-top:4px; background:#f8fafc; padding:3px 8px; border-radius:6px; display:inline-block;">📝 ${esc(tx.note)}</div>` : ''}
+            </td>
+            <td class="ob-nowrap" style="text-align:right;">
+              <div style="font-weight:800; font-size:0.96rem; font-family:ui-monospace, monospace; color:${amountColor};">${sign}${formatBdt(amt)}</div>
+              ${fee > 0 ? `<div style="font-size:0.75rem; color:#64748b; margin-top:2px;">Fee: ${formatBdt(fee)}</div>` : ''}
             </td>
           </tr>
         `;
@@ -767,6 +912,17 @@
       });
 
       document.getElementById('refreshPortalBtn').addEventListener('click', () => loadPortalData(true));
+
+      document.getElementById('copyExtAccBtn').addEventListener('click', async () => {
+        const acc = getSelectedAccount();
+        if (!acc) return;
+        try {
+          await navigator.clipboard.writeText(acc.account_number);
+          window.showToast(`📋 Copied ${acc.bank_code} A/C: ${acc.account_number}`, 'success');
+        } catch (e) {
+          window.showToast(`A/C: ${acc.account_number}`, 'success');
+        }
+      });
 
       // Tab switcher
       document.querySelectorAll('.ob-tab-btn').forEach(btn => {
