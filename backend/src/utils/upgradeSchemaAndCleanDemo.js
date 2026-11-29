@@ -20,7 +20,7 @@ async function runUpgradeAndClean() {
         ADD COLUMN IF NOT EXISTS occupation VARCHAR(100) DEFAULT 'Salaried',
         ADD COLUMN IF NOT EXISTS monthly_income NUMERIC(14, 2) DEFAULT 0.00,
         ADD COLUMN IF NOT EXISTS source_of_funds VARCHAR(150) DEFAULT 'Salary',
-        ADD COLUMN IF NOT EXISTS account_type VARCHAR(100) DEFAULT 'Prime Savings Account',
+        ADD COLUMN IF NOT EXISTS account_type VARCHAR(100) DEFAULT 'Smart Savings Account',
         ADD COLUMN IF NOT EXISTS kyc_status VARCHAR(50) DEFAULT 'Pending',
         ADD COLUMN IF NOT EXISTS kyc_rejection_reason TEXT,
         ADD COLUMN IF NOT EXISTS kyc_reviewed_by_admin_id INTEGER REFERENCES admins(id) ON DELETE SET NULL,
@@ -151,15 +151,15 @@ async function runUpgradeAndClean() {
       console.log('Super Admin account exists and verified.');
     }
 
-    // Check services table - ensure Prime Bank product names
-    console.log('--- Step 6: Updating Services Catalogue with Prime Bank-aligned account types ---');
+    // Check services table - ensure Smart Banking PLC product names
+    console.log('--- Step 6: Updating Services Catalogue with Smart Banking PLC-aligned account types ---');
     await client.query(`
-      UPDATE services SET name = 'Prime Savings Account Opening', description = 'Standard high-yield savings account with debit card, digital banking and cheque facility.' WHERE service_code = 'ACC_OPEN';
+      UPDATE services SET name = 'Smart Savings Account Opening', description = 'Standard high-yield savings account with debit card, digital banking and cheque facility.' WHERE service_code = 'ACC_OPEN';
       INSERT INTO services (service_code, name, description, category, processing_time_days, is_active)
       VALUES 
-        ('PRIME_CURRENT', 'Prime Current Account Opening', 'Non-interest bearing checking account designed for business transactions, unlimited transfers and free cheque book.', 'Accounts', 2, TRUE),
-        ('PRIME_RETAIL', 'Prime Personal Retail Account', 'Tailored transactional checking account for resident Bangladeshi professionals and salaried individuals.', 'Accounts', 2, TRUE),
-        ('PRIME_50PLUS', 'Prime 50 & Plus Savings Account', 'Senior citizen priority savings account offering preferential interest rates, healthcare benefits and fee discounts.', 'Accounts', 2, TRUE)
+        ('SMART_CURRENT', 'Smart Current Account Opening', 'Non-interest bearing checking account designed for business transactions, unlimited transfers and free cheque book.', 'Accounts', 2, TRUE),
+        ('SMART_RETAIL', 'Smart Personal Retail Account', 'Tailored transactional checking account for resident Bangladeshi professionals and salaried individuals.', 'Accounts', 2, TRUE),
+        ('SMART_50PLUS', 'Smart 50 & Plus Savings Account', 'Senior citizen priority savings account offering preferential interest rates, healthcare benefits and fee discounts.', 'Accounts', 2, TRUE)
       ON CONFLICT (service_code) DO NOTHING;
     `);
     console.log('Services catalogue updated.');

@@ -161,8 +161,8 @@
           <div class="card-body" style="text-align:center; padding: 40px 24px;">
             <div style="font-size: 3rem; margin-bottom: 12px;">🏛️</div>
             <h2 style="color: #0f172a; font-weight: 800; margin-bottom: 8px;" data-bn="অ্যাকাউন্ট ক্লোজার সম্পন্ন" data-en="Account Officially Closed">অ্যাকাউন্ট ক্লোজার সম্পন্ন</h2>
-            <p style="color: #64748b; max-width: 600px; margin: 0 auto 24px; line-height: 1.6;" data-bn="আপনার অ্যাকাউন্টটি প্রাইম ব্যাংক পিএলসি এবং বাংলাদেশ ব্যাংকের নিয়ম অনুযায়ী স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। অবশিষ্ট ব্যালেন্স সম্পূর্ণ নিষ্পত্তি করা হয়েছে।" data-en="Your account has been permanently closed per banking regulations. Remaining balance has been fully settled.">
-              আপনার অ্যাকাউন্টটি প্রাইম ব্যাংক পিএলসি এবং বাংলাদেশ ব্যাংকের নিয়ম অনুযায়ী স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। অবশিষ্ট ব্যালেন্স সম্পূর্ণ নিষ্পত্তি করা হয়েছে।
+            <p style="color: #64748b; max-width: 600px; margin: 0 auto 24px; line-height: 1.6;" data-bn="আপনার অ্যাকাউন্টটি স্মার্ট ব্যাংকিং পিএলসি এবং বাংলাদেশ ব্যাংকের নিয়ম অনুযায়ী স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। অবশিষ্ট ব্যালেন্স সম্পূর্ণ নিষ্পত্তি করা হয়েছে।" data-en="Your account has been permanently closed per banking regulations. Remaining balance has been fully settled.">
+              আপনার অ্যাকাউন্টটি স্মার্ট ব্যাংকিং পিএলসি এবং বাংলাদেশ ব্যাংকের নিয়ম অনুযায়ী স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। অবশিষ্ট ব্যালেন্স সম্পূর্ণ নিষ্পত্তি করা হয়েছে।
             </p>
             <div style="display:inline-flex; gap:12px;">
               <button onclick="printClosureCertificate()" class="btn btn-primary" style="background:#059669; border-color:#059669;" data-bn="🖨️ ক্লোজার কনফার্মেশন প্রিন্ট / ডাউনলোড" data-en="🖨️ Print / Download Confirmation">
@@ -177,7 +177,7 @@
           <div class="card-header">
             <div>
               <h3 class="card-title" data-bn="অ্যাকাউন্ট বন্ধ করার আবেদনপত্র" data-en="Account Closure Application Form">অ্যাকাউন্ট বন্ধ করার আবেদনপত্র</h3>
-              <p class="card-subtitle" data-bn="প্রাইম ব্যাংক নীতি অনুযায়ী সকল তথ্য পূরণ করুন এবং প্রয়োজনীয় কাগজপত্র আপলোড করুন" data-en="Complete all details and upload required verification documents as per bank policy">প্রাইম ব্যাংক নীতি অনুযায়ী সকল তথ্য পূরণ করুন এবং প্রয়োজনীয় কাগজপত্র আপলোড করুন</p>
+              <p class="card-subtitle" data-bn="স্মার্ট ব্যাংকিং পিএলসি নীতি অনুযায়ী সকল তথ্য পূরণ করুন এবং প্রয়োজনীয় কাগজপত্র আপলোড করুন" data-en="Complete all details and upload required verification documents as per bank policy">স্মার্ট ব্যাংকিং পিএলসি নীতি অনুযায়ী সকল তথ্য পূরণ করুন এবং প্রয়োজনীয় কাগজপত্র আপলোড করুন</p>
             </div>
           </div>
           <div class="card-body">
@@ -215,7 +215,7 @@
                 <input type="text" id="settlementDetails" class="form-control" placeholder="ব্যাংকের নাম, শাখা, অ্যাকাউন্ট নম্বর এবং অ্যাকাউন্ট হোল্ডারের নাম" data-bn="ব্যাংকের নাম, শাখা, অ্যাকাউন্ট নম্বর এবং অ্যাকাউন্ট হোল্ডারের নাম" data-en="Bank name, branch, account number, and holder name">
               </div>
 
-              <!-- Required Documents Upload Section (As per Prime Bank Policy) -->
+              <!-- Required Documents Upload Section (As per Smart Banking PLC Policy) -->
               <h4 style="font-size:0.95rem; font-weight:700; color:#0f172a; margin: 24px 0 12px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;" data-bn="📎 প্রয়োজনীয় নথিপত্র ও প্রমাণাদি আপলোড" data-en="📎 Upload Required Supporting Documents">
                 📎 প্রয়োজনীয় নথিপত্র ও প্রমাণাদি আপলোড
               </h4>
@@ -335,7 +335,7 @@
         const user = window.Auth.getUser() || {};
         document.getElementById('accHolderName').innerText = user.full_name || 'গ্রাহক';
         document.getElementById('accNumberDisplay').innerText = currentCustomer.account_number || '-';
-        document.getElementById('accTypeDisplay').innerText = user.account_type || 'Prime Savings Account';
+        document.getElementById('accTypeDisplay').innerText = user.account_type || 'Smart Savings Account';
         document.getElementById('accBalanceDisplay').innerText = `${parseFloat(currentCustomer.balance || 0).toFixed(2)} BDT`;
 
         const statusBadge = document.getElementById('accountStatusBadge');

@@ -191,7 +191,7 @@
             <div class="card-body">
               <div style="margin-bottom:16px;">
                 <div style="font-size:0.8rem; color:#64748b;" data-bn="অ্যাকাউন্টের ধরন:" data-en="Account Type:">অ্যাকাউন্টের ধরন:</div>
-                <div style="font-size:1.1rem; font-weight:700; color:#0f172a;" id="displayAccountType">Prime Savings Account</div>
+                <div style="font-size:1.1rem; font-weight:700; color:#0f172a;" id="displayAccountType">Smart Savings Account</div>
               </div>
               <div style="margin-bottom:16px;">
                 <div style="font-size:0.8rem; color:#64748b;" data-bn="অ্যাকাউন্ট নম্বর:" data-en="Account Number:">অ্যাকাউন্ট নম্বর:</div>
@@ -270,7 +270,7 @@
         const bal = parseFloat(currentCustomer.balance || 0).toFixed(2);
         document.getElementById('topNavBalance').innerText = `${bal} BDT`;
         document.getElementById('displayBalance').innerText = `${bal} BDT`;
-        document.getElementById('displayAccountType').innerText = currentCustomer.account_type || 'Prime Savings Account';
+        document.getElementById('displayAccountType').innerText = currentCustomer.account_type || 'Smart Savings Account';
 
         const kycStat = currentCustomer.kyc_status || user.kyc_status || 'Pending';
         renderKYCBanner(kycStat, currentCustomer.kyc_rejection_reason || user.kyc_rejection_reason);

@@ -344,7 +344,7 @@
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
             <div><strong>${isBn ? 'গ্রাহকের নাম:' : 'Customer Name:'}</strong> ${w.customer_name}</div>
             <div><strong>${isBn ? 'অ্যাকাউন্ট নম্বর:' : 'Account Number:'}</strong> <span style="font-family:ui-monospace, monospace; color:#0284c7; font-weight:700;">${w.account_number}</span></div>
-            <div><strong>${isBn ? 'অ্যাকাউন্টের ধরন:' : 'Account Type:'}</strong> ${w.account_type || 'Prime Savings'}</div>
+            <div><strong>${isBn ? 'অ্যাকাউন্টের ধরন:' : 'Account Type:'}</strong> ${w.account_type || 'Smart Savings'}</div>
             <div><strong>${isBn ? 'কেওয়াইসি স্ট্যাটাস:' : 'KYC Status:'}</strong> <span class="badge ${w.kyc_status === 'Approved' ? 'badge-approved' : 'badge-rejected'}">${w.kyc_status || 'Pending'}</span></div>
             <div><strong>${isBn ? 'বর্তমান ব্যালেন্স:' : 'Current Balance:'}</strong> <span style="font-weight:800; color:${hasSufficient ? '#059669' : '#dc2626'};">৳${bal.toLocaleString('en-US', {minimumFractionDigits:2})}</span></div>
             <div><strong>${isBn ? 'উত্তোলনের পরিমাণ:' : 'Withdrawal Amount:'}</strong> <span style="font-weight:800; color:#0284c7;">৳${reqAmount.toLocaleString('en-US', {minimumFractionDigits:2})}</span></div>

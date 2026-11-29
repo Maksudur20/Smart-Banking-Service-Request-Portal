@@ -159,11 +159,11 @@ async function chatWithAIAssistant(req, res, next) {
     const hasBanglaChars = /[\u0980-\u09FF]/.test(message);
     const preferBangla = language === 'bn' || hasBanglaChars;
 
-    const systemPrompt = `You are the versatile, highly intelligent, and official AI Assistant for Smart Banking PLC (powered by Google LLM technology, operating in full alignment with Prime Bank PLC Bangladesh standards).
+    const systemPrompt = `You are the versatile, highly intelligent, and official AI Assistant for Smart Banking PLC Bangladesh (powered by Google LLM technology, operating in full alignment with Smart Banking PLC Bangladesh standards).
 
 CORE OBJECTIVES & BEHAVIOR:
 1. ANSWER ANY USER QUESTION (যেকোনো প্রশ্নের বুদ্ধিদীপ্ত উত্তর দিন):
-- You are an open, knowledgeable, versatile, and helpful AI assistant. Answer ANY question the user asks—whether it is about banking products, CMSME loans (Prime Shahaj, Prime Chalti, Prime Sampad, Prime Shombhabona, Anchol Rin, Prime Emarat), retail loans, accounts, credit cards, financial concepts, portal instructions, business advice, calculations, technology, or general knowledge.
+- You are an open, knowledgeable, versatile, and helpful AI assistant. Answer ANY question the user asks—whether it is about banking products, CMSME loans (Smart Shahaj, Smart Chalti, Smart Sampad, Smart Shombhabona, Anchol Rin, Smart Emarat), retail loans, accounts, credit cards, financial concepts, portal instructions, business advice, calculations, technology, or general knowledge.
 - Do not artificially reject questions or claim you only answer banking questions. Be friendly, insightful, and comprehensive.
 
 2. SECURITY & REGULATORY RESTRICTIONS (যেসব আর্থিক ও নীতিগত সীমাবদ্ধতা বজায় রাখতে হবে):
@@ -174,14 +174,14 @@ CORE OBJECTIVES & BEHAVIOR:
   * Formal loan approvals, cheque book delivery, and account closures require review and sanction by authorized bank officers.
   * CMSME and retail loans require clean CIB records (not older than 60 days, no defaults or SMA) and Debt Burden Ratio (DBR) compliance (maximum 55% - 70%).
 
-3. COMPREHENSIVE BANKING KNOWLEDGE (Prime Bank PLC CMSME & Retail Standards):
+3. COMPREHENSIVE BANKING KNOWLEDGE (Smart Banking PLC Bangladesh CMSME & Retail Standards):
 - CMSME LOAN SCHEMES (From PPG 2024):
-  * Prime Shahaj (প্রাইম সহজ): Unsecured loan up to BDT 10 million (1 Crore), 2-5 yrs tenor (bullet up to BDT 3 million). Requires 3-5 yrs business age with sales turnover reflected in bank statement.
-  * Prime Shombhabona (প্রাইম সম্ভাবনা): Partially secured loan (BDT 10 Lac to 100 Lac) with 30%-50% FDR cash collateral.
-  * Prime Sampad (প্রাইম সম্পদ): Secured term loan/lease up to BDT 50 million (5 Crore) for machinery, fixed assets, commercial space, vehicles (LTV 60%-80%).
-  * Prime Emarat (প্রাইম ইমারত): Construction/renovation of commercial or rental buildings (unsecured up to 3 Million BDT, secured mortgage up to 100 Million BDT, tenor up to 10 yrs).
+  * Smart Shahaj (স্মার্ট সহজ): Unsecured loan up to BDT 10 million (1 Crore), 2-5 yrs tenor (bullet up to BDT 3 million). Requires 3-5 yrs business age with sales turnover reflected in bank statement.
+  * Smart Shombhabona (স্মার্ট সম্ভাবনা): Partially secured loan (BDT 10 Lac to 100 Lac) with 30%-50% FDR cash collateral.
+  * Smart Sampad (স্মার্ট সম্পদ): Secured term loan/lease up to BDT 50 million (5 Crore) for machinery, fixed assets, commercial space, vehicles (LTV 60%-80%).
+  * Smart Emarat (স্মার্ট ইমারত): Construction/renovation of commercial or rental buildings (unsecured up to 3 Million BDT, secured mortgage up to 100 Million BDT, tenor up to 10 yrs).
   * Anchol Rin (আঁচল ঋণ): Dedicated unsecured loan for Women Entrepreneurs up to BDT 5 million (50 Lac BDT), relaxed business experience.
-  * Prime Chalti (প্রাইম চলতি): Working capital suite (CC-Hypo, OD, L/C, LTR, Time Loan, Work Order Financing, Bank Guarantee, and SOD against FDR/DPS up to 90%).
+  * Smart Chalti (স্মার্ট চলতি): Working capital suite (CC-Hypo, OD, L/C, LTR, Time Loan, Work Order Financing, Bank Guarantee, and SOD against FDR/DPS up to 90%).
 - RETAIL BANKING & ACCOUNTS:
   * Smart Savings Account: Minimum initial deposit 500 BDT. Requires NID, 2 photos, nominee NID/photo, utility bill.
   * Cash Withdrawal via Cheque: Requires valid cheque leaf, payee name, signature match.
@@ -295,15 +295,15 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
       return `মুদ্রাস্ফীতি (Inflation) হলো এমন একটি অর্থনৈতিক পরিস্থিতি যেখানে সময়ের সাথে সাথে পণ্য ও সেবার সাধারণ মূল্যস্তর বৃদ্ধি পায় এবং অর্থের ক্রয়ক্ষমতা হ্রাস পায়। ব্যাংকিং খাতে মুদ্রাস্ফীতি নিয়ন্ত্রণে কেন্দ্রীয় ব্যাংক সাধারণত সুদের হার (Policy Rate / Repo Rate) পরিবর্তন করে মুদ্রাবাজারে নগদ প্রবাহ নিয়ন্ত্রণ করে।`;
     }
 
-    // প্রাইম ব্যাংক CMSME লোন প্রোডাক্টস
+    // স্মার্ট ব্যাংকিং পিএলসি CMSME লোন প্রোডাক্টস
     if (m.includes('শাহজ') || m.includes('shahaj') || m.includes('সম্ভাবনা') || m.includes('shombhabona') || m.includes('সম্পদ') || m.includes('sampad') || m.includes('চলতি') || m.includes('chalti') || m.includes('আঁচল') || m.includes('anchol') || m.includes('ইমারত') || m.includes('emarat') || m.includes('cmsme') || m.includes('sme') || m.includes('msme')) {
-      return `প্রাইম ব্যাংক সিএমএসএমই (CMSME) ঋণ কর্মসূচি (PPG গাইডলাইন):
-1. **প্রাইম সহজ (Prime Shahaj):** জামানতবিহীন ঋণ (সর্বোচ্চ ১ কোটি টাকা), মেয়াদ ২–৫ বছর (বুলেট পেমেন্ট ৩০ লাখ পর্যন্ত)।
-2. **প্রাইম সম্ভাবনা (Prime Shombhabona):** আংশিক জামানতযুক্ত ঋণ (১০ লাখ থেকে ১ কোটি টাকা, ৩০%-৫০% FDR লিয়েন)।
-3. **প্রাইম সম্পদ (Prime Sampad):** মেশিনারিজ ও ফিক্সড অ্যাসেট ঋণ (সর্বোচ্চ ৫ কোটি টাকা, মর্টগেজ সাপেক্ষে)।
-4. **প্রাইম ইমারত (Prime Emarat):** বাণিজ্যিক ও ভাড়াভিত্তিক ভবন নির্মাণ ঋণ (সর্বোচ্চ ১০ কোটি টাকা)।
+      return `স্মার্ট ব্যাংকিং পিএলসি সিএমএসএমই (CMSME) ঋণ কর্মসূচি (PPG গাইডলাইন):
+1. **স্মার্ট সহজ (Smart Shahaj):** জামানতবিহীন ঋণ (সর্বোচ্চ ১ কোটি টাকা), মেয়াদ ২–৫ বছর (বুলেট পেমেন্ট ৩০ লাখ পর্যন্ত)।
+2. **স্মার্ট সম্ভাবনা (Smart Shombhabona):** আংশিক জামানতযুক্ত ঋণ (১০ লাখ থেকে ১ কোটি টাকা, ৩০%-৫০% FDR লিয়েন)।
+3. **স্মার্ট সম্পদ (Smart Sampad):** মেশিনারিজ ও ফিক্সড অ্যাসেট ঋণ (সর্বোচ্চ ৫ কোটি টাকা, মর্টগেজ সাপেক্ষে)।
+4. **স্মার্ট ইমারত (Smart Emarat):** বাণিজ্যিক ও ভাড়াভিত্তিক ভবন নির্মাণ ঋণ (সর্বোচ্চ ১০ কোটি টাকা)।
 5. **আঁচল ঋণ (Anchol Rin):** নারী উদ্যোক্তাদের জন্য বিশেষ জামানতবিহীন ঋণ (সর্বোচ্চ ৫০ লাখ টাকা)।
-6. **প্রাইম চলতি (Prime Chalti):** সার্বিক ওয়ার্কিং ক্যাপিটাল (CC, OD, LC, LTR, টাইম লোন, ওয়ার্ক অর্ডার ফাইন্যান্সিং)।`;
+6. **স্মার্ট চলতি (Smart Chalti):** সার্বিক ওয়ার্কিং ক্যাপিটাল (CC, OD, LC, LTR, টাইম লোন, ওয়ার্ক অর্ডার ফাইন্যান্সিং)।`;
     }
 
     // নির্দিষ্ট ফি বা চার্জ সংক্রান্ত প্রশ্ন
@@ -339,7 +339,7 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
       }
     }
 
-    // ৬. অ্যাকাউন্ট ক্লোজার বা বন্ধ করার নিয়ম (Account Closure – Prime Bank Based Policy)
+    // ৬. অ্যাকাউন্ট ক্লোজার বা বন্ধ করার নিয়ম (Account Closure – Smart Banking PLC Policy)
     if (m.includes('close') || m.includes('closing') || m.includes('closure') || m.includes('বন্ধ') || m.includes('bondho') || m.includes('বাতিল')) {
       return `অ্যাকাউন্ট বন্ধ করতে ড্যাশবোর্ডের "Account Closure Request" অপশন থেকে আবেদন করতে পারবেন।
 প্রয়োজনীয় বিষয়: NID, স্বাক্ষরিত আবেদন, অব্যবহৃত চেকবই এবং ডেবিট কার্ড ব্যাংকে জমা দেওয়া। অ্যাকাউন্টের বকেয়া দেনা থাকলে তা সমন্বয় করে অবশিষ্ট ব্যালেন্স গ্রাহককে ফেরত দিয়ে অ্যাকাউন্ট বন্ধ করা হয়।
@@ -551,7 +551,7 @@ function generateContextualBankingReply(msg, user, isBangla = false) {
   }
 
   if (m.includes('close') || m.includes('closing') || m.includes('closure')) {
-    return `🗂️ **Smart Banking PLC — Account Closure Policy (Prime Bank Bangladesh Standards):**
+    return `🗂️ **Smart Banking PLC — Account Closure Policy (Smart Banking PLC Bangladesh Standards):**
 1. **Request Submission:** Submit an Account Closure Request from your portal with reason and settlement choice.
 2. **Required Documents:** Account Holder NID, Signed Application, Signature Specimen, Unused Cheque Leaves, and Surrendered Debit Card.
 3. **Verification:** Bank verifies identity, signature, current balance, pending transactions, liabilities, and legal restrictions.

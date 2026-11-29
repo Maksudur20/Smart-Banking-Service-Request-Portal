@@ -96,7 +96,7 @@
                 <div style="font-size:0.78rem; color:#64748b; margin-top:2px;">${c.email} &bull; ${c.phone || '-'}</div>
               </td>
               <td><span style="font-family:ui-monospace, monospace; font-weight:700; color:#0369a1; font-size:0.9rem;">${c.account_number || 'N/A'}</span></td>
-              <td><span style="color:#475569; font-weight:500;">${c.account_type || 'Prime Savings'}</span></td>
+              <td><span style="color:#475569; font-weight:500;">${c.account_type || 'Smart Savings'}</span></td>
               <td><span style="font-weight:800; color:#059669; font-size:0.95rem;">${Number(c.balance || 0).toLocaleString('en-US', {minimumFractionDigits: 2})} BDT</span></td>
               <td><span class="badge ${badgeClass}">${c.kyc_status || 'Pending'}</span></td>
               <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(c.created_at).toLocaleDateString()}</td>

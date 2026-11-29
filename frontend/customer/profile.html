@@ -27,7 +27,7 @@
             <div>
               <div style="font-size:0.8rem; opacity:0.85;" data-bn="অ্যাকাউন্ট নম্বর:" data-en="Account Number:">অ্যাকাউন্ট নম্বর:</div>
               <div style="font-size:1.4rem; font-weight:800; letter-spacing:1px;" id="topAccDisplay">Loading...</div>
-              <div style="font-size:0.85rem; opacity:0.9; margin-top:2px;" id="topAccType">Prime Savings Account</div>
+              <div style="font-size:0.85rem; opacity:0.9; margin-top:2px;" id="topAccType">Smart Savings Account</div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:0.8rem; opacity:0.85;" data-bn="মোট ব্যালেন্স:" data-en="Total Balance:">মোট ব্যালেন্স:</div>
@@ -115,7 +115,7 @@
         const cust = u.customer || u;
 
         document.getElementById('topAccDisplay').innerText = cust.account_number || 'N/A';
-        document.getElementById('topAccType').innerText = cust.account_type || 'Prime Savings Account';
+        document.getElementById('topAccType').innerText = cust.account_type || 'Smart Savings Account';
         document.getElementById('topBalDisplay').innerText = `${parseFloat(cust.balance || 0).toFixed(2)} BDT`;
 
         document.getElementById('profRef').value = cust.customer_reference || '-';

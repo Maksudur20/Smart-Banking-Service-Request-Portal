@@ -251,7 +251,7 @@ async function loadApplications() {
                         <div style="font-size:0.78rem; color:#64748b; margin-top:2px;">${app.email}</div>
                       </td>
                       <td><span style="font-family:ui-monospace, monospace; font-weight:700; color:#0369a1; font-size:0.9rem;">${app.account_number}</span></td>
-                      <td><span style="color:#475569; font-weight:500;">${app.account_type || 'Prime Savings'}</span></td>
+                      <td><span style="color:#475569; font-weight:500;">${app.account_type || 'Smart Savings'}</span></td>
                       <td><span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;">📂 ${app.document_count || app.doc_count || 0} ${isBn ? 'টি ফাইল' : 'Files'}</span></td>
                       <td><span class="badge ${badgeClass}">${app.kyc_status}</span></td>
                       <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(app.created_at).toLocaleDateString()}</td>

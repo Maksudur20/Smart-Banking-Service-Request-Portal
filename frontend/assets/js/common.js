@@ -116,7 +116,7 @@ const UI = {
       "লগইন করুন": "Sign In",
       "+ নতুন অ্যাকাউন্ট খুলুন": "+ Open New Account",
       "অ্যাকাউন্ট ও ডিপোজিট সেবা": "Account & Deposit Services",
-      "প্রাইম সেভিংস, কারেন্ট ও সেলারি অ্যাকাউন্ট। মাত্র ৫০০ টাকা প্রাথমিক জমায় তাৎক্ষণিক ডিজিটাল আবেদন।": "Prime Savings, Current & Salary Accounts. Instant digital application with only 500 BDT initial deposit.",
+      "স্মার্ট সেভিংস, কারেন্ট ও সেলারি অ্যাকাউন্ট। মাত্র ৫০০ টাকা প্রাথমিক জমায় তাৎক্ষণিক ডিজিটাল আবেদন।": "Smart Savings, Current & Salary Accounts. Instant digital application with only 500 BDT initial deposit.",
       "আবেদন করুন →": "Apply Now →",
       "আবেদন করুন &rarr;": "Apply Now &rarr;",
       "কার্ড সেবা ও রিপ্লেসমেন্ট": "Card Services & Replacement",
