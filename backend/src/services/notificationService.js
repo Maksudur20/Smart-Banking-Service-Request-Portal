@@ -3,14 +3,15 @@ const db = require('../config/database');
 /**
  * Creates an in-app notification record for a user
  */
-async function createNotification({ userId, requestId = null, complaintId = null, title, message }) {
+async function createNotification({ userId, requestId = null, complaintId = null, title, message, client = null }) {
   try {
     const query = `
       INSERT INTO notifications (user_id, request_id, complaint_id, title, message, channel, is_read, created_at, sent_at)
       VALUES ($1, $2, $3, $4, $5, 'IN_APP', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       RETURNING *
     `;
-    const result = await db.query(query, [userId, requestId, complaintId, title, message]);
+    const executor = client || db;
+    const result = await executor.query(query, [userId, requestId, complaintId, title, message]);
     return result.rows[0];
   } catch (err) {
     console.error('Failed to create notification:', err);

@@ -162,10 +162,11 @@ async function createRequest(req, res, next) {
       ]
     );
 
-    // Create in-app notification
+    // Create in-app notification inside transaction
     await notificationService.createNotification({
       userId: req.user.id,
       requestId: newRequest.id,
+      client,
       title: 'Service Request Submitted',
       message:
         feeAmount > 0

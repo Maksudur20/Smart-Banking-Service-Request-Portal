@@ -48,10 +48,11 @@ async function createComplaint(req, res, next) {
       [complaint.id, req.user.id]
     );
 
-    // Notify customer
+    // Notify customer inside transaction
     await notificationService.createNotification({
       userId: req.user.id,
       complaintId: complaint.id,
+      client,
       title: 'Complaint Registered',
       message: `Your complaint (${complaintNumber}) regarding "${subject}" has been registered. Our support team will review it shortly.`,
     });
@@ -181,6 +182,7 @@ async function updateComplaint(req, res, next) {
     await notificationService.createNotification({
       userId: complaint.customer_user_id,
       complaintId: complaint.id,
+      client,
       title: `Complaint Status Updated: ${status}`,
       message: `Your complaint (${complaint.complaint_number}) has been updated to '${status}'. ${resolution ? 'Resolution: ' + resolution : ''}`,
     });
