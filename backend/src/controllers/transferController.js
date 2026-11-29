@@ -1,4 +1,6 @@
 const db = require('../config/database');
+const emailService = require('../services/emailService');
+const { resolveInterbankChannel, generateTxRef } = require('./partnerBankController');
 
 /**
  * Execute an Outgoing Fund Transfer to another account
@@ -226,6 +228,7 @@ async function executeTransfer(req, res, next) {
       transaction_number: senderTxnNumber,
       amount: transferAmount,
       remaining_balance: senderNewBalance,
+      sender_balance: senderNewBalance,
       recipient: {
         account_number: receiver.account_number,
         name: receiver.full_name
@@ -261,7 +264,7 @@ async function getMyTransactions(req, res, next) {
 
     const enriched = result.rows.map(tx => {
       const normType = String(tx.type || '').trim().toUpperCase();
-      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
+      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND'].includes(normType);
       return {
         ...tx,
         direction: isCredit ? 'CREDIT' : 'DEBIT',
@@ -281,7 +284,336 @@ async function getMyTransactions(req, res, next) {
   }
 }
 
+/**
+ * Looks up a Partner Bank account by bank_code + account_number for Smart Bank customers.
+ */
+async function lookupPartnerAccount(req, res, next) {
+  try {
+    const bankCode = String(req.query.bank_code || '').trim().toUpperCase();
+    const accountNumber = String(req.query.account_number || '').trim();
+
+    if (!bankCode || !accountNumber) {
+      return res.status(400).json({
+        success: false,
+        message: 'bank_code and account_number query parameters are required.',
+      });
+    }
+
+    const bankRes = await db.query(
+      `SELECT bank_code, bank_name, routing_number, swift_code FROM external_banks WHERE bank_code = $1`,
+      [bankCode]
+    );
+    if (bankRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Partner bank not found.' });
+    }
+
+    const accRes = await db.query(
+      `SELECT account_number, account_holder_name, branch_name, account_type, status
+       FROM external_bank_accounts
+       WHERE bank_code = $1 AND account_number = $2`,
+      [bankCode, accountNumber]
+    );
+
+    if (accRes.rows.length === 0) {
+      return res.json({
+        success: true,
+        found: false,
+        bank: bankRes.rows[0],
+        message: 'Account not pre-registered in demo portal; you may still enter recipient name manually to transfer.',
+      });
+    }
+
+    const acc = accRes.rows[0];
+    res.json({
+      success: true,
+      found: true,
+      bank: bankRes.rows[0],
+      account: {
+        bank_code: bankCode,
+        bank_name: bankRes.rows[0].bank_name,
+        account_number: acc.account_number,
+        holder_name: acc.account_holder_name,
+        branch_name: acc.branch_name,
+        account_type: acc.account_type,
+        status: acc.status,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Executes an outward Inter-Bank transfer from a verified Smart Banking PLC customer
+ * to a Partner Bank via NPSB / BEFTN / RTGS.
+ */
+async function executeInterbankTransfer(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const {
+      target_bank_code,
+      target_account_number,
+      recipient_name,
+      channel = 'NPSB',
+      amount,
+      reference,
+    } = req.body;
+
+    const bankCode = String(target_bank_code || '').trim().toUpperCase();
+    const targetAcc = String(target_account_number || '').trim();
+    const manualRecipientName = String(recipient_name || '').trim();
+    const cleanRef = String(reference || '').trim();
+    const transferAmount = Number(amount);
+
+    if (!bankCode || bankCode === 'SMARTBANK' || !targetAcc) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target partner bank and destination account number are required.',
+      });
+    }
+
+    const channelInfo = resolveInterbankChannel(channel);
+    if (!channelInfo) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid inter-bank channel. Choose NPSB, BEFTN, or RTGS.',
+      });
+    }
+
+    if (!Number.isFinite(transferAmount) || transferAmount <= 0 || transferAmount > 10000000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Transfer amount must be between BDT 1 and BDT 10,000,000.',
+      });
+    }
+
+    const fee = channelInfo.fee;
+    const totalDebit = Number((transferAmount + fee).toFixed(2));
+
+    await client.query('BEGIN');
+
+    const senderRes = await client.query(
+      `SELECT c.*, u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.user_id = $1
+       FOR UPDATE OF c`,
+      [req.user.id]
+    );
+
+    if (senderRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Sender Smart Banking profile not found.' });
+    }
+
+    const sender = senderRes.rows[0];
+
+    if (sender.kyc_status !== 'Approved') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        code: 'KYC_RESTRICTED',
+        kyc_status: sender.kyc_status,
+        message: `Outgoing Inter-Bank Transfer Blocked: Your KYC verification status is '${sender.kyc_status}'. Transfers are permitted only after KYC approval.`,
+      });
+    }
+
+    if (['Closed', 'Restricted', 'Suspended'].includes(sender.account_operational_status)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_RESTRICTED',
+        message: `Account operational status is '${sender.account_operational_status}'. Outgoing transactions are not permitted.`,
+      });
+    }
+
+    const senderBalance = parseFloat(sender.balance);
+    if (senderBalance < totalDebit) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient funds. Total needed is BDT ${totalDebit.toFixed(2)} (Amount BDT ${transferAmount.toFixed(2)} + ${channelInfo.channel} Fee BDT ${fee.toFixed(2)}), but available balance is BDT ${senderBalance.toFixed(2)}.`,
+      });
+    }
+
+    const bankRes = await client.query(
+      `SELECT bank_code, bank_name, routing_number FROM external_banks WHERE bank_code = $1`,
+      [bankCode]
+    );
+    if (bankRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: `Partner bank '${bankCode}' not found.` });
+    }
+    const bank = bankRes.rows[0];
+
+    // Check if recipient exists in Partner Bank Demo Registry (real dual-balance update!)
+    const extAccRes = await client.query(
+      `SELECT * FROM external_bank_accounts
+       WHERE bank_code = $1 AND account_number = $2
+       FOR UPDATE`,
+      [bankCode, targetAcc]
+    );
+
+    let resolvedRecipientName = manualRecipientName;
+    let partnerNewBalance = null;
+
+    if (extAccRes.rows.length > 0) {
+      const extAcc = extAccRes.rows[0];
+      if (extAcc.status !== 'Active') {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: `Beneficiary account at ${bank.bank_name} is '${extAcc.status}'.`,
+        });
+      }
+      resolvedRecipientName = extAcc.account_holder_name;
+      partnerNewBalance = Number((parseFloat(extAcc.balance) + transferAmount).toFixed(2));
+      await client.query(
+        `UPDATE external_bank_accounts
+         SET balance = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [partnerNewBalance, extAcc.id]
+      );
+    } else if (resolvedRecipientName.length < 2) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'Recipient name (min 2 chars) is required for unregistered partner account numbers.',
+      });
+    }
+
+    const balanceAfterTransfer = Number((senderBalance - transferAmount).toFixed(2));
+    const senderNewBalance = Number((senderBalance - totalDebit).toFixed(2));
+
+    await client.query(
+      `UPDATE customers
+       SET balance = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [senderNewBalance, sender.id]
+    );
+
+    const txRef = generateTxRef(`IB-${channelInfo.channel}`);
+    const refLabel = `${channelInfo.channel}${cleanRef ? ' - ' + cleanRef : ''}`;
+
+    await client.query(
+      `INSERT INTO real_transactions (
+         transaction_number, customer_id, account_number, type, amount,
+         counterparty_account, counterparty_name, reference, balance_after
+       )
+       VALUES ($1, $2, $3, 'Interbank_Out', $4, $5, $6, $7, $8)`,
+      [
+        txRef,
+        sender.id,
+        sender.account_number,
+        transferAmount.toFixed(2),
+        `${bank.bank_code}:${targetAcc}`,
+        `${resolvedRecipientName} (${bank.bank_name})`,
+        refLabel,
+        balanceAfterTransfer,
+      ]
+    );
+
+    if (fee > 0) {
+      await client.query(
+        `INSERT INTO real_transactions (
+           transaction_number, customer_id, account_number, type, amount,
+           counterparty_account, counterparty_name, reference, balance_after
+         )
+         VALUES ($1, $2, $3, 'Fee', $4, $5, $6, $7, $8)`,
+        [
+          `${txRef}-FEE`,
+          sender.id,
+          sender.account_number,
+          fee.toFixed(2),
+          `${channelInfo.channel}_FEE`,
+          `${channelInfo.channel} Clearing Charge`,
+          `Charge for ${txRef} (${bank.bank_name})`,
+          senderNewBalance,
+        ]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO external_bank_transactions (
+         tx_ref, channel,
+         from_bank_code, from_bank_name, from_account_number, from_holder_name,
+         to_bank_code, to_bank_name, to_account_number, to_holder_name,
+         amount, fee_amount, note, status
+       )
+       VALUES ($1, $2, 'SMARTBANK', 'Smart Banking PLC', $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Completed')`,
+      [
+        txRef,
+        channelInfo.channel,
+        sender.account_number,
+        sender.full_name,
+        bank.bank_code,
+        bank.bank_name,
+        targetAcc,
+        resolvedRecipientName,
+        transferAmount.toFixed(2),
+        fee.toFixed(2),
+        cleanRef || `${channelInfo.channel} Outward Transfer`,
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        sender.user_id,
+        '🌐 আন্তঃব্যাংক ফান্ড ট্রান্সফার সম্পন্ন',
+        `${bank.bank_name} (${resolvedRecipientName}, A/C: ${targetAcc}) এর অনুকূলে ${channelInfo.channel} এর মাধ্যমে ৳${transferAmount.toLocaleString()} সফলভাবে প্রেরণ করা হয়েছে (চার্জ: ৳${fee.toFixed(2)})। বর্তমান ব্যালেন্স: ৳${senderNewBalance.toLocaleString()} (Ref: ${txRef})।`,
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    // Non-blocking confirmation email
+    emailService
+      .sendInterbankTransferEmail(sender.email, sender.full_name, {
+        amount: transferAmount,
+        fee,
+        bankName: bank.bank_name,
+        targetAccount: targetAcc,
+        recipientName: resolvedRecipientName,
+        channel: channelInfo.channel,
+        txRef,
+        newBalance: senderNewBalance,
+      })
+      .catch((mailErr) => {
+        console.warn('[INTERBANK] Confirmation email skipped/failed:', mailErr.message);
+      });
+
+    res.json({
+      success: true,
+      message: `Successfully sent BDT ${transferAmount.toLocaleString()} to ${resolvedRecipientName} (${bank.bank_name}) via ${channelInfo.channel}.`,
+      transaction_number: txRef,
+      channel: channelInfo.channel,
+      amount: transferAmount,
+      fee,
+      total_debited: totalDebit,
+      remaining_balance: senderNewBalance,
+      sender_balance: senderNewBalance,
+      recipient: {
+        bank_code: bank.bank_code,
+        bank_name: bank.bank_name,
+        account_number: targetAcc,
+        name: resolvedRecipientName,
+        credited_in_partner_portal: partnerNewBalance !== null,
+        partner_new_balance: partnerNewBalance,
+      },
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   executeTransfer,
   getMyTransactions,
+  lookupPartnerAccount,
+  executeInterbankTransfer,
 };

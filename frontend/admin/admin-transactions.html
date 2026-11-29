@@ -90,12 +90,16 @@
 
         tbody.innerHTML = list.map(t => {
           const normType = String(t.type || '').trim().toUpperCase();
-          const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN'].includes(normType);
+          const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND'].includes(normType);
           let badgeText = isCredit ? (isBn ? 'ক্রেডিট / জমা' : 'Credit / Deposit') : (isBn ? 'ডেবিট / ট্রান্সফার' : 'Debit / Transfer');
           if (normType === 'DEPOSIT') badgeText = isBn ? 'ডিপোজিট (ক্রেডিট)' : 'Deposit (Credit)';
           else if (normType === 'TRANSFER_IN') badgeText = isBn ? 'ফান্ড প্রাপ্তি (ক্রেডিট)' : 'Fund In (Credit)';
+          else if (normType === 'INTERBANK_IN') badgeText = isBn ? 'আন্তঃব্যাংক প্রাপ্তি (ক্রেডিট)' : 'Inter-Bank In (Credit)';
           else if (normType === 'TRANSFER_OUT') badgeText = isBn ? 'ফান্ড ট্রান্সফার (ডেবিট)' : 'Fund Out (Debit)';
+          else if (normType === 'INTERBANK_OUT') badgeText = isBn ? 'আন্তঃব্যাংক প্রেরণ (ডেবিট)' : 'Inter-Bank Out (Debit)';
           else if (normType === 'WITHDRAWAL') badgeText = isBn ? 'নগদ উত্তোলন (ডেবিট)' : 'Cash Out (Debit)';
+          else if (normType === 'FEE') badgeText = isBn ? 'ব্যাংক ফি / চার্জ' : 'Bank Fee / Charge';
+          else if (normType === 'REFUND') badgeText = isBn ? 'ফি ফেরত (ক্রেডিট)' : 'Fee Refund (Credit)';
 
           return `
             <tr>

@@ -14,9 +14,9 @@ async function getTransactions(req, res, next) {
     if (type) {
       const typeUpper = String(type).trim().toUpperCase();
       if (typeUpper === 'CREDIT') {
-        whereClauses.push(`UPPER(rt.type) IN ('CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND')`);
+        whereClauses.push(`UPPER(rt.type) IN ('CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND')`);
       } else if (typeUpper === 'DEBIT') {
-        whereClauses.push(`UPPER(rt.type) IN ('DEBIT', 'TRANSFER_OUT', 'WITHDRAWAL', 'FEE')`);
+        whereClauses.push(`UPPER(rt.type) IN ('DEBIT', 'TRANSFER_OUT', 'INTERBANK_OUT', 'WITHDRAWAL', 'FEE')`);
       } else {
         params.push(type);
         whereClauses.push(`(rt.type = $${params.length} OR UPPER(rt.type) = UPPER($${params.length}))`);
@@ -48,7 +48,7 @@ async function getTransactions(req, res, next) {
 
     const enrichedTransactions = result.rows.map(tx => {
       const normType = String(tx.type || '').trim().toUpperCase();
-      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
+      const isCredit = ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND'].includes(normType);
       return {
         ...tx,
         direction: isCredit ? 'CREDIT' : 'DEBIT',

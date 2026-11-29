@@ -377,7 +377,7 @@
 
         container.innerHTML = txList.slice(0, 5).map(tx => {
           const normType = String(tx.type || '').trim().toUpperCase();
-          const isCredit = tx.is_credit === true || tx.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
+          const isCredit = tx.is_credit === true || tx.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND'].includes(normType);
 
           // Build a clean, clear descriptive title and subtitle
           let title = tx.reference || tx.type;
@@ -390,6 +390,9 @@
             } else if (tx.reference) {
               subtitle = tx.reference;
             }
+          } else if (normType === 'INTERBANK_IN') {
+            title = isBn ? '🌐 আন্তঃব্যাংক ফান্ড প্রাপ্তি (ক্রেডিট)' : '🌐 Inter-Bank Received (Credit)';
+            subtitle = (tx.counterparty_name ? (isBn ? 'প্রেরক: ' : 'From: ') + tx.counterparty_name : '') + (tx.reference ? ' (' + tx.reference + ')' : '');
           } else if (normType === 'TRANSFER_OUT') {
             title = isBn ? 'ফান্ড ট্রান্সফার (ডেবিট)' : 'Fund Transfer (Debit)';
             if (tx.counterparty_name) {
@@ -397,6 +400,9 @@
             } else if (tx.reference) {
               subtitle = tx.reference;
             }
+          } else if (normType === 'INTERBANK_OUT') {
+            title = isBn ? '🌐 আন্তঃব্যাংক ফান্ড প্রেরণ (ডেবিট)' : '🌐 Inter-Bank Transfer Out (Debit)';
+            subtitle = (tx.counterparty_name ? (isBn ? 'প্রাপক: ' : 'To: ') + tx.counterparty_name : '') + (tx.reference ? ' (' + tx.reference + ')' : '');
           } else if (normType === 'DEPOSIT') {
             title = isBn ? 'অ্যাকাউন্টে ডিপোজিট' : 'Account Deposit';
             subtitle = tx.reference || (isBn ? 'অনুমোদিত ডিপোজিট' : 'Approved Deposit');

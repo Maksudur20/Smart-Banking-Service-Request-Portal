@@ -772,6 +772,9 @@ const UI = {
         <a href="/customer/transfer.html" class="nav-item ${activePage === 'transfer' ? 'active' : ''}">
           <span>📤</span> ${isBn ? 'ফান্ড ট্রান্সফার' : 'Fund Transfer'}
         </a>
+        <a href="/other-bank-portal.html" target="_blank" rel="noopener" class="nav-item">
+          <span>🏛️</span> ${isBn ? 'অন্যান্য ব্যাংক (Demo Portal)' : 'Other Bank Portal (Demo)'}
+        </a>
         <a href="/customer/kyc.html" class="nav-item ${activePage === 'kyc' ? 'active' : ''}">
           <span>🪪</span> ${isBn ? 'আমার কেওয়াইসি' : 'My KYC & Docs'}
         </a>

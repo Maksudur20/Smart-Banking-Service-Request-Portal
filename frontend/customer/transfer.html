@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ফান্ড ট্রান্সফার - Smart Banking PLC</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=3.9">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.3">
   <style>
     .transfer-layout {
       display: grid;
@@ -25,6 +25,32 @@
       color: #991b1b;
       margin-bottom: 20px;
     }
+    .transfer-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 6px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      border: 1px solid #e2e8f0;
+    }
+    .mode-tab-btn {
+      padding: 10px 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+      transition: all 0.15s ease;
+    }
+    .mode-tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+    }
   </style>
 </head>
 <body>
@@ -36,7 +62,8 @@
         <div class="top-nav-left">
           <h2 style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;" data-bn="📤 ফান্ড ট্রান্সফার" data-en="📤 Fund Transfer">📤 ফান্ড ট্রান্সফার</h2>
         </div>
-        <div class="top-nav-right">
+        <div class="top-nav-right" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <a href="/other-bank-portal.html" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-weight:700; border-color:#bae6fd; color:#0369a1; background:#f0f9ff;" data-bn="🏛️ অন্যান্য ব্যাংক পোর্টাল ↗" data-en="🏛️ Other Bank Portal ↗">🏛️ অন্যান্য ব্যাংক পোর্টাল ↗</a>
           <span style="font-size:0.85rem; color:#64748b;"><span data-bn="বর্তমান ব্যালেন্স:" data-en="Current Balance:">বর্তমান ব্যালেন্স:</span> <strong id="currentBalDisplay" style="color:#10b981;">0.00 BDT</strong></span>
         </div>
       </header>
@@ -69,6 +96,11 @@
               <span class="badge badge-approved" id="kycApprovedBadge" style="display:none;">KYC Verified</span>
             </div>
             <div class="card-body">
+              <div class="transfer-mode-tabs">
+                <button type="button" id="modeInternalBtn" class="mode-tab-btn active" data-bn="🏦 Smart Bank অ্যাকাউন্ট" data-en="🏦 Smart Bank Transfer">🏦 Smart Bank অ্যাকাউন্ট</button>
+                <button type="button" id="modeInterbankBtn" class="mode-tab-btn" data-bn="🌐 অন্যান্য ব্যাংক (NPSB/BEFTN/RTGS)" data-en="🌐 Other Bank (NPSB/BEFTN/RTGS)">🌐 অন্যান্য ব্যাংক (NPSB/BEFTN/RTGS)</button>
+              </div>
+
               <form id="transferForm">
                 <div class="form-group">
                   <label class="form-label required" data-bn="প্রাপকের অ্যাকাউন্ট নম্বর" data-en="Recipient Account Number">প্রাপকের অ্যাকাউন্ট নম্বর</label>
@@ -90,6 +122,67 @@
                   📤 তাৎক্ষণিক ফান্ড ট্রান্সফার সম্পন্ন করুন
                 </button>
               </form>
+
+              <form id="interbankForm" style="display:none;">
+                <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px 12px; font-size:0.8rem; color:#0369a1; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <span data-bn="বাংলাদেশের যেকোনো পার্টনার ব্যাংকে টাকা পাঠান এবং অন্য ব্যাংক পোর্টালে লাইভ ব্যালেন্স দেখুন।" data-en="Send money to Bangladeshi partner banks &amp; see live updates in the Other Bank Demo Portal.">বাংলাদেশের যেকোনো পার্টনার ব্যাংকে টাকা পাঠান এবং অন্য ব্যাংক পোর্টালে লাইভ ব্যালেন্স দেখুন।</span>
+                  <a href="/other-bank-portal.html" target="_blank" rel="noopener" style="font-weight:800; color:#0284c7; text-decoration:underline;" data-bn="অন্য ব্যাংক পোর্টাল খুলুন ↗" data-en="Open Other Bank Portal ↗">অন্য ব্যাংক পোর্টাল খুলুন ↗</a>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required" data-bn="প্রাপকের ব্যাংক নির্বাচন করুন" data-en="Target Partner Bank">প্রাপকের ব্যাংক নির্বাচন করুন</label>
+                  <select id="ibTargetBank" class="form-control" required></select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" data-bn="ডেমো পার্টনার অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)" data-en="Pick Demo Partner Account (Optional)">ডেমো পার্টনার অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)</label>
+                  <select id="ibPresetAccount" class="form-control">
+                    <option value="">-- Manual Account Entry --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required" data-bn="অন্য ব্যাংকের অ্যাকাউন্ট নম্বর" data-en="Partner Bank Account Number">অন্য ব্যাংকের অ্যাকাউন্ট নম্বর</label>
+                  <div style="display:flex; gap:8px;">
+                    <input type="text" id="ibTargetAccount" class="form-control" placeholder="e.g. 1011050045821" required>
+                    <button type="button" id="ibVerifyBtn" class="btn btn-secondary btn-sm" style="white-space:nowrap; font-weight:700;" data-bn="🔍 যাচাই করুন" data-en="🔍 Verify">🔍 যাচাই করুন</button>
+                  </div>
+                  <div id="ibLookupResult" style="margin-top:5px; font-size:0.8rem;"></div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required" data-bn="প্রাপকের নাম" data-en="Beneficiary Holder Name">প্রাপকের নাম</label>
+                  <input type="text" id="ibRecipientName" class="form-control" placeholder="e.g. Nusrat Jahan Mim" required>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label required" data-bn="ক্লিয়ারিং নেটওয়ার্ক" data-en="Clearing Channel">ক্লিয়ারিং নেটওয়ার্ক</label>
+                    <select id="ibChannel" class="form-control">
+                      <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
+                      <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
+                      <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label required" data-bn="ট্রান্সফারের পরিমাণ (BDT)" data-en="Amount (BDT)">ট্রান্সফারের পরিমাণ (BDT)</label>
+                    <input type="number" id="ibAmount" class="form-control" placeholder="e.g. 2500" min="1" step="0.01" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" data-bn="রেফারেন্স / নোট" data-en="Reference / Note">রেফারেন্স / নোট</label>
+                  <input type="text" id="ibReference" class="form-control" maxlength="120" placeholder="e.g. Invoice payment">
+                </div>
+
+                <div id="ibFeePreview" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; font-size:0.84rem; margin-bottom:14px;">
+                  Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
+                </div>
+
+                <button type="submit" id="ibSubmitBtn" class="btn btn-primary btn-block btn-lg" data-bn="🌐 আন্তঃব্যাংক ফান্ড পাঠান" data-en="🌐 Send Inter-Bank Transfer">
+                  🌐 আন্তঃব্যাংক ফান্ড পাঠান
+                </button>
+              </form>
             </div>
           </div>
 
@@ -109,14 +202,57 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.3"></script>
+  <script src="/assets/js/auth.js?v=4.3"></script>
+  <script src="/assets/js/common.js?v=4.3"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('transfer');
 
+    const IB_FEE_MAP = { NPSB: 10, BEFTN: 0, RTGS: 100 };
     let currentCustomer = null;
+    let partnerCatalog = { banks: [], accounts: [] };
+
+    function updateIbFeePreview() {
+      const amt = parseFloat(document.getElementById('ibAmount').value || 0);
+      const ch = String(document.getElementById('ibChannel').value || 'NPSB').toUpperCase();
+      const fee = IB_FEE_MAP[ch] ?? 0;
+      const validAmt = Number.isFinite(amt) && amt > 0 ? amt : 0;
+      const total = validAmt + fee;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : true;
+      document.getElementById('ibFeePreview').innerHTML = isBn
+        ? `ট্রান্সফার: <strong>৳${validAmt.toFixed(2)}</strong> + ${ch} ফি: <strong>৳${fee.toFixed(2)}</strong> = মোট কর্তন: <strong style="color:#0284c7;">৳${total.toFixed(2)}</strong>`
+        : `Amount: <strong>৳${validAmt.toFixed(2)}</strong> + ${ch} Fee: <strong>৳${fee.toFixed(2)}</strong> = Total Debit: <strong style="color:#0284c7;">৳${total.toFixed(2)}</strong>`;
+    }
+
+    function refreshIbPresets() {
+      const bankCode = document.getElementById('ibTargetBank').value;
+      const sel = document.getElementById('ibPresetAccount');
+      const matches = (partnerCatalog.accounts || []).filter(a => a.bank_code === bankCode);
+      const esc = (s) => (window.UI ? window.UI.escapeHtml(s) : String(s || ''));
+      sel.innerHTML = `<option value="">-- Manual Account Entry --</option>` + matches.map(a =>
+        `<option value="${esc(a.account_number)}" data-holder="${esc(a.account_holder_name)}">${esc(a.account_holder_name)} (${esc(a.account_number)})</option>`
+      ).join('');
+    }
+
+    async function loadPartnerBanksForTransfer() {
+      try {
+        const res = await window.api.get('/api/partner-banks');
+        partnerCatalog.banks = res.banks || [];
+        partnerCatalog.accounts = res.accounts || [];
+        const bankSel = document.getElementById('ibTargetBank');
+        const esc = (s) => (window.UI ? window.UI.escapeHtml(s) : String(s || ''));
+        const prev = bankSel.value;
+        bankSel.innerHTML = partnerCatalog.banks.map(b =>
+          `<option value="${esc(b.bank_code)}">${esc(b.bank_name)} (${esc(b.bank_code)} — Routing: ${esc(b.routing_number)})</option>`
+        ).join('');
+        if (prev && partnerCatalog.banks.some(b => b.bank_code === prev)) {
+          bankSel.value = prev;
+        }
+        refreshIbPresets();
+        updateIbFeePreview();
+      } catch (e) {}
+    }
 
     async function loadData() {
       try {
@@ -130,6 +266,7 @@
         const kycStatus = String((currentCustomer && currentCustomer.kyc_status) || (user && user.kyc_status) || '').trim().toLowerCase();
         const kycLock = document.getElementById('kycLockContainer');
         const transferBtn = document.getElementById('transferSubmitBtn');
+        const ibSubmitBtn = document.getElementById('ibSubmitBtn');
         const kycBadge = document.getElementById('kycApprovedBadge');
 
         const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
@@ -140,6 +277,9 @@
           transferBtn.setAttribute('data-bn', '⚠️ KYC ভেরিফিকেশন ছাড়া ট্রান্সফার বন্ধ');
           transferBtn.setAttribute('data-en', '⚠️ Transfer Restricted Without KYC');
           transferBtn.innerText = isBn ? '⚠️ KYC ভেরিফিকেশন ছাড়া ট্রান্সফার বন্ধ' : '⚠️ Transfer Restricted Without KYC';
+          ibSubmitBtn.disabled = true;
+          ibSubmitBtn.style.opacity = '0.6';
+          ibSubmitBtn.innerText = transferBtn.innerText;
         } else {
           kycLock.style.display = 'none';
           kycBadge.style.display = 'inline-block';
@@ -148,6 +288,9 @@
           transferBtn.setAttribute('data-bn', '📤 তাৎক্ষণিক ট্রান্সফার নিশ্চিত করুন');
           transferBtn.setAttribute('data-en', '📤 Confirm Instant Transfer');
           transferBtn.innerText = isBn ? '📤 তাৎক্ষণিক ট্রান্সফার নিশ্চিত করুন' : '📤 Confirm Instant Transfer';
+          ibSubmitBtn.disabled = false;
+          ibSubmitBtn.style.opacity = '1';
+          ibSubmitBtn.innerText = isBn ? '🌐 আন্তঃব্যাংক ফান্ড পাঠান' : '🌐 Send Inter-Bank Transfer';
         }
         loadHistory();
       } catch (err) {
@@ -183,7 +326,7 @@
               <tbody>
                 ${list.map(t => {
                   const normType = String(t.type || '').trim().toUpperCase();
-                  const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'REFUND'].includes(normType);
+                  const isCredit = t.is_credit === true || t.direction === 'CREDIT' || ['CREDIT', 'DEPOSIT', 'TRANSFER_IN', 'INTERBANK_IN', 'REFUND'].includes(normType);
                   let badgeText = isBn ? 'আউটগোয়িং ট্রান্সফার' : 'Outgoing Transfer';
                   let badgeClass = 'badge-rejected';
 
@@ -193,6 +336,12 @@
                   } else if (normType === 'TRANSFER_IN') {
                     badgeText = isBn ? 'ইনকামিং / ক্রেডিট' : 'Incoming / Credit';
                     badgeClass = 'badge-approved';
+                  } else if (normType === 'INTERBANK_IN') {
+                    badgeText = isBn ? '🌐 আন্তঃব্যাংক প্রাপ্তি' : '🌐 Inter-Bank In';
+                    badgeClass = 'badge-approved';
+                  } else if (normType === 'INTERBANK_OUT') {
+                    badgeText = isBn ? '🌐 আন্তঃব্যাংক প্রেরণ' : '🌐 Inter-Bank Out';
+                    badgeClass = 'badge-rejected';
                   } else if (normType === 'FEE') {
                     badgeText = isBn ? 'সার্ভিস ফি (ডেবিট)' : 'Service Fee';
                     badgeClass = 'badge-rejected';
@@ -207,6 +356,7 @@
                     badgeClass = 'badge-approved';
                   }
 
+                  const esc = (s) => (window.UI ? window.UI.escapeHtml(s) : String(s || ''));
                   let counterpartyText = t.counterparty_name || t.counterparty_account || '-';
                   if (t.counterparty_name && t.counterparty_account) {
                     counterpartyText = `${t.counterparty_name} (${t.counterparty_account})`;
@@ -214,7 +364,7 @@
 
                   return `
                     <tr>
-                      <td><code>${t.transaction_number}</code></td>
+                      <td><code>${esc(t.transaction_number)}</code></td>
                       <td>
                         <span class="badge ${badgeClass}">
                           ${badgeText}
@@ -223,7 +373,7 @@
                       <td style="font-weight:800; color:${isCredit ? '#059669' : '#e11d48'}; font-size:0.95rem;">
                         ${isCredit ? '+' : '-'}${Number(t.amount).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT
                       </td>
-                      <td style="font-size:0.86rem; color:#334155; font-weight:500;">${counterpartyText}</td>
+                      <td style="font-size:0.86rem; color:#334155; font-weight:500;">${esc(counterpartyText)}</td>
                       <td style="font-weight:700; color:#0f172a;">${Number(t.balance_after).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} BDT</td>
                       <td style="font-size:0.82rem; color:#64748b; font-weight:500;">${new Date(t.created_at).toLocaleString()}</td>
                     </tr>
@@ -263,7 +413,8 @@
           reference
         });
 
-        window.showToast(isBn ? `✅ ${amount} BDT সফলভাবে ট্রান্সফার হয়েছে! নতুন ব্যালেন্স: ${parseFloat(res.sender_balance).toFixed(2)} BDT` : `✅ Successfully transferred ${amount} BDT! New balance: ${parseFloat(res.sender_balance).toFixed(2)} BDT`, 'success');
+        const newBalVal = parseFloat(res.remaining_balance ?? res.sender_balance ?? 0).toFixed(2);
+        window.showToast(isBn ? `✅ ${amount} BDT সফলভাবে ট্রান্সফার হয়েছে! নতুন ব্যালেন্স: ${newBalVal} BDT` : `✅ Successfully transferred ${amount} BDT! New balance: ${newBalVal} BDT`, 'success');
         document.getElementById('transferForm').reset();
         loadData();
       } catch (err) {
@@ -274,6 +425,104 @@
       }
     });
 
+    // Mode tabs
+    document.getElementById('modeInternalBtn').addEventListener('click', () => {
+      document.getElementById('modeInternalBtn').classList.add('active');
+      document.getElementById('modeInterbankBtn').classList.remove('active');
+      document.getElementById('transferForm').style.display = 'block';
+      document.getElementById('interbankForm').style.display = 'none';
+    });
+    document.getElementById('modeInterbankBtn').addEventListener('click', () => {
+      document.getElementById('modeInterbankBtn').classList.add('active');
+      document.getElementById('modeInternalBtn').classList.remove('active');
+      document.getElementById('transferForm').style.display = 'none';
+      document.getElementById('interbankForm').style.display = 'block';
+    });
+
+    document.getElementById('ibTargetBank').addEventListener('change', () => {
+      refreshIbPresets();
+      document.getElementById('ibTargetAccount').value = '';
+      document.getElementById('ibRecipientName').value = '';
+      document.getElementById('ibLookupResult').innerHTML = '';
+    });
+
+    document.getElementById('ibPresetAccount').addEventListener('change', (e) => {
+      const opt = e.target.selectedOptions[0];
+      if (e.target.value) {
+        document.getElementById('ibTargetAccount').value = e.target.value;
+        document.getElementById('ibRecipientName').value = opt?.getAttribute('data-holder') || '';
+        document.getElementById('ibVerifyBtn').click();
+      }
+    });
+
+    document.getElementById('ibChannel').addEventListener('change', updateIbFeePreview);
+    document.getElementById('ibAmount').addEventListener('input', updateIbFeePreview);
+
+    document.getElementById('ibVerifyBtn').addEventListener('click', async () => {
+      const bankCode = document.getElementById('ibTargetBank').value;
+      const accNo = document.getElementById('ibTargetAccount').value.trim();
+      const box = document.getElementById('ibLookupResult');
+      const esc = (s) => (window.UI ? window.UI.escapeHtml(s) : String(s || ''));
+      if (!bankCode || !accNo) {
+        box.innerHTML = `<span style="color:#dc2626;">Select bank &amp; enter account number.</span>`;
+        return;
+      }
+      box.innerHTML = `<span style="color:#64748b;">Checking Partner Bank registry...</span>`;
+      try {
+        const res = await window.api.get(`/api/transfers/lookup-partner?bank_code=${encodeURIComponent(bankCode)}&account_number=${encodeURIComponent(accNo)}`);
+        if (res.found && res.account) {
+          document.getElementById('ibRecipientName').value = res.account.holder_name;
+          box.innerHTML = `<span style="color:#15803d; font-weight:700;">✅ Verified: ${esc(res.account.holder_name)} (${esc(res.account.branch_name)})</span>`;
+        } else {
+          box.innerHTML = `<span style="color:#b45309;">ℹ️ ${esc(res.message || 'Unregistered demo account — enter recipient name below.')}</span>`;
+        }
+      } catch (err) {
+        box.innerHTML = `<span style="color:#dc2626;">${esc(err.message)}</span>`;
+      }
+    });
+
+    document.getElementById('interbankForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : true;
+      const kycStatus = String((currentCustomer && currentCustomer.kyc_status) || '').trim().toLowerCase();
+      if (kycStatus !== 'approved') {
+        window.showToast(isBn ? 'আপনার KYC অনুমোদিত নয়। ট্রান্সফার সম্পন্ন করা সম্ভব নয়।' : 'Your KYC is not approved.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('ibSubmitBtn');
+      const origText = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = isBn ? '⏳ আন্তঃব্যাংক ক্লিয়ারিং চলছে...' : '⏳ Processing Inter-Bank Clearing...';
+
+      try {
+        const res = await window.api.post('/api/transfers/interbank', {
+          target_bank_code: document.getElementById('ibTargetBank').value,
+          target_account_number: document.getElementById('ibTargetAccount').value.trim(),
+          recipient_name: document.getElementById('ibRecipientName').value.trim(),
+          channel: document.getElementById('ibChannel').value,
+          amount: parseFloat(document.getElementById('ibAmount').value),
+          reference: document.getElementById('ibReference').value.trim(),
+        });
+        window.showToast(
+          `✅ ${res.message} (Ref: ${res.transaction_number} | New Balance: ৳${parseFloat(res.remaining_balance).toFixed(2)})`,
+          'success'
+        );
+        document.getElementById('ibAmount').value = '';
+        document.getElementById('ibReference').value = '';
+        document.getElementById('ibLookupResult').innerHTML = '';
+        updateIbFeePreview();
+        loadPartnerBanksForTransfer();
+        loadData();
+      } catch (err) {
+        window.showToast(err.message || (isBn ? 'আন্তঃব্যাংক ট্রান্সফার ব্যর্থ হয়েছে।' : 'Inter-Bank transfer failed.'), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = origText;
+      }
+    });
+
+    loadPartnerBanksForTransfer();
     loadData();
   </script>
 </body>

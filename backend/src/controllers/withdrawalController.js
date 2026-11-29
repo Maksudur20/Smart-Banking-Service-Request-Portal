@@ -80,6 +80,20 @@ async function submitWithdrawal(req, res, next) {
       });
     }
 
+    // Prevent reusing an already pending/approved/completed cheque number on the same account
+    const dupCheque = await client.query(
+      `SELECT id, status FROM cash_withdrawals
+       WHERE customer_id = $1 AND LOWER(TRIM(cheque_number)) = LOWER(TRIM($2)) AND status != 'Rejected'
+       LIMIT 1`,
+      [customer.id, cheque_number]
+    );
+    if (dupCheque.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `এই চেক নম্বরটি (${cheque_number.trim()}) ইতিমধ্যেই ব্যবহৃত হয়েছে (${dupCheque.rows[0].status})। অনুগ্রহ করে নতুন চেকের পাতা ব্যবহার করুন।`
+      });
+    }
+
     // 3. Upload Cheque Image to Cloudinary
     let uploadRes;
     try {

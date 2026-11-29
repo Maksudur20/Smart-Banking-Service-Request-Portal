@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { uploadFileBuffer, deleteDocument } = require('../services/cloudinaryService');
 const { provisionStarterKit } = require('../utils/cardChequeHelper');
+const emailService = require('../services/emailService');
 
 /**
  * Get current customer's KYC details and documents
@@ -351,6 +352,18 @@ async function reviewKYCApplication(req, res, next) {
     );
 
     await client.query('COMMIT');
+
+    try {
+      await emailService.sendKycDecisionEmail(
+        customer.email,
+        customer.full_name,
+        decision,
+        customer.account_number,
+        remarks || ''
+      );
+    } catch (mailErr) {
+      console.error('[KYC Decision Email Error]:', mailErr.message);
+    }
 
     res.json({
       success: true,

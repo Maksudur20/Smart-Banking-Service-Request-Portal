@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Other Bank Customer Demo Portal - Inter-Bank Clearing Network</title>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.3">
+  <style>
+    body.ob-body {
+      background: #f1f5f9;
+      min-height: 100vh;
+      margin: 0;
+      color: #0f172a;
+    }
+    .ob-topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-bottom: 3px solid #38bdf8;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+    }
+    .ob-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .ob-brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.25rem;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+    }
+    .ob-top-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .ob-container {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px 48px;
+    }
+    .ob-bank-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .ob-bank-pill {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+      position: relative;
+      overflow: hidden;
+    }
+    .ob-bank-pill:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+    }
+    .ob-bank-pill.active {
+      border-color: var(--bank-color, #0284c7);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+    }
+    .ob-bank-pill::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: var(--bank-color, #0284c7);
+    }
+    .ob-hero-card {
+      border-radius: 16px;
+      color: #ffffff;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      align-items: center;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.15);
+    }
+    @media (max-width: 860px) {
+      .ob-hero-card { grid-template-columns: 1fr; }
+      .ob-main-grid { grid-template-columns: 1fr !important; }
+    }
+    .ob-main-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .ob-tab-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      background: #f8fafc;
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    .ob-tab-btn {
+      flex: 1;
+      min-width: 145px;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+      transition: all 0.15s ease;
+    }
+    .ob-tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+    }
+    .ob-quick-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ob-quick-chip:hover {
+      background: #bae6fd;
+    }
+    .ob-summary-strip {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    .ob-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .ob-modal-backdrop.open {
+      display: flex;
+    }
+    .ob-modal-card {
+      background: #ffffff;
+      border-radius: 16px;
+      max-width: 480px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body class="ob-body">
+  <header class="ob-topbar">
+    <div class="ob-brand-wrap">
+      <div class="ob-brand-badge">🏛️</div>
+      <div>
+        <div style="font-weight:800; font-size:1.12rem;" data-bn="অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)" data-en="Other Bank Customer Demo Portal (BD Inter-Bank Network)">অন্যান্য ব্যাংক কাস্টমার ডেমো পোর্টাল (BD Inter-Bank Network)</div>
+        <div style="font-size:0.8rem; color:#cbd5e1;" data-bn="NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন" data-en="Real-time NPSB / BEFTN / RTGS inter-bank clearing &amp; external bank account operations">NPSB / BEFTN / RTGS রিয়েল-টাইম ইন্টার-ব্যাংক ক্লিয়ারিং এবং অন্যান্য ব্যাংকের লেনদেন সিমুলেশন</div>
+      </div>
+    </div>
+    <div class="ob-top-actions">
+      <button type="button" id="obLangBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.3); font-weight:700;">
+        🌐 বাংলা / English
+      </button>
+      <a href="/index.html" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#ffffff; border:1px solid rgba(255,255,255,0.28); text-decoration:none; font-weight:700;" data-bn="🏠 হোম" data-en="🏠 Home">🏠 হোম</a>
+      <a href="/customer/transfer.html" id="smartPortalLink" class="btn btn-primary btn-sm" style="text-decoration:none; font-weight:700;" data-bn="🏦 Smart Banking পোর্টাল" data-en="🏦 Smart Banking Portal">🏦 Smart Banking পোর্টাল</a>
+    </div>
+  </header>
+
+  <main class="ob-container">
+    <!-- Partner Bank Selector Strip -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0; font-size:1.08rem; font-weight:800;" data-bn="১. পার্টনার ব্যাংক নির্বাচন করুন (বাংলাদেশের ৬টি ব্যাংক)" data-en="1. Select Partner Bank (6 Bangladeshi Banks)">১. পার্টনার ব্যাংক নির্বাচন করুন (বাংলাদেশের ৬টি ব্যাংক)</h2>
+        <div style="font-size:0.82rem; color:#64748b;" data-bn="যেকোনো ব্যাংক সিলেক্ট করে সেই ব্যাংকের গ্রাহকের অ্যাকাউন্ট থেকে Smart Banking বা অন্য ব্যাংকে টাকা পাঠান ও লেনদেন করুন।" data-en="Select any bank to inspect customer accounts, send money to Smart Banking PLC or other banks, deposit cash, and pay bills.">যেকোনো ব্যাংক সিলেক্ট করে সেই ব্যাংকের গ্রাহকের অ্যাকাউন্ট থেকে Smart Banking বা অন্য ব্যাংকে টাকা পাঠান ও লেনদেন করুন।</div>
+      </div>
+      <button type="button" id="openNewAccountModalBtn" class="btn btn-primary btn-sm" style="font-weight:700;" data-bn="+ নতুন ডেমো ব্যাংক অ্যাকাউন্ট খুলুন" data-en="+ Open New Demo Bank Account">
+        + নতুন ডেমো ব্যাংক অ্যাকাউন্ট খুলুন
+      </button>
+    </div>
+
+    <div class="ob-bank-grid" id="bankSelectorGrid">
+      <div style="padding:18px; background:#fff; border-radius:12px; color:#64748b;">Loading partner banks...</div>
+    </div>
+
+    <!-- Active Partner Bank Account Hero -->
+    <section class="ob-hero-card" id="activeBankHero" style="background:linear-gradient(135deg, #0056a3 0%, #0f172a 100%);">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <span id="heroBankBadge" style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:6px; font-size:0.75rem; font-weight:800; letter-spacing:0.6px;">DBBL</span>
+          <span id="heroBankMeta" style="font-size:0.8rem; opacity:0.9;">Routing: — | SWIFT: —</span>
+        </div>
+        <h1 id="heroBankName" style="margin:0 0 12px; font-size:1.45rem; font-weight:800;">Dutch-Bangla Bank PLC</h1>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:0.78rem; font-weight:700; color:rgba(255,255,255,0.85); display:block; margin-bottom:5px;" data-bn="সক্রিয় গ্রাহক অ্যাকাউন্ট নির্বাচন করুন" data-en="Select Active Customer Account">সক্রিয় গ্রাহক অ্যাকাউন্ট নির্বাচন করুন</label>
+          <select id="activeAccountSelect" class="form-control" style="background:rgba(255,255,255,0.96); color:#0f172a; font-weight:700; border:none;"></select>
+        </div>
+        <div id="heroAccountDetails" style="font-size:0.82rem; color:rgba(255,255,255,0.92);"></div>
+      </div>
+
+      <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:14px; padding:18px 20px; backdrop-filter:blur(6px);">
+        <div style="font-size:0.8rem; opacity:0.88; font-weight:600;" data-bn="বর্তমান উপলব্ধ ব্যালেন্স" data-en="Available Account Balance">বর্তমান উপলব্ধ ব্যালেন্স</div>
+        <div id="heroAccountBalance" style="font-size:2rem; font-weight:900; margin:6px 0; font-family:ui-monospace, monospace;">৳ 0.00</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; font-size:0.78rem; opacity:0.92;">
+          <span id="heroAccountStatus">Status: Active</span>
+          <button type="button" id="refreshPortalBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#ffffff; border:1px solid rgba(255,255,255,0.35); font-weight:700;" data-bn="🔄 রিফ্রেশ" data-en="🔄 Refresh">🔄 রিফ্রেশ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Operations + Statement Grid -->
+    <div class="ob-main-grid">
+      <!-- Left: Banking Operations -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title" data-bn="২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা" data-en="2. Transactions &amp; Banking Operations">২. এই ব্যাংক থেকে লেনদেন ও ব্যাংকিং সেবা</h3>
+          <p class="card-subtitle" data-bn="অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।" data-en="Send funds to Smart Banking PLC or other partner banks, deposit cash, or pay utility bills.">অন্য ব্যাংক থেকে Smart Banking PLC অথবা অপর কোনো ব্যাংকে রিয়েল-টাইম ফান্ড ট্রান্সফার এবং জমা/বিল পরিশোধ করুন।</p>
+        </div>
+
+        <div class="ob-tab-row">
+          <button type="button" class="ob-tab-btn active" data-tab="to-smartbank" data-bn="🏦 Smart Bank-এ পাঠান" data-en="🏦 Send to Smart Bank">🏦 Smart Bank-এ পাঠান</button>
+          <button type="button" class="ob-tab-btn" data-tab="to-partner" data-bn="🌐 অন্য ব্যাংকে পাঠান" data-en="🌐 Send to Other Bank">🌐 অন্য ব্যাংকে পাঠান</button>
+          <button type="button" class="ob-tab-btn" data-tab="deposit-bill" data-bn="💵 জমা ও ইউটিলিটি বিল" data-en="💵 Cash In &amp; Bill Pay">💵 জমা ও ইউটিলিটি বিল</button>
+        </div>
+
+        <!-- Tab 1: Send to Smart Banking PLC -->
+        <form id="sendToSmartBankForm">
+          <div id="loggedInSmartHelper" style="display:none; margin-bottom:14px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:0.82rem;">
+            <span style="color:#0369a1; font-weight:700;" data-bn="আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:" data-en="Your Signed-In Smart Banking A/C:">আপনার লগইনকৃত Smart Banking অ্যাকাউন্ট:</span>
+            <button type="button" id="fillMySmartAccountBtn" class="ob-quick-chip" style="margin-left:6px;"></button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label required" data-bn="প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর" data-en="Recipient Smart Banking Account No.">প্রাপকের Smart Banking অ্যাকাউন্ট নম্বর</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="sbTargetAccount" class="form-control" placeholder="e.g. SB-2026-XXXXXX" required>
+              <button type="button" id="verifySmartAccountBtn" class="btn btn-secondary btn-sm" style="white-space:nowrap; font-weight:700;" data-bn="🔍 যাচাই করুন" data-en="🔍 Verify">🔍 যাচাই করুন</button>
+            </div>
+            <div id="sbLookupResult" style="margin-top:6px; font-size:0.82rem;"></div>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
+              <select id="sbChannel" class="form-control">
+                <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
+                <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
+                <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
+              <input type="number" id="sbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 5000" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
+            <input type="text" id="sbNote" class="form-control" maxlength="120" placeholder="e.g. Salary / Invoice / Family Support">
+          </div>
+
+          <div class="ob-summary-strip" id="sbFeeSummary">
+            Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
+          </div>
+
+          <button type="submit" id="sbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="🚀 Smart Banking PLC-তে ফান্ড পাঠান" data-en="🚀 Transfer to Smart Banking PLC">
+            🚀 Smart Banking PLC-তে ফান্ড পাঠান
+          </button>
+        </form>
+
+        <!-- Tab 2: Send to Another Partner Bank -->
+        <form id="sendToPartnerForm" style="display:none;">
+          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label required" data-bn="গন্তব্য ব্যাংক" data-en="Destination Bank">গন্তব্য ব্যাংক</label>
+              <select id="pbTargetBank" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" data-bn="ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)" data-en="Pick Existing Demo A/C (Optional)">ডেমো অ্যাকাউন্ট থেকে বেছে নিন (ঐচ্ছিক)</label>
+              <select id="pbPresetAccount" class="form-control">
+                <option value="">-- Manual Account Entry --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label required" data-bn="প্রাপকের অ্যাকাউন্ট নম্বর" data-en="Destination Account No.">প্রাপকের অ্যাকাউন্ট নম্বর</label>
+              <input type="text" id="pbTargetAccount" class="form-control" placeholder="e.g. 1501204488001" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label required" data-bn="প্রাপকের নাম" data-en="Beneficiary Name">প্রাপকের নাম</label>
+              <input type="text" id="pbTargetHolder" class="form-control" placeholder="e.g. Mahmudul Hasan" required>
+            </div>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label required" data-bn="ক্লিয়ারিং চ্যানেল" data-en="Clearing Channel">ক্লিয়ারিং চ্যানেল</label>
+              <select id="pbChannel" class="form-control">
+                <option value="NPSB">NPSB (Instant — Fee ৳10)</option>
+                <option value="BEFTN">BEFTN (Standard — Fee ৳0)</option>
+                <option value="RTGS">RTGS (High Value — Fee ৳100)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
+              <input type="number" id="pbAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 2500" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" data-bn="নোট / রেফারেন্স (ঐচ্ছিক)" data-en="Note / Reference (Optional)">নোট / রেফারেন্স (ঐচ্ছিক)</label>
+            <input type="text" id="pbNote" class="form-control" maxlength="120" placeholder="e.g. Vendor settlement">
+          </div>
+
+          <div class="ob-summary-strip" id="pbFeeSummary">
+            Amount: ৳0.00 + Fee: ৳10.00 = Total Debit: ৳10.00
+          </div>
+
+          <button type="submit" id="pbSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন" data-en="🌐 Execute Inter-Bank Transfer">
+            🌐 অন্য ব্যাংকে ফান্ড ট্রান্সফার করুন
+          </button>
+        </form>
+
+        <!-- Tab 3: Cash Deposit & Utility Bill Payment -->
+        <div id="depositBillSection" style="display:none;">
+          <form id="quickActionForm">
+            <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="form-group">
+                <label class="form-label required" data-bn="কার্যক্রম" data-en="Operation Type">কার্যক্রম</label>
+                <select id="qaType" class="form-control">
+                  <option value="DEPOSIT">💵 Cash Deposit (Add Balance)</option>
+                  <option value="BILL_PAY">💡 Utility Bill / Merchant Pay</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label required" data-bn="পরিমাণ (BDT)" data-en="Amount (BDT)">পরিমাণ (BDT)</label>
+                <input type="number" id="qaAmount" class="form-control" min="1" step="0.01" placeholder="e.g. 1500" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" data-bn="বিবরণ / বিল নম্বর" data-en="Description / Bill Reference">বিবরণ / বিল নম্বর</label>
+              <input type="text" id="qaNote" class="form-control" maxlength="120" placeholder="e.g. DESCO Electricity Bill / Branch Deposit">
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|1250|DESCO Electricity Bill">⚡ DESCO ৳1,250</button>
+              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|990|Titas Gas Monthly Bill">🔥 Titas Gas ৳990</button>
+              <button type="button" class="ob-quick-chip" data-qa-preset="BILL_PAY|650|Dhaka WASA Water Bill">💧 WASA ৳650</button>
+              <button type="button" class="ob-quick-chip" data-qa-preset="DEPOSIT|10000|ATM / Branch Cash Deposit">💵 Cash In ৳10,000</button>
+            </div>
+
+            <button type="submit" id="qaSubmitBtn" class="btn btn-primary btn-block" style="font-weight:700;" data-bn="✅ ব্যাংকিং লেনদেন সম্পন্ন করুন" data-en="✅ Complete Banking Operation">
+              ✅ ব্যাংকিং লেনদেন সম্পন্ন করুন
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Account Statement & Clearing Ledger -->
+      <div class="card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 class="card-title" data-bn="৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার" data-en="3. Live Account Statement &amp; Clearing Ledger">৩. লাইভ লেনদেন বিবরণী ও ক্লিয়ারিং লেজার</h3>
+            <p class="card-subtitle" id="statementSubtitle" data-bn="সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন" data-en="Credits and debits for the selected account">সিলেক্ট করা অ্যাকাউন্টের সকল ডেবিট ও ক্রেডিট লেনদেন</p>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="viewAccStmtBtn" class="btn btn-primary btn-sm" data-bn="অ্যাকাউন্ট স্টেটমেন্ট" data-en="Account Statement">অ্যাকাউন্ট স্টেটমেন্ট</button>
+            <button type="button" id="viewAllLedgerBtn" class="btn btn-secondary btn-sm" data-bn="সকল ক্লিয়ারিং" data-en="All Clearing">সকল ক্লিয়ারিং</button>
+          </div>
+        </div>
+
+        <div class="table-container" style="max-height:510px; overflow-y:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-bn="রেফারেন্স ও সময়" data-en="Ref &amp; Time">রেফারেন্স ও সময়</th>
+                <th data-bn="চ্যানেল" data-en="Channel">চ্যানেল</th>
+                <th data-bn="বিবরণ / পক্ষসমূহ" data-en="Details / Parties">বিবরণ / পক্ষসমূহ</th>
+                <th data-bn="পরিমাণ" data-en="Amount">পরিমাণ</th>
+              </tr>
+            </thead>
+            <tbody id="statementTableBody">
+              <tr><td colspan="4" class="text-center text-muted">Loading transactions...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create New External Bank Demo Account Modal -->
+  <div id="newAccModal" class="ob-modal-backdrop">
+    <div class="ob-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="margin:0; font-size:1.1rem;" data-bn="🏦 নতুন পার্টনার ব্যাংক অ্যাকাউন্ট খুলুন" data-en="🏦 Open New Partner Bank Demo Account">🏦 নতুন পার্টনার ব্যাংক অ্যাকাউন্ট খুলুন</h3>
+        <button type="button" id="closeNewAccModalBtn" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#64748b;">&times;</button>
+      </div>
+      <form id="createExtAccountForm">
+        <div class="form-group">
+          <label class="form-label required" data-bn="ব্যাংক নির্বাচন করুন" data-en="Select Bank">ব্যাংক নির্বাচন করুন</label>
+          <select id="newAccBankCode" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label required" data-bn="গ্রাহকের পূর্ণ নাম" data-en="Account Holder Full Name">গ্রাহকের পূর্ণ নাম</label>
+          <input type="text" id="newAccHolder" class="form-control" placeholder="e.g. Tariqul Islam" required>
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label class="form-label" data-bn="শাখার নাম" data-en="Branch Name">শাখার নাম</label>
+            <input type="text" id="newAccBranch" class="form-control" value="Motijheel Principal Branch">
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-bn="অ্যাকাউন্টের ধরন" data-en="Account Type">অ্যাকাউন্টের ধরন</label>
+            <select id="newAccType" class="form-control">
+              <option value="Savings Account">Savings Account</option>
+              <option value="Current Account">Current Account</option>
+              <option value="Salary Account">Salary Account</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label required" data-bn="প্রারম্ভিক ব্যালেন্স (BDT)" data-en="Opening Balance (BDT)">প্রারম্ভিক ব্যালেন্স (BDT)</label>
+          <input type="number" id="newAccBalance" class="form-control" value="50000" min="0" max="50000000" step="0.01" required>
+        </div>
+        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+          <button type="button" id="cancelNewAccBtn" class="btn btn-secondary btn-sm" data-bn="বাতিল" data-en="Cancel">বাতিল</button>
+          <button type="submit" id="createExtAccSubmitBtn" class="btn btn-primary btn-sm" style="font-weight:700;" data-bn="✅ অ্যাকাউন্ট তৈরি করুন" data-en="✅ Create Account">✅ অ্যাকাউন্ট তৈরি করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/assets/js/api.js?v=4.3"></script>
+  <script src="/assets/js/common.js?v=4.3"></script>
+  <script>
+    const CHANNEL_FEE_MAP = { NPSB: 10, BEFTN: 0, RTGS: 100 };
+
+    const portalState = {
+      banks: [],
+      accounts: [],
+      recentTransactions: [],
+      accountTransactions: [],
+      selectedBankCode: null,
+      selectedAccountId: null,
+      ledgerMode: 'account', // 'account' | 'all'
+    };
+
+    function isBangla() {
+      return window.UI ? window.UI.getLanguage() === 'bn' : true;
+    }
+
+    function esc(v) {
+      return window.UI ? window.UI.escapeHtml(v) : String(v || '');
+    }
+
+    function formatBdt(v) {
+      const n = parseFloat(v || 0);
+      return `৳${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function getSelectedBank() {
+      return portalState.banks.find(b => b.bank_code === portalState.selectedBankCode) || portalState.banks[0] || null;
+    }
+
+    function getSelectedAccount() {
+      return portalState.accounts.find(a => a.id === portalState.selectedAccountId) || null;
+    }
+
+    function updateFeePreview(amountElId, channelElId, summaryElId) {
+      const amt = parseFloat(document.getElementById(amountElId).value || 0);
+      const ch = String(document.getElementById(channelElId).value || 'NPSB').toUpperCase();
+      const fee = CHANNEL_FEE_MAP[ch] ?? 0;
+      const validAmt = Number.isFinite(amt) && amt > 0 ? amt : 0;
+      const total = validAmt + fee;
+      const isBn = isBangla();
+      document.getElementById(summaryElId).innerHTML = isBn
+        ? `পাঠানোর পরিমাণ: <strong>${formatBdt(validAmt)}</strong> + ${esc(ch)} ফি: <strong>${formatBdt(fee)}</strong> = মোট ডেবিট: <strong style="color:#0284c7;">${formatBdt(total)}</strong>`
+        : `Transfer: <strong>${formatBdt(validAmt)}</strong> + ${esc(ch)} Fee: <strong>${formatBdt(fee)}</strong> = Total Debit: <strong style="color:#0284c7;">${formatBdt(total)}</strong>`;
+    }
+
+    function initSmartBankUserQuickFill() {
+      try {
+        const u = window.api.getUser();
+        const wrap = document.getElementById('loggedInSmartHelper');
+        const btn = document.getElementById('fillMySmartAccountBtn');
+        const topLink = document.getElementById('smartPortalLink');
+        if (u && u.role === 'CUSTOMER' && u.account_number) {
+          wrap.style.display = 'block';
+          btn.textContent = `⚡ ${u.account_number} (${u.full_name || 'Customer'})`;
+          btn.onclick = () => {
+            document.getElementById('sbTargetAccount').value = u.account_number;
+            document.getElementById('verifySmartAccountBtn').click();
+          };
+          if (topLink) topLink.href = '/customer/transfer.html';
+        } else {
+          wrap.style.display = 'none';
+          if (topLink) topLink.href = '/login.html';
+        }
+      } catch (e) {}
+    }
+
+    function renderBanks() {
+      const grid = document.getElementById('bankSelectorGrid');
+      const isBn = isBangla();
+      if (!portalState.banks.length) {
+        grid.innerHTML = '<div style="padding:16px; background:#fff; border-radius:10px;">No partner banks configured.</div>';
+        return;
+      }
+
+      if (!portalState.selectedBankCode || !portalState.banks.some(b => b.bank_code === portalState.selectedBankCode)) {
+        portalState.selectedBankCode = portalState.banks[0].bank_code;
+      }
+
+      grid.innerHTML = portalState.banks.map(bank => {
+        const count = portalState.accounts.filter(a => a.bank_code === bank.bank_code).length;
+        const active = bank.bank_code === portalState.selectedBankCode;
+        return `
+          <button type="button" class="ob-bank-pill ${active ? 'active' : ''}" data-bank-code="${esc(bank.bank_code)}" style="--bank-color:${esc(bank.theme_color)};">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-weight:900; font-size:0.85rem; color:${esc(bank.theme_color)};">${esc(bank.bank_code)}</span>
+              <span style="font-size:0.72rem; background:#f1f5f9; color:#334155; padding:2px 7px; border-radius:999px; font-weight:700;">${count} ${isBn ? 'অ্যাকাউন্ট' : 'A/Cs'}</span>
+            </div>
+            <div style="font-weight:700; font-size:0.88rem; color:#0f172a; line-height:1.25;">${esc(bank.bank_name)}</div>
+            <div style="font-size:0.72rem; color:#64748b; margin-top:4px;">Routing: ${esc(bank.routing_number)}</div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.ob-bank-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          portalState.selectedBankCode = btn.getAttribute('data-bank-code');
+          const bankAccounts = portalState.accounts.filter(a => a.bank_code === portalState.selectedBankCode);
+          portalState.selectedAccountId = bankAccounts.length ? bankAccounts[0].id : null;
+          renderAll();
+          loadSelectedAccountTransactions();
+        });
+      });
+
+      // Populate modal & target partner bank selects
+      const newAccBankSelect = document.getElementById('newAccBankCode');
+      newAccBankSelect.innerHTML = portalState.banks
+        .map(b => `<option value="${esc(b.bank_code)}" ${b.bank_code === portalState.selectedBankCode ? 'selected' : ''}>${esc(b.bank_name)} (${esc(b.bank_code)})</option>`)
+        .join('');
+
+      renderTargetBankOptions();
+    }
+
+    function renderTargetBankOptions() {
+      const pbTargetBank = document.getElementById('pbTargetBank');
+      const prevBank = pbTargetBank.value;
+      const otherBanks = portalState.banks.filter(b => b.bank_code !== portalState.selectedBankCode);
+      pbTargetBank.innerHTML = otherBanks
+        .map(b => `<option value="${esc(b.bank_code)}">${esc(b.bank_name)} (${esc(b.bank_code)})</option>`)
+        .join('');
+      if (prevBank && otherBanks.some(b => b.bank_code === prevBank)) {
+        pbTargetBank.value = prevBank;
+      }
+      renderPresetPartnerAccounts();
+    }
+
+    function renderPresetPartnerAccounts() {
+      const targetBankCode = document.getElementById('pbTargetBank').value;
+      const sel = document.getElementById('pbPresetAccount');
+      const matching = portalState.accounts.filter(a => a.bank_code === targetBankCode && a.id !== portalState.selectedAccountId);
+      sel.innerHTML = `<option value="">-- Manual Account Entry --</option>` + matching.map(a =>
+        `<option value="${esc(a.account_number)}" data-holder="${esc(a.account_holder_name)}">${esc(a.account_holder_name)} (${esc(a.account_number)})</option>`
+      ).join('');
+    }
+
+    function renderActiveHero() {
+      const bank = getSelectedBank();
+      const isBn = isBangla();
+      const bankAccounts = portalState.accounts.filter(a => a.bank_code === portalState.selectedBankCode);
+
+      if (!portalState.selectedAccountId || !bankAccounts.some(a => a.id === portalState.selectedAccountId)) {
+        portalState.selectedAccountId = bankAccounts.length ? bankAccounts[0].id : null;
+      }
+
+      const acc = getSelectedAccount();
+      const hero = document.getElementById('activeBankHero');
+
+      if (bank) {
+        hero.style.background = `linear-gradient(135deg, ${bank.theme_color || '#0284c7'} 0%, #0f172a 100%)`;
+        document.getElementById('heroBankBadge').textContent = bank.bank_code;
+        document.getElementById('heroBankName').textContent = bank.bank_name;
+        document.getElementById('heroBankMeta').textContent = `Routing: ${bank.routing_number} | SWIFT: ${bank.swift_code || 'N/A'} | Channels: ${bank.supported_channels}`;
+      }
+
+      const selectEl = document.getElementById('activeAccountSelect');
+      if (!bankAccounts.length) {
+        selectEl.innerHTML = `<option value="">No accounts yet in this bank</option>`;
+        document.getElementById('heroAccountDetails').textContent = isBn ? 'উপরে "+ নতুন ডেমো ব্যাংক অ্যাকাউন্ট খুলুন" বাটনে ক্লিক করুন।' : 'Click "+ Open New Demo Bank Account" above to create one.';
+        document.getElementById('heroAccountBalance').textContent = formatBdt(0);
+        document.getElementById('heroAccountStatus').textContent = 'Status: N/A';
+        return;
+      }
+
+      selectEl.innerHTML = bankAccounts.map(a =>
+        `<option value="${a.id}" ${a.id === acc.id ? 'selected' : ''}>${esc(a.account_holder_name)} — A/C: ${esc(a.account_number)} (${formatBdt(a.balance)})</option>`
+      ).join('');
+
+      if (acc) {
+        document.getElementById('heroAccountDetails').innerHTML =
+          `<strong>${esc(acc.account_holder_name)}</strong> • ${esc(acc.account_type)} • ${esc(acc.branch_name)}`;
+        document.getElementById('heroAccountBalance').textContent = formatBdt(acc.balance);
+        document.getElementById('heroAccountStatus').textContent = `A/C: ${acc.account_number} • Status: ${acc.status}`;
+      }
+    }
+
+    function renderStatementTable() {
+      const tbody = document.getElementById('statementTableBody');
+      const isBn = isBangla();
+      const acc = getSelectedAccount();
+      const list = portalState.ledgerMode === 'account' ? portalState.accountTransactions : portalState.recentTransactions;
+
+      const subtitle = document.getElementById('statementSubtitle');
+      if (portalState.ledgerMode === 'account' && acc) {
+        subtitle.textContent = isBn
+          ? `${acc.bank_name} — A/C ${acc.account_number} (${acc.account_holder_name})`
+          : `${acc.bank_name} — A/C ${acc.account_number} (${acc.account_holder_name})`;
+      } else {
+        subtitle.textContent = isBn
+          ? 'Smart Banking PLC ও সকল পার্টনার ব্যাংকের সাম্প্রতিক ক্লিয়ারিং লেনদেন'
+          : 'Recent Inter-Bank clearing across Smart Banking PLC & all Partner Banks';
+      }
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted" style="padding:26px;">${isBn ? 'এই মুহূর্তে কোনো লেনদেন রেকর্ড নেই।' : 'No transactions recorded yet.'}</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(tx => {
+        const dt = new Date(tx.created_at).toLocaleString();
+        const amt = parseFloat(tx.amount || 0);
+        const fee = parseFloat(tx.fee_amount || 0);
+        let isIncoming = false;
+
+        if (portalState.ledgerMode === 'account' && acc) {
+          isIncoming = (tx.to_bank_code === acc.bank_code && tx.to_account_number === acc.account_number);
+        } else {
+          isIncoming = (tx.to_bank_code === 'SMARTBANK' || tx.channel === 'CASH_COUNTER');
+        }
+
+        const amountColor = isIncoming ? '#15803d' : '#dc2626';
+        const sign = portalState.ledgerMode === 'account' ? (isIncoming ? '+' : '-') : '';
+
+        return `
+          <tr>
+            <td>
+              <div style="font-family:ui-monospace, monospace; font-size:0.76rem; font-weight:700; color:#0f172a;">${esc(tx.tx_ref)}</div>
+              <div style="font-size:0.72rem; color:#64748b;">${esc(dt)}</div>
+            </td>
+            <td>
+              <span class="badge ${tx.channel === 'NPSB' ? 'badge-approved' : tx.channel === 'RTGS' ? 'badge-pending-admin' : 'badge-submitted'}" style="font-size:0.72rem;">
+                ${esc(tx.channel)}
+              </span>
+            </td>
+            <td style="font-size:0.8rem;">
+              <div><strong>From:</strong> ${esc(tx.from_holder_name)} <span style="color:#64748b;">(${esc(tx.from_bank_code)} • ${esc(tx.from_account_number)})</span></div>
+              <div><strong>To:</strong> ${esc(tx.to_holder_name)} <span style="color:#0284c7;">(${esc(tx.to_bank_code)} • ${esc(tx.to_account_number)})</span></div>
+              ${tx.note ? `<div style="color:#64748b; font-size:0.74rem; margin-top:2px;">Note: ${esc(tx.note)}</div>` : ''}
+            </td>
+            <td style="text-align:right;">
+              <div style="font-weight:800; font-family:ui-monospace, monospace; color:${amountColor};">${sign}${formatBdt(amt)}</div>
+              ${fee > 0 ? `<div style="font-size:0.72rem; color:#64748b;">Fee: ${formatBdt(fee)}</div>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderBanks();
+      renderActiveHero();
+      renderStatementTable();
+      updateFeePreview('sbAmount', 'sbChannel', 'sbFeeSummary');
+      updateFeePreview('pbAmount', 'pbChannel', 'pbFeeSummary');
+      if (window.UI) window.UI.applyPortalTranslations();
+    }
+
+    async function loadPortalData(preserveSelection = true) {
+      try {
+        const res = await window.api.get('/api/partner-banks');
+        portalState.banks = res.banks || [];
+        portalState.accounts = res.accounts || [];
+        portalState.recentTransactions = res.recentTransactions || [];
+
+        if (!preserveSelection || !portalState.selectedBankCode) {
+          portalState.selectedBankCode = portalState.banks[0]?.bank_code || null;
+        }
+        renderAll();
+        await loadSelectedAccountTransactions();
+      } catch (err) {
+        window.showToast(err.message || 'Failed to load Partner Bank Portal.', 'error');
+      }
+    }
+
+    async function loadSelectedAccountTransactions() {
+      if (!portalState.selectedAccountId) {
+        portalState.accountTransactions = [];
+        renderStatementTable();
+        return;
+      }
+      try {
+        const res = await window.api.get(`/api/partner-banks/accounts/${portalState.selectedAccountId}/transactions`);
+        portalState.accountTransactions = res.transactions || [];
+        renderStatementTable();
+      } catch (err) {
+        portalState.accountTransactions = [];
+        renderStatementTable();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initSmartBankUserQuickFill();
+
+      document.getElementById('obLangBtn').addEventListener('click', () => {
+        if (window.UI) {
+          const next = window.UI.getLanguage() === 'bn' ? 'en' : 'bn';
+          window.UI.setPortalLanguage(next);
+          renderAll();
+        }
+      });
+
+      document.getElementById('activeAccountSelect').addEventListener('change', (e) => {
+        portalState.selectedAccountId = parseInt(e.target.value, 10) || null;
+        renderActiveHero();
+        loadSelectedAccountTransactions();
+      });
+
+      document.getElementById('refreshPortalBtn').addEventListener('click', () => loadPortalData(true));
+
+      // Tab switcher
+      document.querySelectorAll('.ob-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.ob-tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.getAttribute('data-tab');
+          document.getElementById('sendToSmartBankForm').style.display = tab === 'to-smartbank' ? 'block' : 'none';
+          document.getElementById('sendToPartnerForm').style.display = tab === 'to-partner' ? 'block' : 'none';
+          document.getElementById('depositBillSection').style.display = tab === 'deposit-bill' ? 'block' : 'none';
+        });
+      });
+
+      // Live Fee Previews
+      ['sbAmount', 'sbChannel'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => updateFeePreview('sbAmount', 'sbChannel', 'sbFeeSummary'));
+        document.getElementById(id).addEventListener('change', () => updateFeePreview('sbAmount', 'sbChannel', 'sbFeeSummary'));
+      });
+      ['pbAmount', 'pbChannel'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => updateFeePreview('pbAmount', 'pbChannel', 'pbFeeSummary'));
+        document.getElementById(id).addEventListener('change', () => updateFeePreview('pbAmount', 'pbChannel', 'pbFeeSummary'));
+      });
+
+      // Target Partner Bank changes
+      document.getElementById('pbTargetBank').addEventListener('change', () => {
+        renderPresetPartnerAccounts();
+        document.getElementById('pbTargetAccount').value = '';
+        document.getElementById('pbTargetHolder').value = '';
+      });
+
+      document.getElementById('pbPresetAccount').addEventListener('change', (e) => {
+        const opt = e.target.selectedOptions[0];
+        if (e.target.value) {
+          document.getElementById('pbTargetAccount').value = e.target.value;
+          document.getElementById('pbTargetHolder').value = opt?.getAttribute('data-holder') || '';
+        }
+      });
+
+      // Quick Deposit / Bill chips
+      document.querySelectorAll('[data-qa-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [action, amt, note] = btn.getAttribute('data-qa-preset').split('|');
+          document.getElementById('qaType').value = action;
+          document.getElementById('qaAmount').value = amt;
+          document.getElementById('qaNote').value = note;
+        });
+      });
+
+      // Statement View Toggle
+      document.getElementById('viewAccStmtBtn').addEventListener('click', () => {
+        portalState.ledgerMode = 'account';
+        document.getElementById('viewAccStmtBtn').className = 'btn btn-primary btn-sm';
+        document.getElementById('viewAllLedgerBtn').className = 'btn btn-secondary btn-sm';
+        renderStatementTable();
+      });
+      document.getElementById('viewAllLedgerBtn').addEventListener('click', () => {
+        portalState.ledgerMode = 'all';
+        document.getElementById('viewAllLedgerBtn').className = 'btn btn-primary btn-sm';
+        document.getElementById('viewAccStmtBtn').className = 'btn btn-secondary btn-sm';
+        renderStatementTable();
+      });
+
+      // Verify Smart Bank Account
+      document.getElementById('verifySmartAccountBtn').addEventListener('click', async () => {
+        const accNo = document.getElementById('sbTargetAccount').value.trim();
+        const box = document.getElementById('sbLookupResult');
+        if (!accNo) {
+          box.innerHTML = `<span style="color:#dc2626;">Please enter a Smart Banking account number.</span>`;
+          return;
+        }
+        box.innerHTML = `<span style="color:#64748b;">Verifying account...</span>`;
+        try {
+          const res = await window.api.get(`/api/partner-banks/smart-account-lookup?account_number=${encodeURIComponent(accNo)}`);
+          if (!res.found) {
+            box.innerHTML = `<span style="color:#dc2626; font-weight:700;">❌ Smart Banking account not found.</span>`;
+          } else {
+            const a = res.account;
+            const statusColor = a.account_operational_status === 'Closed' ? '#dc2626' : '#15803d';
+            box.innerHTML = `<span style="color:${statusColor}; font-weight:700;">✅ Verified: ${esc(a.holder_name)} (${esc(a.account_type)}) — Status: ${esc(a.account_operational_status)}</span>`;
+          }
+        } catch (err) {
+          box.innerHTML = `<span style="color:#dc2626;">${esc(err.message)}</span>`;
+        }
+      });
+
+      // Submit Transfer to Smart Banking PLC
+      document.getElementById('sendToSmartBankForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!portalState.selectedAccountId) {
+          return window.showToast('Please select or create a source partner bank account first.', 'error');
+        }
+        const btn = document.getElementById('sbSubmitBtn');
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Processing Inter-Bank Transfer...';
+        try {
+          const res = await window.api.post('/api/partner-banks/transfer', {
+            from_account_id: portalState.selectedAccountId,
+            to_bank_code: 'SMARTBANK',
+            to_account_number: document.getElementById('sbTargetAccount').value.trim(),
+            channel: document.getElementById('sbChannel').value,
+            amount: parseFloat(document.getElementById('sbAmount').value),
+            note: document.getElementById('sbNote').value.trim(),
+          });
+          window.showToast(`✅ ${res.message} (Ref: ${res.tx_ref})`, 'success');
+          document.getElementById('sbAmount').value = '';
+          document.getElementById('sbNote').value = '';
+          await loadPortalData(true);
+        } catch (err) {
+          window.showToast(err.message || 'Transfer failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+        }
+      });
+
+      // Submit Transfer to Another Partner Bank
+      document.getElementById('sendToPartnerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!portalState.selectedAccountId) {
+          return window.showToast('Please select a source account first.', 'error');
+        }
+        const btn = document.getElementById('pbSubmitBtn');
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Clearing Transfer...';
+        try {
+          const res = await window.api.post('/api/partner-banks/transfer', {
+            from_account_id: portalState.selectedAccountId,
+            to_bank_code: document.getElementById('pbTargetBank').value,
+            to_account_number: document.getElementById('pbTargetAccount').value.trim(),
+            to_holder_name: document.getElementById('pbTargetHolder').value.trim(),
+            channel: document.getElementById('pbChannel').value,
+            amount: parseFloat(document.getElementById('pbAmount').value),
+            note: document.getElementById('pbNote').value.trim(),
+          });
+          window.showToast(`✅ ${res.message} (Ref: ${res.tx_ref})`, 'success');
+          document.getElementById('pbAmount').value = '';
+          document.getElementById('pbNote').value = '';
+          await loadPortalData(true);
+        } catch (err) {
+          window.showToast(err.message || 'Transfer failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+        }
+      });
+
+      // Submit Cash Deposit / Utility Bill Payment
+      document.getElementById('quickActionForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!portalState.selectedAccountId) {
+          return window.showToast('Please select an account first.', 'error');
+        }
+        const btn = document.getElementById('qaSubmitBtn');
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Processing...';
+        try {
+          const res = await window.api.post(`/api/partner-banks/accounts/${portalState.selectedAccountId}/quick-action`, {
+            action: document.getElementById('qaType').value,
+            amount: parseFloat(document.getElementById('qaAmount').value),
+            note: document.getElementById('qaNote').value.trim(),
+          });
+          window.showToast(`✅ ${res.message}`, 'success');
+          document.getElementById('qaAmount').value = '';
+          document.getElementById('qaNote').value = '';
+          await loadPortalData(true);
+        } catch (err) {
+          window.showToast(err.message || 'Operation failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+        }
+      });
+
+      // Modal open/close & Create External Account
+      const modal = document.getElementById('newAccModal');
+      const closeModal = () => modal.classList.remove('open');
+      document.getElementById('openNewAccountModalBtn').addEventListener('click', () => modal.classList.add('open'));
+      document.getElementById('closeNewAccModalBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelNewAccBtn').addEventListener('click', closeModal);
+
+      document.getElementById('createExtAccountForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('createExtAccSubmitBtn');
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Creating...';
+        try {
+          const res = await window.api.post('/api/partner-banks/accounts', {
+            bank_code: document.getElementById('newAccBankCode').value,
+            account_holder_name: document.getElementById('newAccHolder').value.trim(),
+            branch_name: document.getElementById('newAccBranch').value.trim(),
+            account_type: document.getElementById('newAccType').value,
+            initial_balance: parseFloat(document.getElementById('newAccBalance').value),
+          });
+          window.showToast(`✅ ${res.message}`, 'success');
+          closeModal();
+          document.getElementById('newAccHolder').value = '';
+          portalState.selectedBankCode = res.account.bank_code;
+          portalState.selectedAccountId = res.account.id;
+          await loadPortalData(true);
+        } catch (err) {
+          window.showToast(err.message || 'Could not create account.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+        }
+      });
+
+      loadPortalData(false);
+    });
+  </script>
+</body>
+</html>

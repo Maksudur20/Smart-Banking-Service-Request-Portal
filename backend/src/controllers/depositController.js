@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
+const emailService = require('../services/emailService');
 
 /**
  * Customer submits a Deposit Request with Slip Upload
@@ -228,7 +229,7 @@ async function verifyDeposit(req, res, next) {
 
     // Lock deposit row for update
     const depRes = await client.query(
-      `SELECT d.*, c.user_id, c.balance, u.full_name 
+      `SELECT d.*, c.user_id, c.balance, u.full_name, u.email 
        FROM deposits d 
        JOIN customers c ON c.id = d.customer_id 
        JOIN users u ON u.id = c.user_id 
@@ -337,6 +338,20 @@ async function verifyDeposit(req, res, next) {
 
       await client.query('COMMIT');
 
+      try {
+        await emailService.sendDepositDecisionEmail(
+          deposit.email,
+          deposit.full_name,
+          deposit.deposit_number,
+          depositAmount,
+          'Approved',
+          newBalance,
+          remarks || ''
+        );
+      } catch (mailErr) {
+        console.error('[Deposit Approved Email Error]:', mailErr.message);
+      }
+
       res.json({
         success: true,
         message: `Deposit of BDT ${depositAmount.toLocaleString()} accepted and balance credited successfully.`,
@@ -379,6 +394,20 @@ async function verifyDeposit(req, res, next) {
       );
 
       await client.query('COMMIT');
+
+      try {
+        await emailService.sendDepositDecisionEmail(
+          deposit.email,
+          deposit.full_name,
+          deposit.deposit_number,
+          deposit.amount,
+          'Rejected',
+          null,
+          remarks
+        );
+      } catch (mailErr) {
+        console.error('[Deposit Rejected Email Error]:', mailErr.message);
+      }
 
       res.json({
         success: true,

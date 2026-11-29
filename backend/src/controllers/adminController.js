@@ -1500,6 +1500,8 @@ async function resetAllTestData(req, res, next) {
 
     // Delete customer transactions & requests
     await client.query('DELETE FROM real_transactions');
+    await client.query('DELETE FROM external_bank_transactions');
+    await client.query('DELETE FROM external_bank_accounts WHERE is_seed = FALSE');
     await client.query('DELETE FROM cash_withdrawals');
     await client.query('DELETE FROM deposits');
     await client.query('DELETE FROM account_closure_documents');

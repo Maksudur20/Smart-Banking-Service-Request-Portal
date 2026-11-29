@@ -513,6 +513,118 @@ async function sendCardBlockedAlert(email, customerName, maskedCardNumber, accou
   return sendEmail({ to: email, subject, html, label: 'Card Blocked Alert' });
 }
 
+/**
+ * Send KYC Verification Decision Email (Approved / Rejected / Docs Required)
+ */
+async function sendKycDecisionEmail(email, customerName, decision, accountNumber, remarks = '') {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeRemarks = escapeHtml(remarks);
+
+  const isApprove = decision === 'APPROVE';
+  const isDocs = decision === 'REQUEST_DOCS';
+  const gradient = isApprove ? '#059669, #047857' : (isDocs ? '#d97706, #b45309' : '#dc2626, #b91c1c');
+  const subject = isApprove
+    ? `✅ Smart Banking PLC — Your KYC & Account (${accountNumber}) Are Now Active`
+    : (isDocs
+      ? `⚠️ Smart Banking PLC — Additional KYC Documents Required`
+      : `❌ Smart Banking PLC — KYC Verification Update`);
+
+  const bodyText = isApprove
+    ? `Congratulations! Your KYC documents for account <code>${safeAcc}</code> have been verified and <strong>Approved</strong>. Fund transfers, full digital banking, and your starter <strong>10-leaf Cheque Book &amp; Debit Card</strong> issuance are now unlocked.`
+    : (isDocs
+      ? `Our KYC officer requires additional or clearer documents for account <code>${safeAcc}</code>. <strong>Remarks:</strong> ${safeRemarks || 'Please re-upload legible KYC files.'}`
+      : `Unfortunately, your KYC verification for account <code>${safeAcc}</code> was not approved. <strong>Reason:</strong> ${safeRemarks || 'Document verification mismatch.'}`);
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, ${gradient}); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">e-KYC Verification Notice</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">${bodyText}</p>
+        ${!isApprove ? `<p style="color: #64748b; font-size: 0.85rem; margin-top: 14px;">Please log in to your Customer Portal &rarr; <strong>My KYC &amp; Docs</strong> to re-upload clear documents.</p>` : ''}
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: `KYC ${decision}` });
+}
+
+/**
+ * Send Deposit Verification Email (Approved / Rejected)
+ */
+async function sendDepositDecisionEmail(email, customerName, depositNumber, amount, status, newBalance = null, remarks = '') {
+  const safeName = escapeHtml(customerName);
+  const safeRef = escapeHtml(depositNumber);
+  const safeRemarks = escapeHtml(remarks);
+  const isApproved = status === 'Approved';
+  const fmtAmt = parseFloat(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const subject = isApproved
+    ? `✅ Smart Banking PLC — Deposit BDT ${fmtAmt} Credited (${depositNumber})`
+    : `❌ Smart Banking PLC — Deposit Request ${depositNumber} Rejected`;
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, ${isApproved ? '#059669, #047857' : '#dc2626, #b91c1c'}); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Deposit Verification Update</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          ${isApproved
+            ? `Your deposit request <strong>${safeRef}</strong> of <strong>BDT ${fmtAmt}</strong> has been verified and credited to your account.${newBalance !== null ? ` Your updated balance is <strong>BDT ${parseFloat(newBalance).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>.` : ''}`
+            : `Your deposit request <strong>${safeRef}</strong> of <strong>BDT ${fmtAmt}</strong> was rejected by bank verification officers. Reason: <strong>${safeRemarks || 'Invalid or unmatched deposit slip.'}</strong>`}
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: `Deposit ${status}` });
+}
+
+/**
+ * Send Inter-Bank Transfer Confirmation Email
+ */
+async function sendInterbankTransferEmail(email, customerName, { amount, fee, bankName, targetAccount, recipientName, channel, txRef, newBalance }) {
+  const safeName = escapeHtml(customerName);
+  const fmtAmt = parseFloat(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtBal = parseFloat(newBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const subject = `🌐 Smart Banking PLC — Inter-Bank Transfer BDT ${fmtAmt} (${channel})`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #0284c7, #1d4ed8); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Inter-Bank Clearing Advice (${escapeHtml(channel)})</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your inter-bank transfer via <strong>${escapeHtml(channel)}</strong> has been processed:
+        </p>
+        <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 0.88rem; color: #0c4a6e; line-height: 1.8;">
+          Reference: <strong>${escapeHtml(txRef)}</strong><br>
+          Recipient Bank: <strong>${escapeHtml(bankName)}</strong><br>
+          Recipient A/C: <strong>${escapeHtml(targetAccount)}</strong> (${escapeHtml(recipientName)})<br>
+          Transfer Amount: <strong>BDT ${fmtAmt}</strong>${parseFloat(fee || 0) > 0 ? ` (Clearing Fee: BDT ${parseFloat(fee).toFixed(2)})` : ' (Fee: FREE)'}<br>
+          Updated Balance: <strong>BDT ${fmtBal}</strong>
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: 'Inter-Bank Transfer Notice' });
+}
+
 module.exports = {
   sendAdminLoginOTP,
   sendPasswordResetOTP,
@@ -525,4 +637,7 @@ module.exports = {
   sendChequeBookDeliveredEmail,
   sendCardReplacedEmail,
   sendCardBlockedAlert,
+  sendKycDecisionEmail,
+  sendDepositDecisionEmail,
+  sendInterbankTransferEmail,
 };
