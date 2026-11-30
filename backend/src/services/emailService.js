@@ -429,28 +429,32 @@ async function sendChequeBookDeliveredEmail(email, customerName, accountNumber, 
 }
 
 /**
- * Send Card Replacement Issued Email (new card after lost/damaged report)
+ * Send Card Re-issue Notice Email (Exact Same Card Number, New Security CVC)
  */
-async function sendCardReplacedEmail(email, customerName, maskedNewCardNumber, accountNumber) {
+async function sendCardReplacedEmail(email, customerName, maskedCardNumber, accountNumber, sameCardPreserved = true) {
   const safeName = escapeHtml(customerName);
   const safeAcc = escapeHtml(accountNumber);
-  const safeCard = escapeHtml(maskedNewCardNumber || 'XXXX XXXX XXXX XXXX');
-  const subject = `🔄 Smart Banking PLC — Your Replacement Card is Ready`;
+  const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
+  const subject = `🔄 Smart Banking PLC — Your Re-issued Debit Card is Ready`;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #7c3aed, #6d28d9); padding: 24px; text-align: center; color: #ffffff;">
         <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
-        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Card Replacement Notice</p>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Debit Card Re-issue Notice (Same Card Number, New CVC)</p>
       </div>
       <div style="padding: 28px 24px; background: #ffffff;">
         <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
         <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
-          Your replacement card request has been processed. A new card has been issued and is <strong>ready for pickup</strong> at your branch.
+          Your Debit Card re-issue request has been processed and is <strong>queued for branch pickup</strong>.
+          ${sameCardPreserved
+            ? 'Your <strong>exact 16-digit Card Number remains unchanged</strong>, and a <strong>new security CVC</strong> has been issued for safety.'
+            : 'Your Debit Card has been issued and is ready for pickup.'}
         </p>
         <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
-          <div style="font-weight: 700; color: #6d28d9; font-size: 0.95rem;">🃏 New Card Details:</div>
+          <div style="font-weight: 700; color: #6d28d9; font-size: 0.95rem;">🃏 Re-issued Card Details:</div>
           <div style="font-size: 0.88rem; color: #5b21b6; margin-top: 6px; line-height: 1.8;">
-            New Card Number: <strong>${safeCard}</strong><br>
+            Card Number: <strong>${safeCard}</strong> (${sameCardPreserved ? 'Same Number Preserved' : 'Issued'})<br>
+            Security CVC: <strong>Updated (view in Customer Portal after delivery)</strong><br>
             Account Number: <strong>${safeAcc}</strong><br>
             Status: <strong>Pending Pickup at Branch</strong>
           </div>
@@ -458,9 +462,9 @@ async function sendCardReplacedEmail(email, customerName, maskedNewCardNumber, a
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 18px; margin: 16px 0;">
           <div style="font-weight: 700; color: #991b1b; font-size: 0.88rem;">⚠️ Important:</div>
           <ul style="font-size: 0.85rem; color: #7f1d1d; margin: 6px 0 0 0; padding-left: 18px; line-height: 1.8;">
-            <li>Your <strong>old card has been permanently blocked</strong></li>
-            <li>Bring NID to collect your new card from any branch</li>
-            <li>Activate your new card via the customer portal after collection</li>
+            <li>Your previous CVC is <strong>permanently deactivated</strong></li>
+            <li>Bring your NID to collect the re-issued card from any branch</li>
+            <li>Activate it in your Customer Portal after delivery to view your new CVC</li>
           </ul>
         </div>
       </div>
@@ -469,8 +473,47 @@ async function sendCardReplacedEmail(email, customerName, maskedNewCardNumber, a
       </div>
     </div>
   `;
-  console.log(`[EMAIL CARD REPLACED] 🔄 Replacement card notice sent to ${email}`);
-  return sendEmail({ to: email, subject, html, label: 'Card Replaced' });
+  console.log(`[EMAIL CARD RE-ISSUED] 🔄 Re-issued card notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Re-issued' });
+}
+
+/**
+ * Send 5-Year Card Renewal Notice Email (Exact Same Card Number, New Security CVC, +5 Years Validity)
+ */
+async function sendCardRenewedEmail(email, customerName, maskedCardNumber, accountNumber, newExpiryDate) {
+  const safeName = escapeHtml(customerName);
+  const safeAcc = escapeHtml(accountNumber);
+  const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
+  const safeExp = escapeHtml(newExpiryDate || '5 Years');
+  const subject = `🔁 Smart Banking PLC — Your 5-Year Debit Card Renewal is Ready`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #0284c7, #1e40af); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">5-Year Debit Card Renewal Confirmation</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          Your Debit Card has been <strong>renewed for another 5 years</strong>. Your <strong>16-digit Card Number remains identical</strong>, with an updated expiry date and a fresh security CVC.
+        </p>
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <div style="font-weight: 700; color: #1d4ed8; font-size: 0.95rem;">🔁 Renewed Card Details:</div>
+          <div style="font-size: 0.88rem; color: #1e3a8a; margin-top: 6px; line-height: 1.8;">
+            Card Number: <strong>${safeCard}</strong> (Same Number Preserved)<br>
+            New Valid Thru: <strong>${safeExp} (+5 Years)</strong><br>
+            Security CVC: <strong>Updated (view in Customer Portal after delivery)</strong><br>
+            Account Number: <strong>${safeAcc}</strong>
+          </div>
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL CARD RENEWED] 🔁 Card renewal notice sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'Card Renewed' });
 }
 
 /**
@@ -636,6 +679,7 @@ module.exports = {
   sendCardActivatedEmail,
   sendChequeBookDeliveredEmail,
   sendCardReplacedEmail,
+  sendCardRenewedEmail,
   sendCardBlockedAlert,
   sendKycDecisionEmail,
   sendDepositDecisionEmail,

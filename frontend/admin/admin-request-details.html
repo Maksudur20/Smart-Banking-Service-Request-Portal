@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Review & Decision - Smart Banking Portal</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.5">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.6">
   <style>
     .review-grid {
       display: grid;
@@ -96,9 +96,10 @@
                 <!-- Live Card & Cheque Book Snapshot for Customer -->
                 <div id="cardChequeSnapshotBox" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; font-size:0.84rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
                   <div>
-                    <div style="font-size:0.74rem; color:#1d4ed8; font-weight:700; text-transform:uppercase;">💳 Customer Debit Card</div>
+                    <div style="font-size:0.74rem; color:#1d4ed8; font-weight:700; text-transform:uppercase;">💳 Customer Debit Card (5-Yr)</div>
                     <div style="margin-top:4px;">Number: <strong id="snapCardNum" style="font-family:ui-monospace, monospace;">-</strong></div>
-                    <div>Status: <span id="snapCardStatus">-</span></div>
+                    <div style="margin-top:2px;">CVC: <span id="snapCardCvc">-</span> &bull; Exp: <strong id="snapCardExpiry">--/--</strong></div>
+                    <div style="margin-top:2px;">Status: <span id="snapCardStatus">-</span></div>
                   </div>
                   <div>
                     <div style="font-size:0.74rem; color:#047857; font-weight:700; text-transform:uppercase;">📒 Customer Cheque Book</div>
@@ -210,7 +211,10 @@
                   <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🃏 Card &amp; Cheque Book Lifecycle Actions</div>
                   <div style="display:flex; flex-direction:column; gap:8px;">
                     <button type="button" onclick="performCardChequeOp('issue-card')" id="btnIssueNewCard" class="btn btn-primary btn-sm" style="display:none; background:#7c3aed; border-color:#7c3aed; font-weight:700;">
-                      🔄 Issue New Card Number (Auto-Change)
+                      🔄 Re-issue Card (Same No, New CVC)
+                    </button>
+                    <button type="button" onclick="performCardChequeOp('renew-card')" id="btnRenewCard" class="btn btn-primary btn-sm" style="display:none; background:#1d4ed8; border-color:#1d4ed8; font-weight:700;">
+                      🔁 Renew 5-Yr Card (Same No, New CVC)
                     </button>
                     <button type="button" onclick="performCardChequeOp('card-ready-email')" id="btnCardReadyEmail" class="btn btn-secondary btn-sm" style="display:none; border-color:#2563eb; color:#1d4ed8; font-weight:700;">
                       📧 Notify: Card Ready at Branch
@@ -254,7 +258,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.5"></script>
+  <script src="/assets/js/common.js?v=4.6"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -344,6 +348,10 @@
 
         // Populate live Card & Cheque Book snapshot
         document.getElementById('snapCardNum').innerHTML = window.UI.renderAdminCardNumberHtml(r.card_number, r.card_number_masked, 'Not Issued');
+        document.getElementById('snapCardCvc').innerHTML = window.UI.renderAdminCardCvcHtml(r.card_cvc, 'N/A');
+        document.getElementById('snapCardExpiry').innerText = r.card_expiry_date
+          ? new Date(r.card_expiry_date).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })
+          : '--/--';
         document.getElementById('snapCardStatus').innerHTML = window.UI.renderStatusBadge(r.card_status || 'Not Issued');
         document.getElementById('snapChequeNum').innerText = r.cheque_book_number || '-';
         document.getElementById('snapChequeLeaves').innerText = r.cheque_book_leaves_remaining || 0;
@@ -351,14 +359,16 @@
 
         populateCustomerEditForm(r);
 
-        const isCardSvc = Boolean(r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code));
+        const isCardSvc = Boolean(r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE', 'CARD_RENEW'].includes(r.service_code));
         const isChequeSvc = Boolean(r.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(r.service_code));
         const isCardReplace = ['CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code) || Boolean(r.includes_card && parseFloat(r.fee_amount || 0) > 0);
+        const isCardRenew = r.service_code === 'CARD_RENEW';
         const isActivateReq = r.service_code === 'CARD_ACTIVATE' || r.card_status === 'Blocked';
         const isPhysical = isCardSvc || isChequeSvc || (r.service_name && (r.service_name.includes('Card') || r.service_name.includes('Cheque')));
 
         const opsBox = document.getElementById('cardChequeOpsBox');
         const btnIssue = document.getElementById('btnIssueNewCard');
+        const btnRenew = document.getElementById('btnRenewCard');
         const btnCardReady = document.getElementById('btnCardReadyEmail');
         const btnCardDel = document.getElementById('btnCardDeliver');
         const btnChqReady = document.getElementById('btnChequeReadyEmail');
@@ -370,6 +380,7 @@
           const showAnyOp = !isFinalBad && (isCardSvc || isChequeSvc || isActivateReq);
           opsBox.style.display = showAnyOp ? 'block' : 'none';
           if (btnIssue) btnIssue.style.display = isCardReplace ? 'block' : 'none';
+          if (btnRenew) btnRenew.style.display = isCardRenew ? 'block' : 'none';
           if (btnCardReady) btnCardReady.style.display = isCardSvc ? 'block' : 'none';
           if (btnCardDel) btnCardDel.style.display = isCardSvc ? 'block' : 'none';
           if (btnChqReady) btnChqReady.style.display = isChequeSvc ? 'block' : 'none';
@@ -609,8 +620,11 @@
       let payload = { requestId: parseInt(requestId, 10), remarks };
 
       if (actionType === 'issue-card') {
-        if (!confirm(isBn ? 'নতুন ডেবিট কার্ড নম্বর ইস্যু করে পুরনো কার্ড স্থায়ীভাবে প্রতিস্থাপন করবেন?' : 'Issue a brand new Debit Card number and permanently replace the old card?')) return;
+        if (!confirm(isBn ? 'একই ১৬-ডিজিট কার্ড নম্বর রেখে নতুন CVC সহ কার্ড রি-ইস্যু করবেন?' : 'Re-issue Debit Card keeping the exact same Card Number and updating only CVC?')) return;
         url = `/api/admin/customers/${cid}/issue-card`;
+      } else if (actionType === 'renew-card') {
+        if (!confirm(isBn ? 'একই কার্ড নম্বর রেখে নতুন CVC ও +৫ বছর মেয়াদসহ কার্ড রিনিউ করবেন?' : 'Renew Debit Card for +5 years keeping same Card Number and updating CVC?')) return;
+        url = `/api/admin/customers/${cid}/renew-card`;
       } else if (actionType === 'card-ready-email') {
         url = `/api/admin/customers/${cid}/card-ready-email`;
       } else if (actionType === 'card-deliver') {

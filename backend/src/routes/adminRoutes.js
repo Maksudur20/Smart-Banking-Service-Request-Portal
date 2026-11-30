@@ -16,6 +16,8 @@ router.post('/customers/:customerId/card-deliver', adminController.deliverCard);
 router.post('/customers/:customerId/cheque-ready-email', adminController.sendChequeReadyNotification);
 router.post('/customers/:customerId/cheque-deliver', adminController.deliverChequeBook);
 router.post('/customers/:customerId/issue-card', adminController.issueNewCardNumber);
+router.post('/customers/:customerId/renew-card', adminController.renewCustomerCard);
+router.post('/customers/:customerId/charge-annual-fee', adminController.chargeCardAnnualFee);
 router.post('/customers/:customerId/card-status', adminController.setCardStatus);
 router.get('/requests', adminController.getAdminRequests);
 router.get('/requests/:requestId', adminController.getAdminRequestDetails);

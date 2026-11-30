@@ -288,9 +288,11 @@ Answer every question accurately, concisely, and strictly matching the user's qu
 - New Account & Registration (/register.html): Smart Savings initial deposit info BDT 500. Email, Phone Number, and National ID (NID) are ALL mandatory, must be unique across existing accounts, and CANNOT be identical to each other. Password minimum 6 characters. Required docs: NID, 2 photos, Nominee NID & 1 photo, recent Utility Bill, Income Proof.
 - KYC Verification ("KYC Verification"): Pending -> Officer reviews -> Approved/Rejected. Re-upload rejected docs in KYC page. Transfers require "Approved" KYC.
 - Debit Card & Cheque Book Lifecycle:
-  * Starter Kit on KYC Approval: 10-leaf Starter Cheque Book + Starter Debit Card are FREE. Branch Ready & Delivery emails are sent automatically.
-  * Self-Service Card Control (Dashboard / Profile): Activate delivered card OR instantly "Block Card" if lost/stolen. Blocked cards CANNOT be self-activated; customer must submit Service Request "Blocked Card Activation Request" with a comment for Officer reactivation.
-  * Replacement / Additional Fees: Additional Cheque Book = BDT 345 (300 + 15% VAT). Lost/Damaged Card Replacement = BDT 345 (auto-generates new card number). Card + Cheque Book Bundle = BDT 690. Deducted from account balance on submission.
+  * Starter Kit on KYC Approval: 10-leaf Starter Cheque Book + Starter Debit Card (5-year validity) are FREE. Branch Ready & Delivery emails are sent automatically.
+  * Yearly Debit Card Charge: Every Debit Card has an annual maintenance charge of BDT 690 per year after 1 calendar year from issuance (collected annually regardless of issuance year).
+  * 5-Year Validity & Card Renewal ("CARD_RENEW"): Debit Cards have a 5-year expiry. Upon 5-year renewal, the exact same 16-digit Card Number is preserved ("same number"), only a new security CVC is generated, and validity extends by +5 years.
+  * Self-Service Card Control (Dashboard / Profile): View card number & CVC (after delivery), activate delivered card, or instantly "Block Card" if lost/stolen. Blocked cards CANNOT be self-activated; customer must submit Service Request "Blocked Card Activation Request" with a comment for Officer reactivation.
+  * Re-issue / Lost Replacement & Cheque Fees: Lost/Damaged Card Re-issue ("CARD_REPLACE") fee = BDT 345 (requires >= BDT 345 balance; follows normal review/pickup/delivery process; keeps the exact SAME 16-digit Card Number and changes ONLY the security CVC). Additional Cheque Book = BDT 345. Card + Cheque Book Bundle = BDT 690.
 - Service Requests ("New Service Request"): Account Opening (ACC_OPEN), Account/Nominee Update (ACC_UPDATE - write details in comment box), New Card (CARD_NEW), Card Replacement (CARD_REPLACE), Cheque Book (CHEQUE_BOOK), Internet/Mobile Banking, Loan Inquiry, KYC Verify, Fund Transfer Query. Document uploads: JPG/PNG/PDF max 5MB (Bank Statement max 10MB).
 - Account Closure & Reopening ("Account Closure"): Submit reason + settlement method, return unused cheque book & debit card, settle dues. Fee: Savings BDT 200, Current BDT 300 + 15% VAT (DPS/FDR BDT 0). Closed accounts can be reopened via "Reopen Account" with existing Customer ID.
 - Auth, 2FA & Password: Admin login (/admin-login.html) uses 6-digit Email OTP (10 min expiry, max 5 attempts). Forgot Password uses Email OTP on /login.html or /admin-login.html.
@@ -589,9 +591,9 @@ function generateContextualBankingReply(msg, user = {}, langMode = 'bn', pattern
       case 'CARD_SERVICE':
       case 'CARD_BLOCK_ACTIVATE':
         return pick(
-          `প্রথম ডেবিট কার্ড **বিনামূল্যে** দেওয়া হয়। হারানো বা নষ্ট কার্ড রিপ্লেসমেন্ট ফি **৳৩৪৫** (১৫% ভ্যাটসহ), এবং চেকবইসহ বান্ডেল ফি **৳৬৯০**।`,
-          `Your initial Debit Card is **FREE**. Card replacement fee is **BDT 345** (including 15% VAT), or **BDT 690** when bundled with a new Cheque Book.`,
-          `Prothom Debit Card **FREE**. Card replacement fee **345 BDT** (VAT soho), ar cheque book soho bundle **690 BDT**.`
+          `প্রথম ডেবিট কার্ড (৫ বছর মেয়াদী) **বিনামূল্যে** দেওয়া হয়। হারানো/রি-ইস্যু ফি **৳৩৪৫** (কার্ড নম্বর এক রেখে শুধু CVC পরিবর্তন হয়), **বার্ষিক কার্ড চার্জ ৳৬৯০/বছর**, আর ৫ বছর পর কার্ড **Renewal**-এও নম্বর একই থাকে।`,
+          `Your initial Debit Card (5-year validity) is **FREE**. Card Re-issue fee is **BDT 345** (keeps exact same card number, updates only CVC), **Yearly maintenance fee is BDT 690/year**, and 5-year renewal preserves the same card number.`,
+          `Prothom Debit Card (5 bosor meyadi) **FREE**. Re-issue/Harano card fee **345 BDT** (Card number same thake, sudhu CVC change hoy), **Yearly charge 690 BDT/bosor**, ar 5 bosor por Renewal-eo number hubhu same thake.`
         );
       case 'CLOSURE':
         return pick(
@@ -738,8 +740,8 @@ function generateContextualBankingReply(msg, user = {}, langMode = 'bn', pattern
 
     case 'CARD_SERVICE':
       return pick(
-        `**ডেবিট কার্ড সেবা:**\n- প্রথম ডেবিট কার্ড **বিনামূল্যে** ইস্যু হয়। ডেলিভারির পর Dashboard থেকে **Activate Card** করুন।\n- হারানো/নষ্ট কার্ড বদলাতে **Card Replacement Request** আবেদন করুন (ফি **৳৩৪৫**, নতুন কার্ড নম্বর তৈরি হবে)।`,
-        `**Debit Card Service:**\n- Starter Debit Card is **FREE** upon KYC approval; activate it from Dashboard/Profile after delivery.\n- Submit **Card Replacement Request** (**BDT 345**) to issue a new replacement card number.`
+        `**ডেবিট কার্ড সেবা (৫ বছর মেয়াদ, বার্ষিক চার্জ ও রি-ইস্যু নিয়ম):**\n- প্রথম ডেবিট কার্ড (৫ বছর মেয়াদ) **বিনামূল্যে** ইস্যু হয়; ডেলিভারির পর Dashboard থেকে **Activate Card** ও **CVC** দেখতে পারবেন।\n- **রি-ইস্যু / হারালে (ফি ৳৩৪৫):** অ্যাকাউন্টে ৩৪৫ টাকা থাকলে আবেদন করা যাবে — **একই ১৬-ডিজিট কার্ড নম্বর** থাকবে, শুধু **নতুন CVC** পরিবর্তন হবে।\n- **বার্ষিক চার্জ:** কার্ড যেকোনো বছর নেওয়া হোক, প্রতি ১ বছর পূর্ণ হলে **৳৬৯০ বার্ষিক চার্জ** কর্তন হয়।\n- **৫ বছর পর Renewal:** ৫ বছর মেয়াদ শেষে একই কার্ড নম্বরে **নতুন CVC** ও +৫ বছর মেয়াদে নবায়ন করা যায়।`,
+        `**Debit Card Rules (5-Yr Validity, Re-issue, Renewal & Annual Charge):**\n- Starter Debit Card (5-year validity) is **FREE**; view Card Number & CVC in Dashboard/Profile after delivery.\n- **Re-issue / Lost (BDT 345):** Requires BDT 345 balance — preserves your exact **same Card Number** and changes **only the CVC**.\n- **Yearly Fee:** **BDT 690 per year** maintenance charge after each 1-year anniversary.\n- **5-Year Renewal:** Same Card Number preserved with new CVC and +5 years validity.`
       );
 
     case 'LOAN':

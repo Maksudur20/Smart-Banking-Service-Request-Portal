@@ -27,6 +27,7 @@ router.get('/me', authenticateToken, authController.getMe);
 router.patch('/me', authenticateToken, authController.updateProfile);
 router.post('/me/card-activate', authenticateToken, authController.activateMyCard);
 router.post('/me/card-block', authenticateToken, authController.blockMyCard);
+router.post('/me/card-annual-fee', authenticateToken, authController.payMyCardAnnualFee);
 
 module.exports = router;
 

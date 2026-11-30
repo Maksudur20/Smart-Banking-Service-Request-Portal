@@ -47,6 +47,34 @@ const UI = {
     btn.textContent = nextVisible ? `🙈 ${isBn ? 'লুকান' : 'Hide'}` : `👁️ ${isBn ? 'দেখুন' : 'Show'}`;
   },
 
+  renderAdminCardCvcHtml(cvc, emptyLabel = 'N/A') {
+    if (!cvc) {
+      return `<span style="color:#94a3b8; font-size:0.78rem;">${this.escapeHtml(emptyLabel)}</span>`;
+    }
+    const safeCvc = this.escapeHtml(cvc);
+    const isBn = this.getLanguage() === 'bn';
+    return `
+      <span class="admin-card-cvc-wrap" style="display:inline-flex; align-items:center; gap:5px;">
+        <span class="admin-card-cvc-text" data-full="${safeCvc}" data-visible="false" style="font-family:ui-monospace, monospace; font-weight:700; font-size:0.82rem; color:#1e293b;">***</span>
+        <button type="button" onclick="window.UI.toggleCvcVisibility(this)" title="${isBn ? 'CVC দেখুন / লুকান' : 'Show / Hide CVC'}" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; border-radius:4px; padding:1px 5px; font-size:0.68rem; font-weight:700; cursor:pointer;">
+          👁️ ${isBn ? 'দেখুন' : 'Show'}
+        </button>
+      </span>
+    `;
+  },
+
+  toggleCvcVisibility(btn) {
+    const wrap = btn ? btn.closest('.admin-card-cvc-wrap') : null;
+    if (!wrap) return;
+    const span = wrap.querySelector('.admin-card-cvc-text');
+    if (!span) return;
+    const isBn = this.getLanguage() === 'bn';
+    const nextVisible = span.getAttribute('data-visible') !== 'true';
+    span.setAttribute('data-visible', String(nextVisible));
+    span.textContent = nextVisible ? span.getAttribute('data-full') : '***';
+    btn.textContent = nextVisible ? `🙈 ${isBn ? 'লুকান' : 'Hide'}` : `👁️ ${isBn ? 'দেখুন' : 'Show'}`;
+  },
+
   /**
    * Generates color-coded status badge HTML matching blueprint Section 10
    */
@@ -1246,21 +1274,20 @@ const UI = {
 <a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📝 Apply Online</a>`
       },
       card: {
-        queryBn: 'কার্ড সেবা ও রিপ্লেসমেন্ট পাওয়ার নিয়ম কী?',
-        queryEn: 'How do Debit Card services and Card Replacement work?',
-        bn: `💳 <strong>Smart Banking PLC — কার্ড সেবা ও রিপ্লেসমেন্ট</strong><br><br>
-🏦 <strong>নতুন অ্যাকাউন্টের কার্ড:</strong><br>
-KYC অনুমোদনের সাথে বিনামূল্যে ডেবিট কার্ড ইস্যু হয়। কার্ড ব্রাঞ্চে প্রস্তুত হলে এবং ডেলিভারির পর ইমেইল পাবেন। এরপর ড্যাশবোর্ডে গিয়ে <strong>Activate Card</strong> করতে পারবেন (অথবা হারালে তাৎক্ষণিক <strong>Block Card</strong>)।<br><br>
-🔄 <strong>কার্ড হারালে নতুন কার্ড (ফি: ৳৩৪৫):</strong><br>
-1. পোর্টালের <strong>"New Service Request" &gt; "Card Replacement Request"</strong> নির্বাচন করুন (৳৩৪৫ ফি; চেকবইসহ একসাথে ৳৬৯০)।<br>
-2. ব্যাংক অফিসার স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর জেনারেট করে ব্রাঞ্চ পিকআপ ও ডেলিভারি ইমেইল পাঠাবেন।<br><br>
-<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 কার্ডের আবেদন করুন</a>`,
-        en: `💳 <strong>Smart Banking PLC — Card Services &amp; Replacement</strong><br><br>
-🏦 <strong>Starter Debit Card:</strong> Issued FREE after KYC approval. Once Ready &amp; Delivered (via email notice), click <strong>Activate Card</strong> in your Dashboard/Profile (or <strong>Block Card</strong> anytime).<br><br>
-🔄 <strong>Lost Card Replacement (Fee: BDT 345):</strong><br>
-1. Submit <strong>"New Service Request" &gt; "Card Replacement Request"</strong> (BDT 345, or BDT 690 bundled with a new Cheque Book).<br>
-2. Admin generates a replacement card number and emails pickup/delivery updates.<br><br>
-<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 Request Card</a>`
+        queryBn: 'কার্ড সেবা, রি-ইস্যু, রিনিউয়াল ও বার্ষিক চার্জের নিয়ম কী?',
+        queryEn: 'What are the Debit Card Re-issue, Renewal & Yearly Fee rules?',
+        bn: `💳 <strong>Smart Banking PLC — ডেবিট কার্ড নিয়মাবলী (৫ বছর মেয়াদী)</strong><br><br>
+🏦 <strong>নতুন কার্ড:</strong> KYC অনুমোদনে ৫ বছর মেয়াদী ফ্রি ডেবিট কার্ড ইস্যু হয়। ডেলিভারির পর ড্যাশবোর্ডে নম্বর ও <strong>CVC</strong> দেখে অ্যাক্টিভ করুন।<br><br>
+🔄 <strong>হারানো / রি-ইস্যু (ফি: ৳৩৪৫):</strong> অ্যাকাউন্টে ৩৪৫ টাকা থাকলে আবেদন করা যাবে — <strong>কার্ড নম্বর একই থাকবে</strong>, শুধু নতুন <strong>CVC</strong> পরিবর্তন হবে।<br>
+💰 <strong>বার্ষিক চার্জ:</strong> প্রতি বছর পূর্ণ হলে <strong>৳৬৯০</strong> বার্ষিক চার্জ প্রযোজ্য।<br>
+🔁 <strong>৫ বছর পর রিনিউয়াল:</strong> মেয়াদ শেষে একই কার্ড নম্বরে নতুন CVC ও +৫ বছর মেয়াদসহ নবায়ন হয়।<br><br>
+<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 রি-ইস্যু / রিনিউ আবেদন</a>`,
+        en: `💳 <strong>Smart Banking PLC — Debit Card Rules (5-Yr Validity)</strong><br><br>
+🏦 <strong>Starter Card:</strong> FREE 5-year Debit Card on KYC approval. View number &amp; <strong>CVC</strong> in Dashboard after delivery.<br><br>
+🔄 <strong>Re-issue / Lost (BDT 345):</strong> Requires BDT 345 balance — preserves your exact <strong>same Card Number</strong> and rotates only the <strong>CVC</strong>.<br>
+💰 <strong>Yearly Fee:</strong> <strong>BDT 690/year</strong> maintenance charge.<br>
+🔁 <strong>5-Year Renewal:</strong> Same Card Number preserved with new CVC &amp; +5 yrs validity.<br><br>
+<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 Card Re-issue / Renew</a>`
       },
       cheque: {
         queryBn: 'নতুন চেকবই নেওয়ার আবেদন কীভাবে করব?',
@@ -1687,10 +1714,21 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
     const cardStatus = cust.card_status || 'Not Issued';
     const fullCardNo = cust.card_number || null;
     const maskedCardNo = cust.card_number_masked || (isBn ? 'এখনো ইস্যু হয়নি' : 'Not Issued');
+    const cardCvc = cust.card_cvc || null;
     const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(cardStatus);
     const expiryDate = cust.card_expiry_date
       ? new Date(cust.card_expiry_date).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })
       : '--/--';
+    const lifecycle = cust.card_lifecycle || {};
+    const yearsPaid = parseInt(cust.card_annual_fee_years_paid ?? lifecycle.years_paid ?? 0, 10);
+    const renewalCount = parseInt(cust.card_renewal_count ?? lifecycle.renewal_count ?? 0, 10);
+    const isAnnualFeeDue = Boolean(lifecycle.is_annual_fee_due);
+    const dueAmount = Number(lifecycle.due_amount || 0);
+    const nextAnnualDueStr = lifecycle.next_annual_fee_due_at
+      ? new Date(lifecycle.next_annual_fee_due_at).toLocaleDateString('en-GB')
+      : '-';
+    const isRenewalDue = Boolean(lifecycle.is_renewal_due);
+    const isRenewalEligible = Boolean(lifecycle.is_renewal_eligible);
 
     const chequeNo = cust.cheque_book_number || '-';
     const chequeStatus = cust.cheque_book_status || 'Not Issued';
@@ -1700,6 +1738,25 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
     if (cardStatus === 'Active') cardBg = 'linear-gradient(135deg, #065f46 0%, #0284c7 100%)';
     else if (cardStatus === 'Blocked') cardBg = 'linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)';
     else if (cardStatus === 'Pending Pickup' || cardStatus === 'Not Issued') cardBg = 'linear-gradient(135deg, #334155 0%, #475569 100%)';
+
+    const cardPolicyStripHtml = fullCardNo || cardStatus !== 'Not Issued' ? `
+      <div style="background:${isAnnualFeeDue || isRenewalDue ? '#fffbeb' : '#f8fafc'}; border:1px solid ${isAnnualFeeDue || isRenewalDue ? '#fcd34d' : '#e2e8f0'}; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#334155; margin-bottom:10px; line-height:1.55;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>📅 <strong>${isBn ? 'মেয়াদকাল:' : 'Validity:'}</strong> ${isBn ? '৫ বছর' : '5 Years'}${renewalCount > 0 ? ` (${isBn ? `রিনিউ #${renewalCount}` : `Renewed #${renewalCount}`})` : ''}</span>
+          ${isRenewalDue
+            ? `<span style="background:#fee2e2; color:#b91c1c; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">⚠️ ${isBn ? '৫-বছর মেয়াদ উত্তীর্ণ — Renewal প্রয়োজন' : 'Expired — 5-Yr Renewal Due'}</span>`
+            : (isRenewalEligible ? `<span style="background:#fef3c7; color:#92400e; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">🔁 ${isBn ? 'Renewal উইন্ডো চালু' : 'Renewal Window Open'}</span>` : '')}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px;">
+          <span>💳 <strong>${isBn ? 'বার্ষিক চার্জ:' : 'Yearly Charge:'}</strong> ${isBn ? '৳৬৯০/বছর' : 'BDT 690/yr'} (${isBn ? `পরিশোধিত: ${yearsPaid} বছর` : `Paid: ${yearsPaid} yr(s)`}, ${isBn ? 'পরবর্তী:' : 'Next:'} ${nextAnnualDueStr})</span>
+          ${isAnnualFeeDue ? `
+            <button type="button" id="btnPayAnnualCardFee" style="background:#d97706; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:700; cursor:pointer;">
+              💰 ${isBn ? `বকেয়া ৳${dueAmount.toFixed(0)} পরিশোধ` : `Pay Due BDT ${dueAmount.toFixed(0)}`}
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    ` : '';
 
     let cardActionsHtml = '';
     if (cardStatus === 'Inactive') {
@@ -1719,14 +1776,17 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
     } else if (cardStatus === 'Active') {
       cardActionsHtml = `
         <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#065f46; margin-bottom:10px;">
-          ${isBn ? '🟢 আপনার ডেবিট কার্ড বর্তমানে সম্পূর্ণ সক্রিয় ও ব্যবহারযোগ্য। কার্ড হারিয়ে গেলে বা চুরি হলে সাথে সাথে ব্লক করুন।' : '🟢 Your Debit Card is Active. Block immediately if lost or stolen.'}
+          ${isBn ? '🟢 আপনার ডেবিট কার্ড বর্তমানে সম্পূর্ণ সক্রিয় ও ব্যবহারযোগ্য। কার্ড হারিয়ে গেলে বা রি-ইস্যু করতে চাইলে কার্ড নম্বর একই রেখে শুধু CVC পরিবর্তন হবে।' : '🟢 Your Debit Card is Active. Re-issue preserves the exact same Card Number and updates only CVC.'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="btnCustBlockCard" class="btn btn-danger btn-sm" style="flex:1; font-weight:700;">
             ${isBn ? '🔒 কার্ড ব্লক করুন (হারিয়ে গেলে)' : '🔒 Block Card (If Lost)'}
           </button>
           <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-secondary btn-sm" style="font-weight:600;">
-            ${isBn ? '🔄 রিপ্লেসমেন্ট (৳৩৪৫)' : '🔄 Replace (345 BDT)'}
+            ${isBn ? '🔄 রি-ইস্যু (৳৩৪৫)' : '🔄 Re-issue (345 BDT)'}
+          </a>
+          <a href="/customer/service-request.html?code=CARD_RENEW" class="btn btn-secondary btn-sm" style="font-weight:600; border-color:#2563eb; color:#1d4ed8;">
+            ${isBn ? '🔁 ৫-বছর রিনিউয়াল' : '🔁 Renew (5-Yr)'}
           </a>
         </div>
       `;
@@ -1734,14 +1794,14 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
       cardActionsHtml = `
         <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#991b1b; margin-bottom:10px; line-height:1.5;">
           <strong>${isBn ? '🔒 কার্ডটি ব্লক অবস্থায় আছে:' : '🔒 Card is Blocked:'}</strong>
-          ${isBn ? 'ব্লক করা কার্ড নিজে থেকে অ্যাক্টিভ করা সম্ভব নয়। পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করুন, অথবা হারিয়ে গেলে নতুন কার্ডের আবেদন করুন।' : 'Blocked cards cannot be self-activated. Submit a service request comment for Admin reactivation, or request a replacement card.'}
+          ${isBn ? 'ব্লক করা কার্ড নিজে থেকে অ্যাক্টিভ করা সম্ভব নয়। পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করুন, অথবা ৳৩৪৫ ব্যালেন্সে রি-ইস্যু করুন (একই কার্ড নম্বর থাকবে, শুধু CVC পরিবর্তন হবে)।' : 'Blocked cards cannot be self-activated. Submit a service request comment for Admin reactivation, or re-issue for BDT 345 (same card number, new CVC).'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a href="/customer/service-request.html?code=CARD_ACTIVATE" class="btn btn-primary btn-sm" style="flex:1; background:#0284c7; border-color:#0284c7; text-align:center; font-weight:700;">
             ${isBn ? '🔓 অ্যাক্টিভ করার আবেদন (কমেন্ট)' : '🔓 Request Activation'}
           </a>
           <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-danger btn-sm" style="text-align:center; font-weight:700;">
-            ${isBn ? '🔄 নতুন কার্ড (৳৩৪৫)' : '🔄 New Card (345 BDT)'}
+            ${isBn ? '🔄 রি-ইস্যু (৳৩৪৫)' : '🔄 Re-issue (345 BDT)'}
           </a>
         </div>
       `;
@@ -1750,17 +1810,17 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
         <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#92400e;">
           ${isBn
             ? (cust.card_ready_email_sent
-              ? '📧 আপনার কার্ডটি শাখায় সংগ্রহের জন্য প্রস্তুত! ব্রাঞ্চে গিয়ে কার্ড সংগ্রহ করলে অ্যাডমিন ডেলিভারি নিশ্চিত করবেন, এরপর এখানে কার্ড অ্যাক্টিভ করতে পারবেন।'
+              ? '📧 আপনার কার্ডটি শাখায় সংগ্রহের জন্য প্রস্তুত! ব্রাঞ্চে গিয়ে কার্ড সংগ্রহ করলে অ্যাডমিন ডেলিভারি নিশ্চিত করবেন, এরপর এখানে কার্ড নম্বর ও CVC দেখে অ্যাক্টিভ করতে পারবেন।'
               : '⏳ আপনার ডেবিট কার্ডটি প্রিন্টিং ও শাখায় পাঠানোর প্রক্রিয়ায় রয়েছে। শাখায় পৌঁছালে আপনাকে ইমেইলের মাধ্যমে জানানো হবে।')
             : (cust.card_ready_email_sent
-              ? '📧 Your card is Ready at your branch! Once collected and marked Delivered, you can activate it here.'
+              ? '📧 Your card is Ready at your branch! Once collected and marked Delivered, you can view CVC and activate it here.'
               : '⏳ Your Debit Card is queued for branch issuance. You will receive an email when ready for pickup.')}
         </div>
       `;
     } else {
       cardActionsHtml = `
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#64748b;">
-          ${isBn ? 'কেওয়াইসি অনুমোদিত হলে আপনার বিনামূল্যে ডেবিট কার্ড ও ১০ পাতার চেকবই স্বয়ংক্রিয়ভাবে তৈরি হবে।' : 'Your free starter Debit Card and 10-leaf Cheque Book will be provisioned automatically once KYC is approved.'}
+          ${isBn ? 'কেওয়াইসি অনুমোদিত হলে আপনার ৫ বছর মেয়াদী বিনামূল্যে ডেবিট কার্ড ও ১০ পাতার চেকবই স্বয়ংক্রিয়ভাবে তৈরি হবে।' : 'Your free 5-year Debit Card and 10-leaf Cheque Book will be provisioned automatically once KYC is approved.'}
         </div>
       `;
     }
@@ -1770,11 +1830,11 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
         <!-- Virtual Debit Card Box -->
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">${isBn ? '💳 আমার ডেবিট কার্ড' : '💳 My Debit Card'}</h3>
+            <h3 class="card-title">${isBn ? '💳 আমার ডেবিট কার্ড (৫ বছর মেয়াদী)' : '💳 My Debit Card (5-Yr Validity)'}</h3>
             ${this.renderStatusBadge(cardStatus)}
           </div>
           <div class="card-body">
-            <div style="background:${cardBg}; color:#fff; border-radius:14px; padding:20px; margin-bottom:14px; box-shadow:0 8px 20px rgba(15,23,42,0.18); position:relative; overflow:hidden;">
+            <div style="background:${cardBg}; color:#fff; border-radius:14px; padding:20px; margin-bottom:12px; box-shadow:0 8px 20px rgba(15,23,42,0.18); position:relative; overflow:hidden;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
                 <span style="font-weight:800; font-size:0.95rem; letter-spacing:0.5px;">SMART BANKING PLC</span>
                 <span style="font-size:0.75rem; background:rgba(255,255,255,0.2); padding:3px 10px; border-radius:999px; font-weight:700;">DEBIT</span>
@@ -1789,17 +1849,27 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
                   </button>
                 ` : ''}
               </div>
-              <div style="display:flex; justify-content:space-between; font-size:0.78rem; opacity:0.9;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:0.78rem; opacity:0.95; gap:10px;">
                 <div>
                   <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">${isBn ? 'কার্ডধারী' : 'CARD HOLDER'}</div>
                   <div style="font-weight:700;">${(u.full_name || 'CUSTOMER').toUpperCase()}</div>
                 </div>
+                <div style="text-align:center;">
+                  <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">CVC</div>
+                  <div style="display:inline-flex; align-items:center; gap:5px;">
+                    <span id="portalCardCvcDisplay" style="font-family:ui-monospace, monospace; font-weight:800;">${cardDelivered && cardCvc ? '***' : '---'}</span>
+                    ${cardDelivered && cardCvc ? `
+                      <button type="button" id="btnToggleCardCvc" style="background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:4px; padding:1px 5px; font-size:0.68rem; cursor:pointer;">👁️</button>
+                    ` : ''}
+                  </div>
+                </div>
                 <div style="text-align:right;">
-                  <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">${isBn ? 'মেয়াদ' : 'VALID THRU'}</div>
+                  <div style="font-size:0.65rem; opacity:0.75; text-transform:uppercase;">${isBn ? 'মেয়াদ (৫ বছর)' : 'VALID THRU'}</div>
                   <div style="font-weight:700;">${expiryDate}</div>
                 </div>
               </div>
             </div>
+            ${cardPolicyStripHtml}
             ${cardActionsHtml}
           </div>
         </div>
@@ -1836,10 +1906,10 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
             </div>
 
             <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#0369a1; line-height:1.5;">
-              💰 <strong>${isBn ? 'ফি নির্দেশিকা:' : 'Service Fees:'}</strong>
+              💰 <strong>${isBn ? 'ফি নির্দেশিকা:' : 'Card & Cheque Fees:'}</strong>
               ${isBn
-                ? 'অতিরিক্ত চেকবই <strong>৳৩৪৫</strong> • হারানো কার্ড রিপ্লেসমেন্ট <strong>৳৩৪৫</strong> • কার্ড ও চেকবই একসাথে <strong>৳৬৯০</strong>'
-                : 'Additional Cheque Book <strong>BDT 345</strong> • Lost Card Replace <strong>BDT 345</strong> • Both Bundle <strong>BDT 690</strong>'}
+                ? 'কার্ড রি-ইস্যু <strong>৳৩৪৫</strong> (একই নম্বর, নতুন CVC) &bull; বার্ষিক কার্ড চার্জ <strong>৳৬৯০/বছর</strong> &bull; চেকবই <strong>৳৩৪৫</strong> &bull; বান্ডেল <strong>৳৬৯০</strong>'
+                : 'Card Re-issue <strong>BDT 345</strong> (Same No, New CVC) &bull; Yearly Card Charge <strong>BDT 690/yr</strong> &bull; Cheque Book <strong>BDT 345</strong>'}
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1864,6 +1934,34 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
         const disp = document.getElementById('portalCardNumDisplay');
         if (disp) disp.innerText = showingFull ? fullCardNo : maskedCardNo;
         toggleMaskBtn.innerText = showingFull ? `👁️ ${isBn ? 'মাস্ক' : 'Mask'}` : `👁️ ${isBn ? 'দেখুন' : 'Show'}`;
+      });
+    }
+
+    // Wire show/hide CVC digits
+    const toggleCvcBtn = document.getElementById('btnToggleCardCvc');
+    if (toggleCvcBtn && cardCvc) {
+      let showingCvc = false;
+      toggleCvcBtn.addEventListener('click', () => {
+        showingCvc = !showingCvc;
+        const disp = document.getElementById('portalCardCvcDisplay');
+        if (disp) disp.innerText = showingCvc ? cardCvc : '***';
+        toggleCvcBtn.innerText = showingCvc ? '🙈' : '👁️';
+      });
+    }
+
+    // Wire Pay Yearly Card Fee button
+    const payAnnualBtn = document.getElementById('btnPayAnnualCardFee');
+    if (payAnnualBtn) {
+      payAnnualBtn.addEventListener('click', async () => {
+        try {
+          payAnnualBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-annual-fee', {});
+          window.showToast(res.message || (isBn ? '✅ বার্ষিক চার্জ ৳৬৯০ পরিশোধ সম্পন্ন!' : '✅ Annual card fee paid!'), 'success');
+          if (typeof onRefreshCallback === 'function') await onRefreshCallback();
+        } catch (err) {
+          window.showToast(err.message || (isBn ? 'বার্ষিক চার্জ পরিশোধ করা যায়নি।' : 'Could not pay annual fee.'), 'error');
+          payAnnualBtn.disabled = false;
+        }
       });
     }
 

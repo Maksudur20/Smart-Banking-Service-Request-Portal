@@ -43,7 +43,7 @@ async function createRequest(req, res, next) {
 
     // Lock customer record to enforce operational status & atomic fee deduction
     const custRes = await client.query(
-      `SELECT id, account_number, balance, kyc_status, account_operational_status, card_status
+      `SELECT id, account_number, balance, kyc_status, account_operational_status, card_number, card_status
        FROM customers
        WHERE id = $1 FOR UPDATE`,
       [customerId]
@@ -79,6 +79,18 @@ async function createRequest(req, res, next) {
       });
     }
 
+    if (service.service_code === 'CARD_RENEW' && (!customer.card_number || customer.card_status === 'Not Issued')) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: t(
+          req,
+          'নবায়ন (Renewal) করার জন্য এখনো কোনো সক্রিয়/ইস্যুকৃত ডেবিট কার্ড পাওয়া যায়নি।',
+          'No issued debit card found to renew.'
+        ),
+      });
+    }
+
     let updatedBalance = parseFloat(customer.balance || 0);
     if (feeAmount > 0) {
       if (updatedBalance < feeAmount) {
@@ -109,7 +121,7 @@ async function createRequest(req, res, next) {
     const requestNumber = await generateNextRequestNumber(client);
     const isInstantReviewService =
       feeAmount > 0 ||
-      ['CARD_ACTIVATE', 'CARD_REPLACE', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_NEW', 'ACC_UPDATE'].includes(service.service_code);
+      ['CARD_ACTIVATE', 'CARD_REPLACE', 'CARD_RENEW', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_NEW', 'ACC_UPDATE'].includes(service.service_code);
     const initialStatus = isInstantReviewService ? 'Pending Admin Review' : 'Submitted';
 
     // Insert request

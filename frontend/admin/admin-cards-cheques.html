@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>কার্ড ও চেকবই ডেস্ক - Smart Banking PLC Admin</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.5">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.6">
   <style>
     .desk-actions-col {
       display: flex;
@@ -92,7 +92,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.5"></script>
+  <script src="/assets/js/common.js?v=4.6"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('cards-cheques');
@@ -122,9 +122,19 @@
         tbody.innerHTML = items.map(c => {
           const cid = c.customer_id;
           const cardHtml = window.UI.renderAdminCardNumberHtml(c.card_number, c.card_number_masked, isBn ? 'ইস্যু হয়নি' : 'Not Issued');
+          const cvcHtml = window.UI.renderAdminCardCvcHtml(c.card_cvc, isBn ? 'নেই' : 'N/A');
           const cStatus = c.card_status || 'Not Issued';
           const qStatus = c.cheque_book_status || 'Not Issued';
           const leaves = parseInt(c.cheque_book_leaves_remaining || 0, 10);
+          const lc = c.card_lifecycle || {};
+          const expStr = c.card_expiry_date
+            ? new Date(c.card_expiry_date).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })
+            : '--/--';
+          const nextDueStr = lc.next_annual_fee_due_at
+            ? new Date(lc.next_annual_fee_due_at).toLocaleDateString('en-GB')
+            : '-';
+          const yearsPaid = parseInt(c.card_annual_fee_years_paid || 0, 10);
+          const renewals = parseInt(c.card_renewal_count || 0, 10);
 
           return `
             <tr>
@@ -135,12 +145,25 @@
                   <code>${c.account_number || 'N/A'}</code> &bull;
                   <span style="font-size:0.72rem; color:${c.kyc_status === 'Approved' ? '#059669' : '#d97706'}; font-weight:700;">KYC: ${c.kyc_status}</span>
                 </div>
+                <div style="font-size:0.74rem; color:#475569; margin-top:2px;">
+                  ${isBn ? 'ব্যালেন্স:' : 'Bal:'} <strong>৳${Number(c.balance || 0).toFixed(2)}</strong>
+                </div>
                 ${c.open_card_cheque_requests > 0 ? `<div style="margin-top:4px;"><a href="/admin/admin-requests.html?search=${encodeURIComponent(c.customer_reference)}" style="font-size:0.74rem; color:#0284c7; font-weight:700;">📋 ${c.open_card_cheque_requests} Open Service Req &rarr;</a></div>` : ''}
               </td>
 
               <td>
                 <div>${cardHtml}</div>
+                <div style="margin-top:4px; font-size:0.76rem; color:#334155;">
+                  CVC: ${cvcHtml} &bull; ${isBn ? 'মেয়াদ:' : 'Exp:'} <strong>${expStr}</strong>${renewals > 0 ? ` <span style="color:#0284c7;">(R#${renewals})</span>` : ''}
+                </div>
                 <div style="margin-top:4px;">${window.UI.renderStatusBadge(cStatus)}</div>
+                ${lc.has_card ? `
+                  <div style="font-size:0.72rem; margin-top:5px; color:${lc.is_annual_fee_due ? '#b91c1c' : '#475569'};">
+                    💳 ${isBn ? 'বার্ষিক ৳৬৯০:' : 'Yearly 690:'} ${isBn ? `${yearsPaid} বছর পরিশোধিত` : `${yearsPaid} yr paid`} (${isBn ? 'পরবর্তী:' : 'Next:'} ${nextDueStr})
+                    ${lc.is_annual_fee_due ? `<span style="background:#fee2e2;color:#b91c1c;padding:0 5px;border-radius:4px;font-weight:700;">DUE ৳${lc.due_amount}</span>` : ''}
+                  </div>
+                ` : ''}
+                ${lc.is_renewal_due ? `<div style="font-size:0.71rem; color:#b91c1c; font-weight:700; margin-top:2px;">⚠️ ${isBn ? '৫-বছর মেয়াদ শেষ (Renewal)' : '5-Yr Expired (Renewal Due)'}</div>` : ''}
                 ${c.card_ready_email_sent ? `<div style="font-size:0.72rem; color:#0284c7; margin-top:4px; font-weight:600;">📧 Ready Email Sent</div>` : ''}
               </td>
 
@@ -152,8 +175,14 @@
                   <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-deliver', {})" class="mini-btn mini-btn-deliver">
                     📦 ${isBn ? 'কার্ড Delivered (ইমেইল)' : 'Mark Card Delivered'}
                   </button>
-                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'পুরোনো কার্ড বাতিল করে নতুন কার্ড নম্বর জেনারেট করতে চান?' : 'Replace card & generate new card number?'}')" class="mini-btn mini-btn-replace">
-                    🔄 ${isBn ? 'নতুন কার্ড নম্বর ইস্যু' : 'Issue New Card Number'}
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'রি-ইস্যু করবেন? কার্ড নম্বর হুবহু এক থাকবে, শুধু নতুন CVC পরিবর্তন হয়ে Pending Pickup হবে।' : 'Re-issue card? Exact same Card Number will be kept and only CVC will rotate.'}')" class="mini-btn mini-btn-replace">
+                    🔄 ${isBn ? 'রি-ইস্যু (একই নম্বর, নতুন CVC)' : 'Re-issue (Same No, New CVC)'}
+                  </button>
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/renew-card', {}, true, '${isBn ? '৫-বছর মেয়াদী কার্ড রিনিউ করবেন? একই কার্ড নম্বর থাকবে, নতুন CVC ও +৫ বছর মেয়াদ সেট হবে।' : 'Process 5-Year Renewal? Keeps same Card Number, sets new CVC & +5 yrs validity.'}')" class="mini-btn mini-btn-email">
+                    🔁 ${isBn ? '৫-বছর কার্ড রিনিউয়াল (+৫ বছর)' : 'Renew Card (+5 Yrs, New CVC)'}
+                  </button>
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/charge-annual-fee', { force: true }, true, '${isBn ? 'গ্রাহকের অ্যাকাউন্ট থেকে বার্ষিক কার্ড রক্ষণাবেক্ষণ চার্জ ৳৬৯০ কর্তন করবেন?' : 'Collect Yearly Debit Card charge of BDT 690 from customer balance?'}')" class="mini-btn mini-btn-block" style="background:#fffbeb; color:#b45309; border-color:#fde68a;">
+                    💰 ${isBn ? 'বার্ষিক চার্জ কর্তন (৳৬৯০)' : 'Charge Yearly Fee (BDT 690)'}
                   </button>
                   ${cStatus === 'Blocked' ? `
                     <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-status', { status: 'Active' })" class="mini-btn mini-btn-activate">

@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const CARD_REPLACE_FEE = 345.0;
 const CHEQUE_BOOK_FEE = 345.0;
 const COMBO_CARD_CHEQUE_FEE = 690.0;
+const CARD_ANNUAL_FEE = 690.0;
+const CARD_VALIDITY_YEARS = 5;
 const STARTER_CHEQUE_LEAVES = 10;
 
 /**
@@ -21,6 +23,102 @@ function maskCardNumber(cardNumber) {
   const digits = String(cardNumber || '').replace(/\D/g, '');
   if (digits.length < 8) return cardNumber || 'XXXX XXXX XXXX XXXX';
   return `${digits.slice(0, 4)} XXXX XXXX ${digits.slice(-4)}`;
+}
+
+/**
+ * Generate a 3-digit security CVC code guaranteed different from excludeCvc (if provided)
+ */
+function generateCvcCode(excludeCvc = null) {
+  const prev = String(excludeCvc || '').trim();
+  for (let i = 0; i < 20; i++) {
+    const candidate = String(crypto.randomInt(100, 1000));
+    if (!prev || candidate !== prev) {
+      return candidate;
+    }
+  }
+  return prev === '999' ? '100' : String((parseInt(prev || '100', 10) + 1) % 900 + 100);
+}
+
+/**
+ * Add exact calendar years to a Date/ISO input ("proti bosor par hoile" regardless of issue year)
+ */
+function addCalendarYears(dateInput, years = 1) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setFullYear(d.getFullYear() + years);
+  return d;
+}
+
+/**
+ * Compute yearly maintenance fee (BDT 690/yr) & 5-year renewal status for a debit card
+ */
+function computeCardLifecycleInfo(customer, now = new Date()) {
+  const c = customer || {};
+  const cardStatus = c.card_status || 'Not Issued';
+  const hasCard = Boolean(c.card_number && !['Not Issued', 'Closed'].includes(cardStatus));
+
+  if (!hasCard) {
+    return {
+      has_card: false,
+      validity_years: CARD_VALIDITY_YEARS,
+      annual_fee: CARD_ANNUAL_FEE,
+      reissue_fee: CARD_REPLACE_FEE,
+      years_paid: 0,
+      years_due: 0,
+      due_amount: 0,
+      is_annual_fee_due: false,
+      card_issued_at: null,
+      last_annual_fee_charged_at: null,
+      next_annual_fee_due_at: null,
+      card_expiry_date: c.card_expiry_date || null,
+      is_renewal_due: false,
+      is_renewal_eligible: false,
+      renewal_count: parseInt(c.card_renewal_count || 0, 10),
+    };
+  }
+
+  const issuedAt = c.card_issued_at || c.card_delivered_at || c.created_at || now;
+  const anchorRaw = c.card_annual_fee_last_charged_at || issuedAt;
+  const anchorDate = new Date(anchorRaw);
+
+  let yearsDue = 0;
+  if (!Number.isNaN(anchorDate.getTime())) {
+    let cursor = new Date(anchorDate.getTime());
+    while (yearsDue < 10) {
+      const nextAnniversary = addCalendarYears(cursor, 1);
+      if (!nextAnniversary || nextAnniversary > now) break;
+      yearsDue++;
+      cursor = nextAnniversary;
+    }
+  }
+
+  const nextDueAt = addCalendarYears(anchorDate, 1);
+  const expiryDateObj = c.card_expiry_date ? new Date(c.card_expiry_date) : null;
+  const msToExpiry = expiryDateObj && !Number.isNaN(expiryDateObj.getTime())
+    ? expiryDateObj.getTime() - now.getTime()
+    : null;
+
+  const isRenewalDue = msToExpiry !== null && msToExpiry <= 0;
+  // Eligible within 60 days prior to 5-year expiry OR already expired
+  const isRenewalEligible = msToExpiry !== null && msToExpiry <= 60 * 24 * 60 * 60 * 1000;
+
+  return {
+    has_card: true,
+    validity_years: CARD_VALIDITY_YEARS,
+    annual_fee: CARD_ANNUAL_FEE,
+    reissue_fee: CARD_REPLACE_FEE,
+    years_paid: parseInt(c.card_annual_fee_years_paid || 0, 10),
+    years_due: yearsDue,
+    due_amount: Number((yearsDue * CARD_ANNUAL_FEE).toFixed(2)),
+    is_annual_fee_due: yearsDue >= 1,
+    card_issued_at: issuedAt,
+    last_annual_fee_charged_at: anchorDate,
+    next_annual_fee_due_at: nextDueAt,
+    card_expiry_date: c.card_expiry_date || null,
+    is_renewal_due: isRenewalDue,
+    is_renewal_eligible: isRenewalEligible,
+    renewal_count: parseInt(c.card_renewal_count || 0, 10),
+  };
 }
 
 /**
@@ -50,9 +148,9 @@ function generateChequeBookNumber() {
 }
 
 /**
- * Calculate expiry date ISO string N years from today
+ * Calculate expiry date ISO string N years from today (default 5-year Debit Card validity)
  */
-function generateExpiryDate(years = 4) {
+function generateExpiryDate(years = CARD_VALIDITY_YEARS) {
   const d = new Date();
   d.setFullYear(d.getFullYear() + years);
   return d.toISOString().split('T')[0];
@@ -109,7 +207,7 @@ function computeServiceRequestFee(serviceCode, body = {}) {
     };
   }
 
-  if (serviceCode === 'CARD_NEW' || serviceCode === 'CARD_ACTIVATE') {
+  if (serviceCode === 'CARD_NEW' || serviceCode === 'CARD_ACTIVATE' || serviceCode === 'CARD_RENEW') {
     return {
       feeAmount: 0,
       includesCard: true,
@@ -158,26 +256,32 @@ async function provisionStarterKit({ client, customerId, userId, accountNumber, 
   }
 
   const cardNumber = await generateUniqueCardNumber(client);
-  const expiryDate = generateExpiryDate(4);
+  const cardCvc = generateCvcCode();
+  const expiryDate = generateExpiryDate(CARD_VALIDITY_YEARS);
   const chequeBookNumber = generateChequeBookNumber();
 
   await client.query(
     `UPDATE customers
      SET card_number = $1,
+         card_cvc = $2,
          card_status = 'Pending Pickup',
-         card_expiry_date = $2,
+         card_expiry_date = $3,
+         card_issued_at = NOW(),
+         card_annual_fee_last_charged_at = NOW(),
+         card_annual_fee_years_paid = 0,
+         card_renewal_count = 0,
          card_ready_email_sent = FALSE,
          card_delivered_at = NULL,
-         cheque_book_number = $3,
-         cheque_book_leaves_remaining = $4,
+         cheque_book_number = $4,
+         cheque_book_leaves_remaining = $5,
          cheque_book_status = 'Pending Pickup',
          cheque_ready_email_sent = FALSE,
          cheque_book_delivered_at = NULL,
          initial_card_issued = FALSE,
          initial_cheque_book_issued = FALSE,
          updated_at = NOW()
-     WHERE id = $5`,
-    [cardNumber, expiryDate, chequeBookNumber, STARTER_CHEQUE_LEAVES, customerId]
+     WHERE id = $6`,
+    [cardNumber, cardCvc, expiryDate, chequeBookNumber, STARTER_CHEQUE_LEAVES, customerId]
   );
 
   // Queue initial CARD_NEW & CHEQUE_BOOK starter requests if services exist
@@ -241,6 +345,7 @@ async function provisionStarterKit({ client, customerId, userId, accountNumber, 
   return {
     alreadyProvisioned: false,
     card_number: cardNumber,
+    card_cvc: cardCvc,
     card_expiry_date: expiryDate,
     cheque_book_number: chequeBookNumber,
     leaves: STARTER_CHEQUE_LEAVES,
@@ -286,7 +391,7 @@ async function syncOpenRequestsStatus({
       [
         customerId,
         itemType === 'CARD'
-          ? ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE']
+          ? ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE', 'CARD_RENEW']
           : ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'],
       ]
     );
@@ -338,18 +443,217 @@ async function syncOpenRequestsStatus({
   }
 }
 
+/**
+ * Atomically deduct BDT 690 yearly Debit Card maintenance charge whenever 1+ year has elapsed
+ * (or 1 annual billing cycle when triggered manually via admin/billing action).
+ */
+async function processAnnualCardFeeForCustomer({
+  client,
+  customerId,
+  triggerSource = 'AUTO', // 'AUTO' | 'ADMIN' | 'CUSTOMER'
+  forceChargeOneCycle = false,
+  adminUserId = null,
+  ip = '127.0.0.1',
+}) {
+  const custRes = await client.query(
+    `SELECT id, user_id, account_number, balance, account_operational_status,
+            card_number, card_status, card_expiry_date, card_issued_at,
+            card_annual_fee_last_charged_at, card_annual_fee_years_paid, card_renewal_count, created_at
+     FROM customers
+     WHERE id = $1 FOR UPDATE`,
+    [customerId]
+  );
+
+  if (custRes.rows.length === 0) {
+    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'CUSTOMER_NOT_FOUND' };
+  }
+
+  const customer = custRes.rows[0];
+  if (!customer.card_number || ['Not Issued', 'Closed'].includes(customer.card_status)) {
+    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'NO_ACTIVE_CARD' };
+  }
+  if (customer.account_operational_status === 'Closed') {
+    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'ACCOUNT_CLOSED' };
+  }
+
+  const now = new Date();
+  const lifecycle = computeCardLifecycleInfo(customer, now);
+  const cyclesRequested = lifecycle.years_due > 0
+    ? lifecycle.years_due
+    : (forceChargeOneCycle ? 1 : 0);
+
+  if (cyclesRequested === 0) {
+    return {
+      charged: false,
+      cyclesCharged: 0,
+      totalDeducted: 0,
+      reason: 'NOT_DUE',
+      nextDueAt: lifecycle.next_annual_fee_due_at,
+    };
+  }
+
+  let currentBalance = parseFloat(customer.balance || 0);
+  let cursorDate = new Date(lifecycle.last_annual_fee_charged_at || now);
+  let yearsPaid = parseInt(customer.card_annual_fee_years_paid || 0, 10);
+  let cyclesCharged = 0;
+  let totalDeducted = 0;
+  const masked = maskCardNumber(customer.card_number);
+
+  for (let i = 0; i < cyclesRequested; i++) {
+    if (currentBalance < CARD_ANNUAL_FEE) {
+      if (cyclesCharged === 0 && triggerSource !== 'AUTO') {
+        const err = new Error(
+          `Insufficient balance for yearly card maintenance charge (BDT ${CARD_ANNUAL_FEE.toFixed(2)} required, available: BDT ${currentBalance.toFixed(2)}).`
+        );
+        err.statusCode = 400;
+        err.code = 'INSUFFICIENT_BALANCE';
+        err.required_fee = CARD_ANNUAL_FEE;
+        err.available_balance = currentBalance;
+        throw err;
+      }
+      break;
+    }
+
+    const balRes = await client.query(
+      `UPDATE customers
+       SET balance = balance - $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING balance`,
+      [CARD_ANNUAL_FEE, customer.id]
+    );
+    currentBalance = parseFloat(balRes.rows[0].balance);
+    yearsPaid += 1;
+    cyclesCharged += 1;
+    totalDeducted = Number((totalDeducted + CARD_ANNUAL_FEE).toFixed(2));
+
+    const advanced = addCalendarYears(cursorDate, 1);
+    cursorDate = advanced && !Number.isNaN(advanced.getTime()) ? advanced : now;
+
+    await client.query(
+      `UPDATE customers
+       SET card_annual_fee_last_charged_at = $1,
+           card_annual_fee_years_paid = $2,
+           updated_at = NOW()
+       WHERE id = $3`,
+      [cursorDate.toISOString(), yearsPaid, customer.id]
+    );
+
+    const txnNum = `TXN-YFEE-${Date.now()}-${customer.id}-${yearsPaid}`;
+    await client.query(
+      `INSERT INTO real_transactions (
+         transaction_number, customer_id, account_number, type, amount,
+         counterparty_account, counterparty_name, reference, balance_after
+       )
+       VALUES ($1, $2, $3, 'Fee', $4, 'SMART_BANK_FEES', 'Smart Banking PLC Card Annual Fee', $5, $6)`,
+      [
+        txnNum,
+        customer.id,
+        customer.account_number,
+        CARD_ANNUAL_FEE,
+        `Yearly Debit Card Charge - Year #${yearsPaid} (${masked})`,
+        currentBalance,
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        customer.user_id,
+        '💳 বার্ষিক ডেবিট কার্ড চার্জ (৳৬৯০) কর্তন',
+        `আপনার ডেবিট কার্ড (${masked})-এর বাৎসরিক রক্ষণাবেক্ষণ চার্জ (বছর #${yearsPaid}) বাবদ ৳৬৯০.০০ আপনার অ্যাকাউন্ট থেকে কর্তন করা হয়েছে। বর্তমান ব্যালেন্স: ৳${currentBalance.toFixed(2)}।`
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'CARD_ANNUAL_FEE_CHARGED', 'customers', $2, $3, $4)`,
+      [
+        adminUserId || customer.user_id,
+        String(customer.id),
+        JSON.stringify({
+          trigger: triggerSource,
+          year_number: yearsPaid,
+          fee: CARD_ANNUAL_FEE,
+          card_masked: masked,
+          balance_after: currentBalance,
+        }),
+        ip || '127.0.0.1',
+      ]
+    );
+  }
+
+  return {
+    charged: cyclesCharged > 0,
+    cyclesCharged,
+    totalDeducted,
+    yearsPaid,
+    newBalance: currentBalance,
+    nextDueAt: addCalendarYears(cursorDate, 1),
+  };
+}
+
+/**
+ * Background / startup sweep: collects due BDT 690 yearly charges for any customer whose 1-year anniversary elapsed.
+ */
+async function collectAllDueAnnualCardFees(db) {
+  let processed = 0;
+  let chargedCustomers = 0;
+  try {
+    const dueRes = await db.query(
+      `SELECT id
+       FROM customers
+       WHERE card_number IS NOT NULL
+         AND card_status NOT IN ('Not Issued', 'Closed')
+         AND COALESCE(account_operational_status, 'Active') != 'Closed'
+         AND COALESCE(card_annual_fee_last_charged_at, card_issued_at, card_delivered_at, created_at) + INTERVAL '1 year' <= NOW()`
+    );
+
+    for (const row of dueRes.rows) {
+      const client = await db.getClient();
+      try {
+        await client.query('BEGIN');
+        const res = await processAnnualCardFeeForCustomer({
+          client,
+          customerId: row.id,
+          triggerSource: 'AUTO',
+        });
+        await client.query('COMMIT');
+        processed++;
+        if (res.charged) chargedCustomers++;
+      } catch (innerErr) {
+        await client.query('ROLLBACK').catch(() => {});
+        console.warn(`[Annual Card Fee Sweep] Skipped customer ${row.id}:`, innerErr.message);
+      } finally {
+        client.release();
+      }
+    }
+  } catch (err) {
+    console.warn('[Annual Card Fee Sweep] Query warning:', err.message);
+  }
+  return { processed, chargedCustomers };
+}
+
 module.exports = {
   CARD_REPLACE_FEE,
   CHEQUE_BOOK_FEE,
   COMBO_CARD_CHEQUE_FEE,
+  CARD_ANNUAL_FEE,
+  CARD_VALIDITY_YEARS,
   STARTER_CHEQUE_LEAVES,
   formatCardNumber,
   maskCardNumber,
+  generateCvcCode,
+  addCalendarYears,
+  computeCardLifecycleInfo,
   generateUniqueCardNumber,
   generateChequeBookNumber,
   generateExpiryDate,
   generateNextRequestNumber,
   computeServiceRequestFee,
   provisionStarterKit,
+  processAnnualCardFeeForCustomer,
+  collectAllDueAnnualCardFees,
   syncOpenRequestsStatus,
 };

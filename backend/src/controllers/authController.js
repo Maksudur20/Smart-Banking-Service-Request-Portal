@@ -4,7 +4,12 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
-const { maskCardNumber } = require('../utils/cardChequeHelper');
+const {
+  CARD_ANNUAL_FEE,
+  maskCardNumber,
+  computeCardLifecycleInfo,
+  processAnnualCardFeeForCustomer,
+} = require('../utils/cardChequeHelper');
 const { t } = require('../utils/i18n');
 
 const activeAdminOTPs = new Map(); // Admin 2FA OTPs: email -> { otp, expiresAt, attempts, user }
@@ -615,15 +620,52 @@ async function verifyAdminOTP(req, res, next) {
  * Get current authenticated user details
  */
 async function getMe(req, res) {
-  const u = req.user || {};
+  let u = req.user || {};
+
+  // Automatic annual card maintenance check (BDT 690 / year after 1+ calendar year from issuance)
+  if (u.customer_id && u.card_number && !['Not Issued', 'Closed'].includes(u.card_status) && u.account_operational_status !== 'Closed') {
+    const preLifecycle = computeCardLifecycleInfo(u);
+    if (preLifecycle.is_annual_fee_due && parseFloat(u.balance || 0) >= CARD_ANNUAL_FEE) {
+      const client = await db.getClient();
+      try {
+        await client.query('BEGIN');
+        const sweepRes = await processAnnualCardFeeForCustomer({
+          client,
+          customerId: u.customer_id,
+          triggerSource: 'AUTO',
+          ip: req.ip,
+        });
+        await client.query('COMMIT');
+        if (sweepRes.charged) {
+          const fresh = await db.query(
+            `SELECT balance, card_annual_fee_last_charged_at, card_annual_fee_years_paid
+             FROM customers WHERE id = $1`,
+            [u.customer_id]
+          );
+          if (fresh.rows.length > 0) {
+            u = { ...u, ...fresh.rows[0] };
+          }
+        }
+      } catch (sweepErr) {
+        await client.query('ROLLBACK').catch(() => {});
+      } finally {
+        client.release();
+      }
+    }
+  }
+
   const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(u.card_status);
   const maskedCard = u.card_number ? maskCardNumber(u.card_number) : null;
+  const cardLifecycle = computeCardLifecycleInfo(u);
+
   res.json({
     success: true,
     user: {
       ...u,
       card_number: cardDelivered ? u.card_number : null,
       card_number_masked: maskedCard,
+      card_cvc: cardDelivered ? (u.card_cvc || null) : null,
+      card_lifecycle: cardLifecycle,
       customer: {
         id: u.customer_id,
         customer_reference: u.customer_reference,
@@ -645,8 +687,14 @@ async function getMe(req, res) {
         nominee_nid: u.nominee_nid,
         card_number: cardDelivered ? u.card_number : null,
         card_number_masked: maskedCard,
+        card_cvc: cardDelivered ? (u.card_cvc || null) : null,
         card_status: u.card_status || 'Not Issued',
         card_expiry_date: u.card_expiry_date || null,
+        card_issued_at: u.card_issued_at || null,
+        card_annual_fee_last_charged_at: u.card_annual_fee_last_charged_at || null,
+        card_annual_fee_years_paid: parseInt(u.card_annual_fee_years_paid || 0, 10),
+        card_renewal_count: parseInt(u.card_renewal_count || 0, 10),
+        card_lifecycle: cardLifecycle,
         card_ready_email_sent: Boolean(u.card_ready_email_sent),
         card_delivered_at: u.card_delivered_at || null,
         cheque_book_number: u.cheque_book_number || null,
@@ -1092,6 +1140,72 @@ async function blockMyCard(req, res, next) {
 }
 
 /**
+ * Customer self-service: Pay overdue BDT 690 Yearly Debit Card Maintenance Charge
+ */
+async function payMyCardAnnualFee(req, res, next) {
+  const client = await db.getClient();
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
+    }
+
+    await client.query('BEGIN');
+    const result = await processAnnualCardFeeForCustomer({
+      client,
+      customerId: req.user.customer_id,
+      triggerSource: 'CUSTOMER',
+      forceChargeOneCycle: Boolean(req.body?.force),
+      ip: req.ip,
+    });
+
+    if (!result.charged) {
+      await client.query('ROLLBACK');
+      const nextDueStr = result.nextDueAt ? new Date(result.nextDueAt).toLocaleDateString('en-GB') : 'N/A';
+      return res.status(400).json({
+        success: false,
+        message: result.reason === 'NO_ACTIVE_CARD'
+          ? t(req, 'গ্রাহকের এখনো কোনো ইস্যুকৃত ডেবিট কার্ড নেই।', 'No active issued debit card found.')
+          : t(
+              req,
+              `এই মুহূর্তে কোনো বকেয়া বার্ষিক কার্ড চার্জ (৳৬৯০) নেই। পরবর্তী নির্ধারিত তারিখ: ${nextDueStr}।`,
+              `No yearly card charge (BDT 690) is currently due. Next scheduled anniversary: ${nextDueStr}.`
+            ),
+      });
+    }
+
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      cycles_charged: result.cyclesCharged,
+      total_deducted: result.totalDeducted,
+      balance: result.newBalance,
+      years_paid: result.yearsPaid,
+      message: t(
+        req,
+        `✅ বাৎসরিক কার্ড চার্জ ৳${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} বছর) সফলভাবে পরিশোধ হয়েছে!`,
+        `✅ Yearly Debit Card maintenance fee BDT ${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} year(s)) paid successfully!`
+      ),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        success: false,
+        code: err.code,
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স! বার্ষিক কার্ড চার্জের জন্য ৳${CARD_ANNUAL_FEE.toFixed(2)} প্রয়োজন (বর্তমান ব্যালেন্স: ৳${Number(err.available_balance || 0).toFixed(2)})।`,
+          err.message
+        ),
+      });
+    }
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Logout
  */
 async function logout(req, res) {
@@ -1112,6 +1226,7 @@ module.exports = {
   updateProfile,
   activateMyCard,
   blockMyCard,
+  payMyCardAnnualFee,
   logout,
 };
 

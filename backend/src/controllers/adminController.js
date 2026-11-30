@@ -5,10 +5,15 @@ const emailService = require('../services/emailService');
 const { t } = require('../utils/i18n');
 const {
   STARTER_CHEQUE_LEAVES,
+  CARD_ANNUAL_FEE,
+  CARD_VALIDITY_YEARS,
   maskCardNumber,
+  generateCvcCode,
+  computeCardLifecycleInfo,
   generateUniqueCardNumber,
   generateChequeBookNumber,
   generateExpiryDate,
+  processAnnualCardFeeForCustomer,
   syncOpenRequestsStatus,
 } = require('../utils/cardChequeHelper');
 
@@ -76,7 +81,8 @@ async function getCustomers(req, res, next) {
       SELECT u.id AS user_id, u.full_name, u.email, u.phone, u.is_active, u.created_at,
              c.id AS customer_id, c.customer_reference, c.account_number, c.account_type,
              c.balance, c.kyc_status, c.account_operational_status, c.address,
-             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.card_number, c.card_cvc, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid, c.card_renewal_count,
              c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent,
              c.initial_card_issued, c.initial_cheque_book_issued,
              COUNT(sr.id) AS total_requests
@@ -94,6 +100,7 @@ async function getCustomers(req, res, next) {
     const enriched = result.rows.map((row) => ({
       ...row,
       card_number_masked: row.card_number ? maskCardNumber(row.card_number) : null,
+      card_lifecycle: computeCardLifecycleInfo(row),
     }));
 
     res.json({
@@ -210,7 +217,8 @@ async function getAdminRequestDetails(req, res, next) {
              c.address AS customer_address, c.permanent_address, c.date_of_birth,
              c.father_name, c.mother_name, c.nid_number, c.occupation, c.monthly_income,
              c.nominee_name, c.nominee_relation, c.nominee_nid,
-             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.card_number, c.card_cvc, c.card_status, c.card_expiry_date, c.card_ready_email_sent,
+             c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid, c.card_renewal_count,
              c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent,
              c.initial_card_issued, c.initial_cheque_book_issued,
              admin_u.full_name AS assigned_admin_name
@@ -444,24 +452,31 @@ async function fetchLockedCustomerWithUser(client, customerId) {
  */
 async function performCardReady({ client, customer, adminUser, requestId = null, ip = '127.0.0.1' }) {
   let cardNumber = customer.card_number;
+  let cardCvc = customer.card_cvc;
   let expiryDate = customer.card_expiry_date;
   let cardStatus = customer.card_status;
 
   if (!cardNumber || ['Not Issued', 'Closed'].includes(cardStatus)) {
     cardNumber = await generateUniqueCardNumber(client);
-    expiryDate = generateExpiryDate(4);
+    cardCvc = generateCvcCode(cardCvc);
+    expiryDate = generateExpiryDate(CARD_VALIDITY_YEARS);
     cardStatus = 'Pending Pickup';
+  } else if (!cardCvc) {
+    cardCvc = generateCvcCode();
   }
 
   await client.query(
     `UPDATE customers
      SET card_number = $1,
-         card_expiry_date = COALESCE($2, card_expiry_date),
-         card_status = $3,
+         card_cvc = COALESCE($2, card_cvc),
+         card_expiry_date = COALESCE($3, card_expiry_date),
+         card_issued_at = COALESCE(card_issued_at, NOW()),
+         card_annual_fee_last_charged_at = COALESCE(card_annual_fee_last_charged_at, NOW()),
+         card_status = $4,
          card_ready_email_sent = TRUE,
          updated_at = NOW()
-     WHERE id = $4`,
-    [cardNumber, expiryDate, cardStatus, customer.id]
+     WHERE id = $5`,
+    [cardNumber, cardCvc, expiryDate, cardStatus, customer.id]
   );
 
   await client.query(
@@ -567,24 +582,31 @@ async function performChequeReady({ client, customer, leaves = STARTER_CHEQUE_LE
  */
 async function performCardDelivery({ client, customer, adminUser, requestId = null, remarks = '', ip = '127.0.0.1' }) {
   let cardNumber = customer.card_number;
+  let cardCvc = customer.card_cvc;
   let expiryDate = customer.card_expiry_date;
 
   if (!cardNumber || ['Not Issued', 'Closed'].includes(customer.card_status)) {
     cardNumber = await generateUniqueCardNumber(client);
-    expiryDate = generateExpiryDate(4);
+    cardCvc = generateCvcCode(cardCvc);
+    expiryDate = generateExpiryDate(CARD_VALIDITY_YEARS);
+  } else if (!cardCvc) {
+    cardCvc = generateCvcCode();
   }
 
   // After delivery, card starts Inactive so customer activates it from their portal
   await client.query(
     `UPDATE customers
      SET card_number = $1,
-         card_expiry_date = COALESCE($2, card_expiry_date),
+         card_cvc = COALESCE($2, card_cvc),
+         card_expiry_date = COALESCE($3, card_expiry_date),
+         card_issued_at = COALESCE(card_issued_at, NOW()),
+         card_annual_fee_last_charged_at = COALESCE(card_annual_fee_last_charged_at, NOW()),
          card_status = 'Inactive',
          initial_card_issued = TRUE,
          card_delivered_at = NOW(),
          updated_at = NOW()
-     WHERE id = $3`,
-    [cardNumber, expiryDate, customer.id]
+     WHERE id = $4`,
+    [cardNumber, cardCvc, expiryDate, customer.id]
   );
 
   const masked = maskCardNumber(cardNumber);
@@ -697,25 +719,32 @@ async function performChequeDelivery({ client, customer, leaves = STARTER_CHEQUE
 }
 
 /**
- * Shared DB helper: rotate card number for lost/damaged card replacement -> enters Pending Pickup lifecycle
+ * Shared DB helper: Card Re-issue / Lost Replacement.
+ * Keeps the exact SAME 16-digit card number and rotates ONLY the 3-digit CVC.
+ * (Only generates a fresh 16-digit number if customer never had a card issued yet.)
  */
 async function performIssueNewCardNumber({ client, customer, adminUser, requestId = null, ip = '127.0.0.1' }) {
-  const newCardNumber = await generateUniqueCardNumber(client);
-  const newExpiry = generateExpiryDate(4);
-  const oldMasked = customer.card_number ? maskCardNumber(customer.card_number) : 'None';
-  const newMasked = maskCardNumber(newCardNumber);
+  const hadExistingCard = Boolean(customer.card_number);
+  const preservedCardNumber = hadExistingCard ? customer.card_number : await generateUniqueCardNumber(client);
+  const oldCvc = customer.card_cvc || null;
+  const newCvc = generateCvcCode(oldCvc);
+  const expiryDate = customer.card_expiry_date || generateExpiryDate(CARD_VALIDITY_YEARS);
+  const masked = maskCardNumber(preservedCardNumber);
 
   await client.query(
     `UPDATE customers
      SET card_number = $1,
-         card_expiry_date = $2,
+         card_cvc = $2,
+         card_expiry_date = $3,
+         card_issued_at = COALESCE(card_issued_at, NOW()),
+         card_annual_fee_last_charged_at = COALESCE(card_annual_fee_last_charged_at, NOW()),
          card_status = 'Pending Pickup',
          card_ready_email_sent = FALSE,
          card_delivered_at = NULL,
          initial_card_issued = TRUE,
          updated_at = NOW()
-     WHERE id = $3`,
-    [newCardNumber, newExpiry, customer.id]
+     WHERE id = $4`,
+    [preservedCardNumber, newCvc, expiryDate, customer.id]
   );
 
   await client.query(
@@ -724,8 +753,10 @@ async function performIssueNewCardNumber({ client, customer, adminUser, requestI
     [
       customer.user_id,
       requestId,
-      '🔄 নতুন রিপ্লেসমেন্ট কার্ড ইস্যু করা হয়েছে',
-      `আপনার পুরোনো কার্ডটি স্থায়ীভাবে ব্লক করা হয়েছে এবং নতুন ডেবিট কার্ড (${newMasked}) ইস্যু প্রক্রিয়ায় রয়েছে। ব্রাঞ্চে আসলে ইমেইলের মাধ্যমে জানানো হবে।`
+      '🔄 রি-ইস্যু ডেবিট কার্ড প্রস্তুত প্রক্রিয়ায় (একই নম্বর, নতুন CVC)',
+      hadExistingCard
+        ? `আপনার ডেবিট কার্ড (${masked})-এর নম্বর হুবহু অপরিবর্তিত রেখে শুধু নতুন নিরাপত্তা CVC ইস্যু করা হয়েছে। কার্ডটি শাখায় পৌঁছালে ইমেইলের মাধ্যমে জানানো হবে।`
+        : `আপনার ডেবিট কার্ড (${masked}) ইস্যু প্রক্রিয়ায় রয়েছে। শাখায় পৌঁছালে ইমেইলের মাধ্যমে জানানো হবে।`
     ]
   );
 
@@ -735,7 +766,14 @@ async function performIssueNewCardNumber({ client, customer, adminUser, requestI
     [
       adminUser.id,
       String(customer.id),
-      JSON.stringify({ old_card_masked: oldMasked, new_card_masked: newMasked, request_id: requestId }),
+      JSON.stringify({
+        card_masked: masked,
+        same_card_preserved: hadExistingCard,
+        cvc_rotated: true,
+        old_cvc: oldCvc,
+        new_cvc: newCvc,
+        request_id: requestId,
+      }),
       ip || '127.0.0.1'
     ]
   );
@@ -748,15 +786,100 @@ async function performIssueNewCardNumber({ client, customer, adminUser, requestI
       targetStatus: 'Approved',
       adminId: adminUser.admin_id,
       adminUserId: adminUser.id,
-      remarks: `Old card (${oldMasked}) permanently blocked & new card number (${newMasked}) auto-generated — queued for branch pickup.`,
+      remarks: hadExistingCard
+        ? `Card re-issued with exact same Card Number (${masked}) and rotated security CVC — queued for branch pickup.`
+        : `Debit Card (${masked}) issued — queued for branch pickup.`,
       specificRequestId: requestId
     });
   }
 
   return {
-    newCardNumber,
-    newMasked,
-    afterCommit: () => emailService.sendCardReplacedEmail(customer.email, customer.full_name, newMasked, customer.account_number)
+    newCardNumber: preservedCardNumber,
+    newMasked: masked,
+    newCvc,
+    sameCardPreserved: hadExistingCard,
+    afterCommit: () => emailService.sendCardReplacedEmail(customer.email, customer.full_name, masked, customer.account_number, hadExistingCard)
+  };
+}
+
+/**
+ * Shared DB helper: 5-Year Debit Card Renewal.
+ * Preserves the exact SAME 16-digit card number, rotates security CVC, and extends expiry by +5 years.
+ */
+async function performRenewCard({ client, customer, adminUser, requestId = null, ip = '127.0.0.1' }) {
+  const preservedCardNumber = customer.card_number || await generateUniqueCardNumber(client);
+  const oldCvc = customer.card_cvc || null;
+  const newCvc = generateCvcCode(oldCvc);
+  const newExpiry = generateExpiryDate(CARD_VALIDITY_YEARS);
+  const nextRenewalCount = parseInt(customer.card_renewal_count || 0, 10) + 1;
+  const masked = maskCardNumber(preservedCardNumber);
+
+  await client.query(
+    `UPDATE customers
+     SET card_number = $1,
+         card_cvc = $2,
+         card_expiry_date = $3,
+         card_renewal_count = $4,
+         card_issued_at = COALESCE(card_issued_at, NOW()),
+         card_annual_fee_last_charged_at = COALESCE(card_annual_fee_last_charged_at, NOW()),
+         card_status = 'Pending Pickup',
+         card_ready_email_sent = FALSE,
+         card_delivered_at = NULL,
+         initial_card_issued = TRUE,
+         updated_at = NOW()
+     WHERE id = $5`,
+    [preservedCardNumber, newCvc, newExpiry, nextRenewalCount, customer.id]
+  );
+
+  await client.query(
+    `INSERT INTO notifications (user_id, request_id, title, message, channel)
+     VALUES ($1, $2, $3, $4, 'IN_APP')`,
+    [
+      customer.user_id,
+      requestId,
+      '🔁 ৫-বছর মেয়াদী ডেবিট কার্ড রিনিউয়াল (একই কার্ড নম্বর, নতুন CVC)',
+      `আপনার ডেবিট কার্ড (${masked}) হুবহু একই নম্বরে পরবর্তী ৫ বছরের জন্য নবায়ন (Renewal #${nextRenewalCount}) করা হয়েছে এবং নতুন CVC দেওয়া হয়েছে। মেয়াদ: ${newExpiry}। শাখায় পৌঁছালে ইমেইল পাঠানো হবে।`
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+     VALUES ($1, 'ADMIN_CARD_RENEWED', 'customers', $2, $3, $4)`,
+    [
+      adminUser.id,
+      String(customer.id),
+      JSON.stringify({
+        card_masked: masked,
+        same_card_preserved: true,
+        renewal_count: nextRenewalCount,
+        new_expiry_date: newExpiry,
+        cvc_rotated: true,
+        request_id: requestId,
+      }),
+      ip || '127.0.0.1'
+    ]
+  );
+
+  if (requestId) {
+    await syncOpenRequestsStatus({
+      client,
+      customerId: customer.id,
+      itemType: 'CARD',
+      targetStatus: 'Approved',
+      adminId: adminUser.admin_id,
+      adminUserId: adminUser.id,
+      remarks: `5-Year Card Renewal (#${nextRenewalCount}) processed with exact same Card Number (${masked}), new CVC, and expiry ${newExpiry}.`,
+      specificRequestId: requestId
+    });
+  }
+
+  return {
+    cardNumber: preservedCardNumber,
+    masked,
+    newCvc,
+    newExpiry,
+    renewalCount: nextRenewalCount,
+    afterCommit: () => emailService.sendCardRenewedEmail(customer.email, customer.full_name, masked, customer.account_number, newExpiry)
   };
 }
 
@@ -798,7 +921,7 @@ async function makeDecision(req, res, next) {
     // Fetch & lock current request + customer profile
     const findReq = await client.query(
       `SELECT sr.*, c.user_id AS customer_user_id, c.account_number,
-              c.card_number, c.card_status, c.card_expiry_date,
+              c.card_number, c.card_cvc, c.card_status, c.card_expiry_date, c.card_renewal_count,
               c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status,
               c.initial_card_issued, c.initial_cheque_book_issued,
               u.email AS customer_email, u.full_name AS customer_name,
@@ -824,8 +947,10 @@ async function makeDecision(req, res, next) {
       full_name: currentReq.customer_name,
       email: currentReq.customer_email,
       card_number: currentReq.card_number,
+      card_cvc: currentReq.card_cvc,
       card_status: currentReq.card_status,
       card_expiry_date: currentReq.card_expiry_date,
+      card_renewal_count: currentReq.card_renewal_count,
       cheque_book_number: currentReq.cheque_book_number,
       cheque_book_leaves_remaining: currentReq.cheque_book_leaves_remaining,
       cheque_book_status: currentReq.cheque_book_status,
@@ -888,7 +1013,7 @@ async function makeDecision(req, res, next) {
         ));
       }
 
-      // Lost/Replacement Card: auto-rotate card number if not already rotated for this request
+      // Re-issue / Lost Card: preserve exact same Card Number and rotate ONLY CVC
       if (currentReq.service_code === 'CARD_REPLACE' || currentReq.service_code === 'CARD_AND_CHEQUE') {
         const alreadyRotated = await client.query(
           `SELECT id FROM audit_logs WHERE action = 'ADMIN_ISSUE_NEW_CARD' AND entity_id = $1 AND details->>'request_id' = $2 LIMIT 1`,
@@ -897,8 +1022,26 @@ async function makeDecision(req, res, next) {
         if (alreadyRotated.rows.length === 0) {
           const issued = await performIssueNewCardNumber({ client, customer: customerObj, adminUser: req.user, requestId, ip: req.ip });
           customerObj.card_number = issued.newCardNumber;
+          customerObj.card_cvc = issued.newCvc;
           afterCommitTasks.push(issued.afterCommit);
-          notificationMsg += ` New card (${issued.newMasked}) issued and queued for branch pickup.`;
+          notificationMsg += issued.sameCardPreserved
+            ? ` Card re-issued with the exact same card number (${issued.newMasked}) and updated security CVC; queued for branch pickup.`
+            : ` Card (${issued.newMasked}) issued and queued for branch pickup.`;
+        }
+      }
+
+      // 5-Year Card Renewal: keep exact same Card Number, rotate CVC, extend expiry +5 years
+      if (currentReq.service_code === 'CARD_RENEW') {
+        const alreadyRenewed = await client.query(
+          `SELECT id FROM audit_logs WHERE action = 'ADMIN_CARD_RENEWED' AND entity_id = $1 AND details->>'request_id' = $2 LIMIT 1`,
+          [String(customerObj.id), String(requestId)]
+        );
+        if (alreadyRenewed.rows.length === 0) {
+          const renewed = await performRenewCard({ client, customer: customerObj, adminUser: req.user, requestId, ip: req.ip });
+          customerObj.card_number = renewed.cardNumber;
+          customerObj.card_cvc = renewed.newCvc;
+          afterCommitTasks.push(renewed.afterCommit);
+          notificationMsg += ` Card (${renewed.masked}) renewed for 5 years (new expiry ${renewed.newExpiry}) with updated CVC; queued for branch pickup.`;
         }
       }
     } else if (decision === 'DELIVER' || decision === 'DISPATCH') {
@@ -906,7 +1049,7 @@ async function makeDecision(req, res, next) {
       notificationTitle = 'Physical Item Delivered';
       notificationMsg = `Your requested item for "${currentReq.service_name}" (Account: ${currentReq.account_number}) has been delivered. Remarks: ${remarks || 'Collected / Delivered.'}`;
 
-      const includesCard = Boolean(currentReq.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(currentReq.service_code));
+      const includesCard = Boolean(currentReq.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE', 'CARD_RENEW'].includes(currentReq.service_code));
       const includesCheque = Boolean(currentReq.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(currentReq.service_code));
       const leaves = parseInt(currentReq.requested_leaves, 10) || STARTER_CHEQUE_LEAVES;
 
@@ -1050,7 +1193,8 @@ async function getCardsAndChequesDesk(req, res, next) {
     const query = `
       SELECT c.id AS customer_id, c.customer_reference, c.account_number, c.account_type,
              c.kyc_status, c.account_operational_status, c.balance,
-             c.card_number, c.card_status, c.card_expiry_date, c.card_ready_email_sent, c.card_delivered_at,
+             c.card_number, c.card_cvc, c.card_status, c.card_expiry_date, c.card_ready_email_sent, c.card_delivered_at,
+             c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid, c.card_renewal_count, c.created_at,
              c.cheque_book_number, c.cheque_book_leaves_remaining, c.cheque_book_status, c.cheque_ready_email_sent, c.cheque_book_delivered_at,
              c.initial_card_issued, c.initial_cheque_book_issued,
              u.id AS user_id, u.full_name, u.email, u.phone,
@@ -1059,7 +1203,7 @@ async function getCardsAndChequesDesk(req, res, next) {
                JOIN services s ON s.id = sr.service_id
                WHERE sr.customer_id = c.id
                  AND sr.status IN ('Submitted', 'Pending Admin Review', 'Approved', 'Ready for Pickup')
-                 AND (sr.includes_card = TRUE OR sr.includes_cheque = TRUE OR s.service_code IN ('CARD_NEW', 'CARD_REPLACE', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_ACTIVATE'))
+                 AND (sr.includes_card = TRUE OR sr.includes_cheque = TRUE OR s.service_code IN ('CARD_NEW', 'CARD_REPLACE', 'CARD_RENEW', 'CHEQUE_BOOK', 'CARD_AND_CHEQUE', 'CARD_ACTIVATE'))
              ) AS open_card_cheque_requests
       FROM customers c
       JOIN users u ON u.id = c.user_id
@@ -1071,6 +1215,7 @@ async function getCardsAndChequesDesk(req, res, next) {
     const items = result.rows.map((r) => ({
       ...r,
       card_number_masked: r.card_number ? maskCardNumber(r.card_number) : null,
+      card_lifecycle: computeCardLifecycleInfo(r),
       open_card_cheque_requests: parseInt(r.open_card_cheque_requests || 0, 10),
     }));
 
@@ -1330,15 +1475,136 @@ async function issueNewCardNumber(req, res, next) {
     res.json({
       success: true,
       card_number_masked: result.newMasked,
+      card_cvc: result.newCvc,
+      same_card_preserved: result.sameCardPreserved,
+      card_status: 'Pending Pickup',
+      message: result.sameCardPreserved
+        ? t(
+            req,
+            `🔄 কার্ড নম্বর (${result.newMasked}) হুবহু অপরিবর্তিত রেখে নতুন CVC (${result.newCvc}) ইস্যু করা হয়েছে ও গ্রাহককে ইমেইল পাঠানো হয়েছে! ব্রাঞ্চে পৌঁছালে Ready Email পাঠান।`,
+            `🔄 Card re-issued keeping the exact same Card Number (${result.newMasked}) with updated CVC (${result.newCvc})! Send Ready Email once ready at branch.`
+          )
+        : t(
+            req,
+            `🔄 নতুন কার্ড নম্বর (${result.newMasked}) ও CVC (${result.newCvc}) জেনারেট হয়েছে ও গ্রাহককে ইমেইল পাঠানো হয়েছে!`,
+            `🔄 New card (${result.newMasked}, CVC ${result.newCvc}) generated and customer notified!`
+          ),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Renew 5-Year Debit Card (Exact Same Card Number, New CVC, +5 Years Validity)
+ */
+async function renewCustomerCard(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const requestId = req.body?.requestId || null;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
+    }
+
+    const result = await performRenewCard({ client, customer, adminUser: req.user, requestId, ip: req.ip });
+    await client.query('COMMIT');
+
+    try {
+      await result.afterCommit();
+    } catch (e) {
+      console.error('[Card Renewed Email Error]:', e.message);
+    }
+
+    res.json({
+      success: true,
+      card_number_masked: result.masked,
+      card_cvc: result.newCvc,
+      card_expiry_date: result.newExpiry,
+      renewal_count: result.renewalCount,
       card_status: 'Pending Pickup',
       message: t(
         req,
-        `🔄 নতুন কার্ড নম্বর (${result.newMasked}) স্বয়ংক্রিয়ভাবে জেনারেট হয়েছে এবং গ্রাহককে ইমেইল পাঠানো হয়েছে! কার্ড ব্রাঞ্চে পৌঁছালে Ready Email পাঠান।`,
-        `🔄 New card number (${result.newMasked}) generated automatically and customer notified! Send Ready Email once it arrives at branch.`
+        `🔁 ৫-বছর মেয়াদী কার্ড নবায়ন সম্পন্ন! একই কার্ড নম্বর (${result.masked}), নতুন CVC (${result.newCvc}) এবং মেয়াদ ${result.newExpiry} সেট করা হয়েছে।`,
+        `🔁 5-Year Card Renewal processed! Same Card Number (${result.masked}) preserved with new CVC (${result.newCvc}) and expiry ${result.newExpiry}.`
       ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Admin: Collect Yearly Debit Card Maintenance Charge (BDT 690 / year)
+ */
+async function chargeCardAnnualFee(req, res, next) {
+  const client = await db.getClient();
+  try {
+    const { customerId } = req.params;
+    const force = req.body?.force !== undefined ? Boolean(req.body.force) : true;
+
+    await client.query('BEGIN');
+    const customer = await fetchLockedCustomerWithUser(client, customerId);
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
+    }
+
+    const result = await processAnnualCardFeeForCustomer({
+      client,
+      customerId: customer.id,
+      triggerSource: 'ADMIN',
+      forceChargeOneCycle: force,
+      adminUserId: req.user.id,
+      ip: req.ip,
+    });
+
+    if (!result.charged) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: result.reason === 'NO_ACTIVE_CARD'
+          ? t(req, 'গ্রাহকের এখনো কোনো ইস্যুকৃত কার্ড নেই।', 'Customer does not have an issued debit card.')
+          : t(req, 'এই কার্ডের বার্ষিক চার্জ (৳৬৯০) এখনো বকেয়া হয়নি।', 'Annual card fee (BDT 690) is not due yet.'),
+      });
+    }
+
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      cycles_charged: result.cyclesCharged,
+      total_deducted: result.totalDeducted,
+      years_paid: result.yearsPaid,
+      balance: result.newBalance,
+      message: t(
+        req,
+        `💰 বার্ষিক ডেবিট কার্ড চার্জ ৳${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} বছর) সফলভাবে কর্তন করা হয়েছে!`,
+        `💰 Yearly Debit Card maintenance fee BDT ${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} year(s)) collected!`
+      ),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        success: false,
+        code: err.code,
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স! বার্ষিক কার্ড চার্জের জন্য ৳${CARD_ANNUAL_FEE.toFixed(2)} প্রয়োজন (বর্তমান ব্যালেন্স: ৳${Number(err.available_balance || 0).toFixed(2)})।`,
+          err.message
+        ),
+      });
+    }
     next(err);
   } finally {
     client.release();
@@ -1491,7 +1757,7 @@ async function sendReadyEmailForRequest(req, res, next) {
     const r = findReq.rows[0];
     const customer = await fetchLockedCustomerWithUser(client, r.customer_id);
 
-    const doCard = itemType === 'card' || itemType === 'both' || (itemType === 'auto' && (r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE'].includes(r.service_code)));
+    const doCard = itemType === 'card' || itemType === 'both' || (itemType === 'auto' && (r.includes_card || ['CARD_NEW', 'CARD_REPLACE', 'CARD_AND_CHEQUE', 'CARD_RENEW'].includes(r.service_code)));
     const doCheque = itemType === 'cheque' || itemType === 'both' || (itemType === 'auto' && (r.includes_cheque || ['CHEQUE_BOOK', 'CARD_AND_CHEQUE'].includes(r.service_code)));
 
     if (!doCard && !doCheque) {
@@ -1612,6 +1878,8 @@ module.exports = {
   sendChequeReadyNotification,
   deliverChequeBook,
   issueNewCardNumber,
+  renewCustomerCard,
+  chargeCardAnnualFee,
   setCardStatus,
   sendReadyEmailForRequest,
   resetAllTestData

@@ -12,8 +12,13 @@ async function migrate() {
     await client.query(`
       ALTER TABLE customers
         ADD COLUMN IF NOT EXISTS card_number VARCHAR(25),
+        ADD COLUMN IF NOT EXISTS card_cvc VARCHAR(4),
         ADD COLUMN IF NOT EXISTS card_status VARCHAR(30) DEFAULT 'Not Issued',
         ADD COLUMN IF NOT EXISTS card_expiry_date DATE,
+        ADD COLUMN IF NOT EXISTS card_issued_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS card_annual_fee_last_charged_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS card_annual_fee_years_paid INTEGER DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS card_renewal_count INTEGER DEFAULT 0,
         ADD COLUMN IF NOT EXISTS card_ready_email_sent BOOLEAN DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS card_delivered_at TIMESTAMPTZ,
         ADD COLUMN IF NOT EXISTS cheque_book_number VARCHAR(40),
@@ -24,7 +29,17 @@ async function migrate() {
         ADD COLUMN IF NOT EXISTS initial_card_issued BOOLEAN DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS initial_cheque_book_issued BOOLEAN DEFAULT FALSE;
     `);
-    console.log('✅ customers card & cheque columns ready.');
+
+    // Backfill card_cvc, card_issued_at, and 5-year anniversary anchor for existing issued cards
+    await client.query(`
+      UPDATE customers
+      SET card_cvc = COALESCE(card_cvc, LPAD(((FLOOR(RANDOM() * 900) + 100)::INT)::TEXT, 3, '0')),
+          card_issued_at = COALESCE(card_issued_at, card_delivered_at, created_at),
+          card_annual_fee_last_charged_at = COALESCE(card_annual_fee_last_charged_at, card_issued_at, card_delivered_at, created_at),
+          card_expiry_date = COALESCE(card_expiry_date, (COALESCE(card_issued_at, created_at) + INTERVAL '5 years')::DATE)
+      WHERE card_number IS NOT NULL AND card_status NOT IN ('Not Issued', 'Closed');
+    `);
+    console.log('✅ customers card (number, CVC, 5-yr validity, yearly fee tracking) & cheque columns ready.');
 
     // 2. Service requests columns & status check constraint
     await client.query(`
@@ -63,14 +78,16 @@ async function migrate() {
     `);
     await client.query(`
       UPDATE services
-      SET description = 'Request replacement for a lost, stolen, or damaged card with auto-generated new card number (Fee: BDT 345 deducted from account balance).'
+      SET name = 'Debit Card Re-issue / Replacement',
+          description = 'Request re-issue for a lost, stolen, or damaged card (Fee: BDT 345 deducted from balance). Keeps exact same Card Number and updates only security CVC.'
       WHERE service_code = 'CARD_REPLACE';
     `);
     await client.query(`
       INSERT INTO services (service_code, name, description, category, processing_time_days, is_active)
       VALUES
-        ('CARD_AND_CHEQUE', 'Card Replacement & Cheque Book Bundle', 'Request both a replacement Debit Card and an additional Cheque Book together (Total Fee: BDT 690 deducted from balance).', 'Cards', 3, TRUE),
-        ('CARD_ACTIVATE', 'Blocked Card Activation Request', 'Submit a request with comment for bank officer verification to reactivate your blocked Debit Card.', 'Cards', 1, TRUE)
+        ('CARD_AND_CHEQUE', 'Card Re-issue & Cheque Book Bundle', 'Request both a Debit Card re-issue (same card number, new CVC) and an additional Cheque Book together (Total Fee: BDT 690 deducted from balance).', 'Cards', 3, TRUE),
+        ('CARD_ACTIVATE', 'Blocked Card Activation Request', 'Submit a request with comment for bank officer verification to reactivate your blocked Debit Card.', 'Cards', 1, TRUE),
+        ('CARD_RENEW', 'Debit Card 5-Year Renewal Request', 'Renew your 5-year validity Debit Card with the exact same 16-digit Card Number, updated security CVC, and +5 years validity.', 'Cards', 2, TRUE)
       ON CONFLICT (service_code) DO UPDATE
       SET name = EXCLUDED.name,
           description = EXCLUDED.description,
@@ -78,13 +95,13 @@ async function migrate() {
           processing_time_days = EXCLUDED.processing_time_days,
           is_active = TRUE;
     `);
-    console.log('✅ services catalogue updated with CARD_AND_CHEQUE and CARD_ACTIVATE.');
+    console.log('✅ services catalogue updated with CARD_REPLACE, CARD_AND_CHEQUE, CARD_ACTIVATE, and CARD_RENEW.');
 
-    // 5. Optional doc requirements for new services
+    // 5. Optional doc requirements for card services
     await client.query(`
       INSERT INTO service_document_requirements (service_id, document_type_id, is_required, allowed_extensions, max_size_mb)
       SELECT s.id, 1, FALSE, 'jpg,jpeg,png,pdf', 5.00
-      FROM services s WHERE s.service_code IN ('CARD_AND_CHEQUE', 'CARD_ACTIVATE')
+      FROM services s WHERE s.service_code IN ('CARD_AND_CHEQUE', 'CARD_ACTIVATE', 'CARD_RENEW')
       ON CONFLICT (service_id, document_type_id) DO NOTHING;
     `);
     await client.query(`
