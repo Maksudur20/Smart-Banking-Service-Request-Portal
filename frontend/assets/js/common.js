@@ -537,6 +537,17 @@ const UI = {
       }
     });
 
+    const aiWidget = document.getElementById('floatingAIWidget');
+    if (aiWidget) {
+      aiWidget.querySelectorAll('.ai-lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      if (!this.chatHistory || this.chatHistory.length === 0) {
+        const user = window.Auth.getUser() || {};
+        this.renderAIWelcomeMessage((user.full_name || 'there').split(' ')[0]);
+      }
+    }
+
     if (this.currentSidebarType === 'customer') {
       this.renderCustomerSidebar(this.activeSidebarPage);
     } else if (this.currentSidebarType === 'admin') {
@@ -966,7 +977,7 @@ const UI = {
     } catch (e) {}
   },
 
-  aiLang: localStorage.getItem('smartbank_ai_lang') || 'bn',
+  aiLang: localStorage.getItem('smartbank_ai_lang') || localStorage.getItem('smartbank_portal_lang') || 'bn',
 
   /**
    * Initializes the Floating AI Assistant at the Bottom-Right Corner
@@ -1114,11 +1125,93 @@ const UI = {
     }
   },
 
+  formatAIMarkdown(rawText) {
+    const inlineFmt = (s) => this.escapeHtml(s)
+      .replace(/`([^`]+)`/g, '<code class="ai-md-code">$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    const html = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      // Markdown Table
+      if (trimmed.startsWith('|') && i + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[i + 1].trim())) {
+        const parseRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        const headers = parseRow(trimmed);
+        i += 2;
+        let tableHtml = '<div class="ai-md-table-wrap"><table class="ai-md-table"><thead><tr>' +
+          headers.map(h => `<th>${inlineFmt(h)}</th>`).join('') +
+          '</tr></thead><tbody>';
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          const cols = parseRow(lines[i]);
+          tableHtml += '<tr>' + cols.map(c => `<td>${inlineFmt(c)}</td>`).join('') + '</tr>';
+          i++;
+        }
+        tableHtml += '</tbody></table></div>';
+        html.push(tableHtml);
+        continue;
+      }
+
+      // Headings (#, ##, ###)
+      const headMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+      if (headMatch) {
+        html.push(`<div class="ai-md-heading">${inlineFmt(headMatch[1])}</div>`);
+        i++;
+        continue;
+      }
+
+      // Unordered List (- or *)
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${inlineFmt(lines[i].trim().replace(/^[-*•]\s+/, ''))}</li>`);
+          i++;
+        }
+        html.push(`<ul class="ai-md-list">${items.join('')}</ul>`);
+        continue;
+      }
+
+      // Ordered List (1. 2. ...)
+      if (/^\d+\.\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          items.push(`<li>${inlineFmt(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>`);
+          i++;
+        }
+        html.push(`<ol class="ai-md-list">${items.join('')}</ol>`);
+        continue;
+      }
+
+      if (trimmed === '---' || trimmed === '***') {
+        html.push('<hr style="border:none;border-top:1px solid #e2e8f0;margin:6px 0;">');
+        i++;
+        continue;
+      }
+
+      if (trimmed === '') {
+        html.push('<div style="height:6px;"></div>');
+        i++;
+        continue;
+      }
+
+      html.push(`<div>${inlineFmt(line)}</div>`);
+      i++;
+    }
+
+    return html.join('');
+  },
+
   sendQuickAIQuestion(topicKey) {
     // Exact Bangladesh Banking Guidelines customized for Smart Banking PLC
     const guides = {
       account: {
-        query: 'সেভিংস অ্যাকাউন্ট খোলার নিয়ম ও প্রয়োজনীয় ডকুমেন্টস কী কী?',
+        queryBn: 'সেভিংস অ্যাকাউন্ট খোলার নিয়ম ও প্রয়োজনীয় ডকুমেন্টস কী কী?',
+        queryEn: 'What are the rules and required documents to open a Savings Account?',
         bn: `🏦 <strong>Smart Banking PLC — অ্যাকাউন্ট খোলার নিয়মাবলী (Account Opening)</strong><br><br>
 📄 <strong>প্রয়োজনীয় কাগজপত্র:</strong><br>
 1. জাতীয় পরিচয়পত্র (NID) অথবা পাসপোর্ট / জন্মনিবন্ধন।<br>
@@ -1138,30 +1231,57 @@ const UI = {
 4. অনলাইনে আবেদন জমা দিন (অথবা নিকটস্থ Smart Banking শাখায় দিন)।<br>
 5. ব্যাংকের KYC ও এআই ডকুমেন্ট যাচাই শেষে অ্যাকাউন্ট সক্রিয় হবে।<br><br>
 💡 <em>বিশেষ দ্রষ্টব্য: Smart Savings Account-এর প্রাথমিক জমা ৫০০ টাকা। ১৮ বছরের কম বয়সীদের ক্ষেত্রে অভিভাবকের মাধ্যমে হিসাব খুলতে হবে।</em><br><br>
-<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📝 অনলাইনে আবেদন করুন</a>`
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📝 অনলাইনে আবেদন করুন</a>`,
+        en: `🏦 <strong>Smart Banking PLC — Account Opening Guide</strong><br><br>
+📄 <strong>Required Documents:</strong><br>
+1. National ID (NID) / Passport / Birth Certificate.<br>
+2. Applicant's 2 passport-size color photos.<br>
+3. Nominee's NID / Passport and 1 color photo.<br>
+4. Recent Utility Bill (Electricity / Gas / Water within 3 months).<br>
+5. <strong>Income Proof:</strong> Salary Certificate/Pay Slip (Salaried), Trade License (Business), or Professional Certificate.<br><br>
+🔄 <strong>Steps:</strong><br>
+1. Choose Smart Savings (BDT 500 minimum initial deposit) or Current Account.<br>
+2. Register at <strong>/register.html</strong> or open <strong>"New Service Request" &gt; "Account Opening Request"</strong>.<br>
+3. Upload clear JPG/PNG/PDF documents (max 5MB) for AI &amp; KYC verification.<br><br>
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📝 Apply Online</a>`
       },
       card: {
-        query: 'কার্ড সেবা ও রিপ্লেসমেন্ট পাওয়ার নিয়ম কী?',
+        queryBn: 'কার্ড সেবা ও রিপ্লেসমেন্ট পাওয়ার নিয়ম কী?',
+        queryEn: 'How do Debit Card services and Card Replacement work?',
         bn: `💳 <strong>Smart Banking PLC — কার্ড সেবা ও রিপ্লেসমেন্ট</strong><br><br>
 🏦 <strong>নতুন অ্যাকাউন্টের কার্ড:</strong><br>
 KYC অনুমোদনের সাথে বিনামূল্যে ডেবিট কার্ড ইস্যু হয়। কার্ড ব্রাঞ্চে প্রস্তুত হলে এবং ডেলিভারির পর ইমেইল পাবেন। এরপর ড্যাশবোর্ডে গিয়ে <strong>Activate Card</strong> করতে পারবেন (অথবা হারালে তাৎক্ষণিক <strong>Block Card</strong>)।<br><br>
 🔄 <strong>কার্ড হারালে নতুন কার্ড (ফি: ৳৩৪৫):</strong><br>
 1. পোর্টালের <strong>"New Service Request" &gt; "Card Replacement Request"</strong> নির্বাচন করুন (৳৩৪৫ ফি; চেকবইসহ একসাথে ৳৬৯০)।<br>
 2. ব্যাংক অফিসার স্বয়ংক্রিয়ভাবে নতুন কার্ড নম্বর জেনারেট করে ব্রাঞ্চ পিকআপ ও ডেলিভারি ইমেইল পাঠাবেন।<br><br>
-<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 কার্ডের আবেদন করুন</a>`
+<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 কার্ডের আবেদন করুন</a>`,
+        en: `💳 <strong>Smart Banking PLC — Card Services &amp; Replacement</strong><br><br>
+🏦 <strong>Starter Debit Card:</strong> Issued FREE after KYC approval. Once Ready &amp; Delivered (via email notice), click <strong>Activate Card</strong> in your Dashboard/Profile (or <strong>Block Card</strong> anytime).<br><br>
+🔄 <strong>Lost Card Replacement (Fee: BDT 345):</strong><br>
+1. Submit <strong>"New Service Request" &gt; "Card Replacement Request"</strong> (BDT 345, or BDT 690 bundled with a new Cheque Book).<br>
+2. Admin generates a replacement card number and emails pickup/delivery updates.<br><br>
+<a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 Request Card</a>`
       },
       cheque: {
-        query: 'নতুন চেকবই নেওয়ার আবেদন কীভাবে করব?',
+        queryBn: 'নতুন চেকবই নেওয়ার আবেদন কীভাবে করব?',
+        queryEn: 'How do I request a new Cheque Book and what is the fee?',
         bn: `📑 <strong>Smart Banking PLC — চেকবই রিকোয়েস্ট</strong><br><br>
 🏦 <strong>স্টার্টার চেকবই:</strong> নতুন অ্যাকাউন্টে KYC অনুমোদিত হলে <strong>১০ পাতার চেকবই</strong> বিনামূল্যে দেওয়া হয়।<br><br>
 🔄 <strong>পাতা শেষ হলে অতিরিক্ত চেকবই (ফি: ৳৩৪৫):</strong><br>
 1. <strong>"New Service Request" &gt; "Cheque Book Request"</strong> নির্বাচন করুন।<br>
 2. অ্যাকাউন্ট ব্যালেন্সে কমপক্ষে <strong>৳৩৪৫</strong> (অথবা কার্ড রিপ্লেসমেন্টসহ একসাথে <strong>৳৬৯০</strong>) থাকতে হবে যা আবেদন জমার সময় কাটা হবে।<br>
 3. ব্যাংক ব্রাঞ্চে আসলে এবং ডেলিভারি হলে ইমেইল নোটিশ পাঠানো হবে।<br><br>
-<a href="/customer/service-request.html?code=CHEQUE_BOOK" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📑 চেকবই রিকোয়েস্ট করুন</a>`
+<a href="/customer/service-request.html?code=CHEQUE_BOOK" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📑 চেকবই রিকোয়েস্ট করুন</a>`,
+        en: `📑 <strong>Smart Banking PLC — Cheque Book Request</strong><br><br>
+🏦 <strong>Starter Book:</strong> New KYC-approved accounts receive a <strong>10-leaf starter Cheque Book FREE</strong>.<br><br>
+🔄 <strong>Additional Cheque Book (Fee: BDT 345):</strong><br>
+1. Submit <strong>"New Service Request" &gt; "Cheque Book Request"</strong>.<br>
+2. Minimum balance of <strong>BDT 345</strong> (or <strong>BDT 690</strong> bundled with Card Replacement) is deducted upon submission.<br><br>
+<a href="/customer/service-request.html?code=CHEQUE_BOOK" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📑 Request Cheque Book</a>`
       },
       loan: {
-        query: 'লোন আবেদন ও প্রয়োজনীয় কাগজপত্র কী কী?',
+        queryBn: 'লোন আবেদন ও প্রয়োজনীয় কাগজপত্র কী কী?',
+        queryEn: 'How to apply for a Loan and what documents are required?',
         bn: `💰 <strong>Smart Banking PLC — লোন আবেদন নির্দেশিকা (Loan Application Guide)</strong><br><br>
 🎯 <strong>প্রয়োজনীয় যোগ্যতা:</strong><br>
 • Personal Loan-এর ক্ষেত্রে ন্যূনতম বয়স ২২–৬৫ বছর।<br>
@@ -1179,45 +1299,53 @@ KYC অনুমোদনের সাথে বিনামূল্যে ড�
 2. পোর্টালে <strong>"New Service Request"</strong> > <strong>"Loan Service Inquiry"</strong> এ যান।<br>
 3. আয়ের তথ্য ও স্টেটমেন্ট আপলোড করুন।<br>
 4. ব্যাংক কর্মকর্তা CIB ও ডকুমেন্ট যাচাই করে লোন এগ্রিমেন্ট ও ডিসবার্সমেন্ট সম্পন্ন করবেন।<br><br>
-<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💰 লোনের আবেদন করুন</a>`
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💰 লোনের আবেদন করুন</a>`,
+        en: `💰 <strong>Smart Banking PLC — Loan Application Guide</strong><br><br>
+🎯 <strong>Eligibility:</strong> Age 22-65, stable verifiable income, clean CIB (&le;60 days), and DBR within 55%-70%.<br><br>
+📄 <strong>Documents:</strong> NID/Passport, photos, Guarantor NID &amp; photo, Utility Bill, Salary Certificate / Trade License, and 6-month Bank Statement (max 10MB).<br><br>
+🔄 <strong>Steps:</strong> Go to <strong>"New Service Request" &gt; "Loan Service Inquiry"</strong>, upload required documents, and submit for officer verification.<br><br>
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💰 Apply for Loan</a>`
       },
       block: {
-        query: 'আমার এটিএম কার্ড হারিয়ে গেছে, জরুরি ব্লক করব কীভাবে?',
+        queryBn: 'আমার এটিএম কার্ড হারিয়ে গেছে, জরুরি ব্লক করব কীভাবে?',
+        queryEn: 'My debit card is lost. How do I block or reactivate it urgently?',
         bn: `🚨 <strong>Smart Banking PLC — কার্ড হারানো / জরুরি ব্লক (Lost / Block Card)</strong><br><br>
-⚠️ <strong>জরুরি সেবা — যা প্রয়োজন হতে পারে:</strong><br>
-Smart Banking Account Number, কার্ডধারীর নাম, নিবন্ধিত মোবাইল নম্বর।<br><br>
-🔄 <strong>ধাপে ধাপে তাৎক্ষণিক করণীয়:</strong><br>
-1. কার্ড হারিয়ে বা চুরি হলে দ্রুত ব্যাংককে জানান।<br>
-2. <strong>MySmartBank App</strong>-এ লগইন করে <strong>Card Management</strong> > <strong>Block Card</strong> দিয়ে সাথে সাথে কার্ড ফ্রিজ করুন।<br>
-3. অথবা নিচের ২৪/৭ জরুরি হটলাইনে কল করে ব্লক নিশ্চিত করুন।<br>
-4. অননুমোদিত লেনদেন হয়ে থাকলে <strong>"Complaints / Support"</strong>-এ অভিযোগ দায়ের করুন।<br>
-5. পরবর্তীতে নতুন কার্ড পেতে <strong>"Card Replacement Request"</strong> করুন।<br><br>
-📞 <strong>Smart Banking 24/7 Contact Center:</strong><br>
-• <strong>বাংলাদেশ থেকে কল:</strong> <strong>16218</strong> (টোল-ফ্রি ২৪/৭)<br>
-• <strong>বিদেশ থেকে কল:</strong> <strong>+88 09610016218</strong><br>
-• <strong>ইমেইল:</strong> contactcenter@smartbank.com.bd<br><br>
-🔒 <em>সতর্কতা: কার্ড হারালে অবিলম্বে ব্লক করুন। কখনো কারো সাথে PIN, CVV বা OTP শেয়ার করবেন না।</em><br><br>
-<a href="/customer/complaints.html" class="btn btn-danger btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">⚠️ জরুরি অভিযোগ জমা দিন</a>`
+⚠️ <strong>জরুরি করণীয়:</strong><br>
+1. <strong>Customer Dashboard</strong> অথবা <strong>My Profile &gt; My Debit Card</strong> থেকে সাথে সাথে <strong>Block Card</strong> ক্লিক করে কার্ড ফ্রিজ করুন।<br>
+2. <strong>ব্লক কার্ড পুনরায় অ্যাক্টিভ:</strong> ব্লক হওয়া কার্ড নিজে চালু করা যায় না — <strong>"New Service Request" &gt; "Blocked Card Activation Request"</strong>-এ কারণ লিখে সাবমিট করুন।<br>
+3. স্থায়ীভাবে হারালে <strong>"Card Replacement Request"</strong> করুন (৳৩৪৫)।<br><br>
+📞 <strong>২৪/৭ হেল্পলাইন:</strong> <strong>16218</strong> (+88 09610016218) | contactcenter@smartbank.com.bd<br><br>
+<a href="/customer/complaints.html" class="btn btn-danger btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">⚠️ জরুরি অভিযোগ জমা দিন</a>`,
+        en: `🚨 <strong>Smart Banking PLC — Urgent Card Block &amp; Reactivation</strong><br><br>
+1. Open <strong>Dashboard</strong> or <strong>Profile &gt; My Debit Card</strong> and click <strong>Block Card</strong> immediately.<br>
+2. <strong>Reactivate Blocked Card:</strong> Blocked cards cannot be self-activated — submit <strong>"New Service Request" &gt; "Blocked Card Activation Request"</strong> with comments.<br>
+3. <strong>Replace Lost Card:</strong> Request <strong>"Card Replacement Request"</strong> (BDT 345).<br><br>
+📞 <strong>24/7 Helpline:</strong> <strong>16218</strong> (+88 09610016218) | contactcenter@smartbank.com.bd<br><br>
+<a href="/customer/complaints.html" class="btn btn-danger btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">⚠️ File Urgent Ticket</a>`
       }
     };
 
     if (guides[topicKey]) {
       const g = guides[topicKey];
+      const useEn = this.aiLang === 'en';
+      const queryText = useEn ? g.queryEn : g.queryBn;
+      const bodyHtml = useEn ? g.en : g.bn;
+
       if (!this.chatHistory) this.chatHistory = [];
-      this.chatHistory.push({ role: 'user', content: g.query });
-      this.chatHistory.push({ role: 'assistant', content: g.bn.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() });
+      this.chatHistory.push({ role: 'user', content: queryText });
+      this.chatHistory.push({ role: 'assistant', content: bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() });
 
       // Display immediate formatted card in chat body
       const chatBody = document.getElementById('aiChatBody');
       if (chatBody) {
         const userDiv = document.createElement('div');
         userDiv.className = 'ai-msg user';
-        userDiv.innerText = g.query;
+        userDiv.innerText = queryText;
         chatBody.appendChild(userDiv);
 
         const botDiv = document.createElement('div');
         botDiv.className = 'ai-msg bot';
-        botDiv.innerHTML = g.bn;
+        botDiv.innerHTML = bodyHtml;
         chatBody.appendChild(botDiv);
         chatBody.scrollTop = chatBody.scrollHeight;
       }
@@ -1269,10 +1397,7 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
 
       const botDiv = document.createElement('div');
       botDiv.className = 'ai-msg bot';
-      // Format markdown bold & linebreaks
-      botDiv.innerHTML = replyText
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\n/g, '<br>');
+      botDiv.innerHTML = this.formatAIMarkdown(replyText);
       chatBody.appendChild(botDiv);
       chatBody.scrollTop = chatBody.scrollHeight;
     } catch (err) {

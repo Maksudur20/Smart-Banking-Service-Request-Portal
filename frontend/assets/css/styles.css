@@ -1194,6 +1194,64 @@ textarea.form-control {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
+.ai-md-heading {
+  font-weight: 700;
+  color: #0f172a;
+  margin: 6px 0 4px;
+  font-size: 0.92rem;
+}
+
+.ai-md-heading:first-child {
+  margin-top: 0;
+}
+
+.ai-md-list {
+  margin: 4px 0 6px 18px;
+  padding: 0;
+}
+
+.ai-md-list li {
+  margin-bottom: 3px;
+}
+
+.ai-md-code {
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+
+.ai-md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 6px 0;
+}
+
+.ai-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  background: #f8fafc;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ai-md-table th,
+.ai-md-table td {
+  border: 1px solid #e2e8f0;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ai-md-table th {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-weight: 700;
+}
+
 .ai-msg.user {
   background: linear-gradient(135deg, #0ea5e9, #0284c7);
   color: #fff;
