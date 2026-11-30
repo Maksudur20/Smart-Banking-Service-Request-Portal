@@ -939,7 +939,7 @@ const UI = {
       alert(res.message || (isBn ? '✅ সকল টেস্ট ডেটা সফলভাবে ডিলিট করা হয়েছে!' : '✅ All test data has been successfully purged!'));
       window.location.reload();
     } catch (err) {
-      window.showToast(err.message || 'ডেটা রিসেট করতে সমস্যা হয়েছে।', 'error');
+      window.showToast(err.message || (isBn ? 'ডেটা রিসেট করতে সমস্যা হয়েছে।' : 'Failed to reset test data.'), 'error');
     }
   },
 
@@ -1749,10 +1749,10 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
         try {
           actBtn.disabled = true;
           const res = await window.api.post('/api/auth/me/card-activate', {});
-          window.showToast(res.message || 'Card activated!', 'success');
+          window.showToast(res.message || (isBn ? '✅ কার্ড সফলভাবে অ্যাক্টিভ হয়েছে!' : '✅ Card activated!'), 'success');
           if (typeof onRefreshCallback === 'function') await onRefreshCallback();
         } catch (err) {
-          window.showToast(err.message || 'Activation failed.', 'error');
+          window.showToast(err.message || (isBn ? 'কার্ড অ্যাক্টিভেশন ব্যর্থ হয়েছে।' : 'Activation failed.'), 'error');
           actBtn.disabled = false;
         }
       });
@@ -1769,10 +1769,10 @@ Smart Banking Account Number, কার্ডধারীর নাম, নি�
         try {
           blkBtn.disabled = true;
           const res = await window.api.post('/api/auth/me/card-block', {});
-          window.showToast(res.message || 'Card blocked.', 'success');
+          window.showToast(res.message || (isBn ? '🔒 কার্ডটি ব্লক করা হয়েছে।' : '🔒 Card blocked.'), 'success');
           if (typeof onRefreshCallback === 'function') await onRefreshCallback();
         } catch (err) {
-          window.showToast(err.message || 'Failed to block card.', 'error');
+          window.showToast(err.message || (isBn ? 'কার্ড ব্লক করা যায়নি।' : 'Failed to block card.'), 'error');
           blkBtn.disabled = false;
         }
       });

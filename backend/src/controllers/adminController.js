@@ -2,6 +2,7 @@ const db = require('../config/database');
 const reportService = require('../services/reportService');
 const notificationService = require('../services/notificationService');
 const emailService = require('../services/emailService');
+const { t } = require('../utils/i18n');
 const {
   STARTER_CHEQUE_LEAVES,
   maskCardNumber,
@@ -381,7 +382,7 @@ async function updateCustomerInfoFromRequest(req, res, next) {
     );
 
     if (findReq.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Service request not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'সার্ভিস রিকোয়েস্টটি পাওয়া যায়নি।', 'Service request not found.') });
     }
 
     const reqRow = findReq.rows[0];
@@ -402,7 +403,7 @@ async function updateCustomerInfoFromRequest(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'আপডেট করার জন্য কোনো পরিবর্তন পাওয়া যায়নি।',
+        message: t(req, 'আপডেট করার জন্য কোনো পরিবর্তন পাওয়া যায়নি।', 'No changes found to update.'),
       });
     }
 
@@ -410,7 +411,7 @@ async function updateCustomerInfoFromRequest(req, res, next) {
 
     res.json({
       success: true,
-      message: 'গ্রাহক ও নমিনি তথ্য সফলভাবে ডাটাবেজে আপডেট করা হয়েছে!',
+      message: t(req, 'গ্রাহক ও নমিনি তথ্য সফলভাবে ডাটাবেজে আপডেট করা হয়েছে!', 'Customer and nominee details updated successfully!'),
       updated_fields: updatedFields,
     });
   } catch (err) {
@@ -773,14 +774,22 @@ async function makeDecision(req, res, next) {
     if (!['APPROVE', 'REJECT', 'CORRECTION_REQUIRED', 'DELIVER', 'DISPATCH'].includes(decision)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid decision. Must be APPROVE, REJECT, CORRECTION_REQUIRED, or DELIVER.',
+        message: t(
+          req,
+          'অবৈধ সিদ্ধান্ত। APPROVE, REJECT, CORRECTION_REQUIRED অথবা DELIVER হতে হবে।',
+          'Invalid decision. Must be APPROVE, REJECT, CORRECTION_REQUIRED, or DELIVER.'
+        ),
       });
     }
 
     if (['REJECT', 'CORRECTION_REQUIRED'].includes(decision) && (!remarks || !remarks.trim())) {
       return res.status(400).json({
         success: false,
-        message: 'A clear reason/remark is mandatory when rejecting or requesting correction.',
+        message: t(
+          req,
+          'বাতিল বা সংশোধনের জন্য সুস্পষ্ট কারণ/মন্তব্য প্রদান করা আবশ্যক।',
+          'A clear reason/remark is mandatory when rejecting or requesting correction.'
+        ),
       });
     }
 
@@ -1004,7 +1013,7 @@ async function makeDecision(req, res, next) {
 
     res.json({
       success: true,
-      message: `Request status successfully updated to '${newStatus}'.`,
+      message: t(req, `আবেদনের স্ট্যাটাস সফলভাবে '${newStatus}' করা হয়েছে।`, `Request status successfully updated to '${newStatus}'.`),
       status: newStatus,
       updated_fields: updatedProfileFields,
     });
@@ -1084,7 +1093,7 @@ async function sendCardReadyNotification(req, res, next) {
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     const result = await performCardReady({ client, customer, adminUser: req.user, requestId, ip: req.ip });
@@ -1098,7 +1107,11 @@ async function sendCardReadyNotification(req, res, next) {
 
     res.json({
       success: true,
-      message: `📧 কার্ড সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+      message: t(
+        req,
+        `📧 কার্ড সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+        `📧 Card pickup notice email sent successfully to ${customer.email}!`
+      ),
       card_number_masked: maskCardNumber(result.cardNumber),
     });
   } catch (err) {
@@ -1123,7 +1136,7 @@ async function deliverCard(req, res, next) {
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     if (['Active', 'Inactive'].includes(customer.card_status) && !requestId) {
@@ -1135,7 +1148,11 @@ async function deliverCard(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: 'এই কার্ডটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন কার্ড দিতে হলে আগে Issue New Card Number করুন।',
+          message: t(
+            req,
+            'এই কার্ডটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন কার্ড দিতে হলে আগে Issue New Card Number করুন।',
+            'This card has already been delivered. Please click Issue New Card Number to replace it.'
+          ),
         });
       }
     }
@@ -1153,7 +1170,11 @@ async function deliverCard(req, res, next) {
       success: true,
       card_status: result.cardStatus,
       card_number_masked: maskCardNumber(result.cardNumber),
-      message: `✅ কার্ড ডেলিভারি সম্পন্ন ও কনফার্মেশন ইমেইল (${customer.email}) পাঠানো হয়েছে! গ্রাহক এখন পোর্টালে কার্ডটি অ্যাক্টিভ করতে পারবেন।`,
+      message: t(
+        req,
+        `✅ কার্ড ডেলিভারি সম্পন্ন ও কনফার্মেশন ইমেইল (${customer.email}) পাঠানো হয়েছে! গ্রাহক এখন পোর্টালে কার্ডটি অ্যাক্টিভ করতে পারবেন।`,
+        `✅ Card delivery confirmed and email sent to ${customer.email}! The customer can now activate the card in their portal.`
+      ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1177,7 +1198,7 @@ async function sendChequeReadyNotification(req, res, next) {
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     const result = await performChequeReady({ client, customer, leaves, adminUser: req.user, requestId, ip: req.ip });
@@ -1191,7 +1212,11 @@ async function sendChequeReadyNotification(req, res, next) {
 
     res.json({
       success: true,
-      message: `📧 চেকবই সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+      message: t(
+        req,
+        `📧 চেকবই সংগ্রহের ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+        `📧 Cheque book pickup notice email sent successfully to ${customer.email}!`
+      ),
       cheque_book_number: result.chequeBookNumber,
     });
   } catch (err) {
@@ -1217,7 +1242,7 @@ async function deliverChequeBook(req, res, next) {
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     if (customer.cheque_book_status === 'Delivered' && !requestId) {
@@ -1229,7 +1254,11 @@ async function deliverChequeBook(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: 'এই চেকবইটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন চেকবই আবেদন থাকলে তা প্রসেস করুন।',
+          message: t(
+            req,
+            'এই চেকবইটি ইতিমধ্যেই ডেলিভারি করা হয়েছে। নতুন চেকবই আবেদন থাকলে তা প্রসেস করুন।',
+            'This cheque book has already been delivered. Process a new cheque book request if submitted.'
+          ),
         });
       }
       if (!leaves) leaves = parseInt(openReq.rows[0].requested_leaves, 10) || STARTER_CHEQUE_LEAVES;
@@ -1259,7 +1288,11 @@ async function deliverChequeBook(req, res, next) {
       success: true,
       cheque_book_number: result.chequeBookNumber,
       cheque_book_leaves_remaining: result.totalLeavesRemaining,
-      message: `✅ চেকবই ডেলিভারি সম্পন্ন (${result.leavesIssued} পাতা) ও কনফার্মেশন ইমেইল পাঠানো হয়েছে! মোট চেক পাতা: ${result.totalLeavesRemaining}`,
+      message: t(
+        req,
+        `✅ চেকবই ডেলিভারি সম্পন্ন (${result.leavesIssued} পাতা) ও কনফার্মেশন ইমেইল পাঠানো হয়েছে! মোট চেক পাতা: ${result.totalLeavesRemaining}`,
+        `✅ Cheque book (${result.leavesIssued} leaves) marked Delivered and email sent! Total remaining leaves: ${result.totalLeavesRemaining}`
+      ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1282,7 +1315,7 @@ async function issueNewCardNumber(req, res, next) {
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     const result = await performIssueNewCardNumber({ client, customer, adminUser: req.user, requestId, ip: req.ip });
@@ -1298,7 +1331,11 @@ async function issueNewCardNumber(req, res, next) {
       success: true,
       card_number_masked: result.newMasked,
       card_status: 'Pending Pickup',
-      message: `🔄 নতুন কার্ড নম্বর (${result.newMasked}) স্বয়ংক্রিয়ভাবে জেনারেট হয়েছে এবং গ্রাহককে ইমেইল পাঠানো হয়েছে! কার্ড ব্রাঞ্চে পৌঁছালে Ready Email পাঠান।`,
+      message: t(
+        req,
+        `🔄 নতুন কার্ড নম্বর (${result.newMasked}) স্বয়ংক্রিয়ভাবে জেনারেট হয়েছে এবং গ্রাহককে ইমেইল পাঠানো হয়েছে! কার্ড ব্রাঞ্চে পৌঁছালে Ready Email পাঠান।`,
+        `🔄 New card number (${result.newMasked}) generated automatically and customer notified! Send Ready Email once it arrives at branch.`
+      ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1318,19 +1355,22 @@ async function setCardStatus(req, res, next) {
     const { status, requestId = null, remarks = '' } = req.body;
 
     if (!['Active', 'Blocked', 'Inactive'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid card status. Must be Active, Blocked, or Inactive.' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'অবৈধ কার্ড স্ট্যাটাস। Active, Blocked অথবা Inactive হতে হবে।', 'Invalid card status. Must be Active, Blocked, or Inactive.')
+      });
     }
 
     await client.query('BEGIN');
     const customer = await fetchLockedCustomerWithUser(client, customerId);
     if (!customer) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'গ্রাহক খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক খুঁজে পাওয়া যায়নি।', 'Customer not found.') });
     }
 
     if (!customer.card_number) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ success: false, message: 'গ্রাহকের এখনো কোনো কার্ড ইস্যু করা হয়নি।' });
+      return res.status(400).json({ success: false, message: t(req, 'গ্রাহকের এখনো কোনো কার্ড ইস্যু করা হয়নি।', 'No debit card has been issued to this customer yet.') });
     }
 
     await client.query(
@@ -1407,8 +1447,16 @@ async function setCardStatus(req, res, next) {
       success: true,
       card_status: status,
       message: status === 'Active'
-        ? `🟢 কার্ড (${masked}) সফলভাবে অ্যাক্টিভ করা হয়েছে ও গ্রাহককে ইমেইল পাঠানো হয়েছে!`
-        : `🔒 কার্ড (${masked}) স্ট্যাটাস '${status}'-এ পরিবর্তন করা হয়েছে।`,
+        ? t(
+            req,
+            `🟢 কার্ড (${masked}) সফলভাবে অ্যাক্টিভ করা হয়েছে ও গ্রাহককে ইমেইল পাঠানো হয়েছে!`,
+            `🟢 Card (${masked}) activated successfully and confirmation email sent!`
+          )
+        : t(
+            req,
+            `🔒 কার্ড (${masked}) স্ট্যাটাস '${status}'-এ পরিবর্তন করা হয়েছে।`,
+            `🔒 Card (${masked}) status updated to '${status}'.`
+          ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1438,7 +1486,7 @@ async function sendReadyEmailForRequest(req, res, next) {
     );
     if (findReq.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Service request not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'সার্ভিস রিকোয়েস্টটি পাওয়া যায়নি।', 'Service request not found.') });
     }
     const r = findReq.rows[0];
     const customer = await fetchLockedCustomerWithUser(client, r.customer_id);
@@ -1448,7 +1496,10 @@ async function sendReadyEmailForRequest(req, res, next) {
 
     if (!doCard && !doCheque) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ success: false, message: 'This request is not for a card or cheque book.' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'এই আবেদনটি কার্ড বা চেকবই সম্পর্কিত নয়।', 'This request is not for a card or cheque book.')
+      });
     }
 
     if (doCard) {
@@ -1479,7 +1530,11 @@ async function sendReadyEmailForRequest(req, res, next) {
 
     res.json({
       success: true,
-      message: `📧 শাখা থেকে সংগ্রহের রেডি নোটিশ ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+      message: t(
+        req,
+        `📧 শাখা থেকে সংগ্রহের রেডি নোটিশ ইমেইল সফলভাবে ${customer.email} এ পাঠানো হয়েছে!`,
+        `📧 Branch pickup Ready notice email sent successfully to ${customer.email}!`
+      ),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1530,7 +1585,11 @@ async function resetAllTestData(req, res, next) {
 
     res.json({
       success: true,
-      message: 'সকল টেস্ট কাস্টমার ও ট্রানজ্যাকশন ডেটা স্থায়ীভাবে ডিলিট করা হয়েছে। সিস্টেম এখন ফ্রেশ টেস্টের জন্য প্রস্তুত।'
+      message: t(
+        req,
+        'সকল টেস্ট কাস্টমার ও ট্রানজ্যাকশন ডেটা স্থায়ীভাবে ডিলিট করা হয়েছে। সিস্টেম এখন ফ্রেশ টেস্টের জন্য প্রস্তুত।',
+        'All test customer and transaction records have been permanently purged. The system is ready for fresh testing.'
+      )
     });
   } catch (err) {
     await client.query('ROLLBACK');

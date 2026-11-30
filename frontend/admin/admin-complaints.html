@@ -91,9 +91,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('complaints');
@@ -136,7 +136,7 @@
           </tr>
         `).join('');
       } catch (err) {
-        window.showToast('Failed to load complaints.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'অভিযোগ লোড করা যায়নি।' : 'Failed to load complaints.', 'error');
       }
     }
 
@@ -153,6 +153,7 @@
 
     document.getElementById('resolveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const id = document.getElementById('resolveComplaintId').value;
       const status = document.getElementById('newComplaintStatus').value;
       const resolution = document.getElementById('resolutionText').value;
@@ -163,12 +164,12 @@
           resolution,
         });
 
-        window.showToast('Complaint status updated successfully!', 'success');
+        window.showToast(isBn ? 'অভিযোগের অবস্থা সফলভাবে আপডেট হয়েছে!' : 'Complaint status updated successfully!', 'success');
         closeResolveModal();
         window.loadComplaints = loadComplaints;
     loadComplaints();
       } catch (err) {
-        window.showToast(err.message || 'Failed to update complaint.', 'error');
+        window.showToast(err.message || (isBn ? 'অভিযোগ আপডেট ব্যর্থ হয়েছে।' : 'Failed to update complaint.'), 'error');
       }
     });
 

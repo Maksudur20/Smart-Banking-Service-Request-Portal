@@ -244,9 +244,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('withdrawals');
@@ -375,7 +375,8 @@
 
         document.getElementById('verifyModal').classList.add('open');
       } catch (err) {
-        window.showToast('উত্তোলনের বিবরণ লোড করা যায়নি।', 'error');
+        const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+        window.showToast(isBn ? 'উত্তোলনের বিবরণ লোড করা যায়নি।' : 'Failed to load withdrawal details.', 'error');
       }
     }
 
@@ -412,7 +413,7 @@
         window.loadWithdrawals = loadWithdrawals;
     loadWithdrawals();
       } catch (err) {
-        window.showToast(err.message || 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : 'Failed to update withdrawal status.'), 'error');
       }
     }
 

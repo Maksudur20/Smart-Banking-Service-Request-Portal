@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const notificationService = require('../services/notificationService');
+const { t } = require('../utils/i18n');
 
 /**
  * Customer submits a new complaint
@@ -11,11 +12,11 @@ async function createComplaint(req, res, next) {
     const customerId = req.user.customer_id;
 
     if (!customerId) {
-      return res.status(403).json({ success: false, message: 'Customer profile required.' });
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক প্রোফাইল আবশ্যক।', 'Customer profile required.') });
     }
 
     if (!category || !subject || !details) {
-      return res.status(400).json({ success: false, message: 'Category, subject, and details are required.' });
+      return res.status(400).json({ success: false, message: t(req, 'ক্যাটাগরি, বিষয় এবং বিস্তারিত তথ্য আবশ্যক।', 'Category, subject, and details are required.') });
     }
 
     await client.query('BEGIN');
@@ -61,7 +62,7 @@ async function createComplaint(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `Complaint ${complaintNumber} registered successfully.`,
+      message: t(req, `অভিযোগ ${complaintNumber} সফলভাবে নিবন্ধিত হয়েছে।`, `Complaint ${complaintNumber} registered successfully.`),
       complaint,
     });
   } catch (err) {
@@ -146,7 +147,7 @@ async function updateComplaint(req, res, next) {
     const { status, resolution, remarks } = req.body;
 
     if (!['Open', 'In Review', 'Resolved', 'Closed'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid complaint status.' });
+      return res.status(400).json({ success: false, message: t(req, 'অবৈধ অভিযোগ স্ট্যাটাস।', 'Invalid complaint status.') });
     }
 
     const compRes = await client.query(
@@ -158,7 +159,7 @@ async function updateComplaint(req, res, next) {
     );
 
     if (compRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Complaint not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'অভিযোগ খুঁজে পাওয়া যায়নি।', 'Complaint not found.') });
     }
 
     const complaint = compRes.rows[0];
@@ -191,7 +192,7 @@ async function updateComplaint(req, res, next) {
 
     res.json({
       success: true,
-      message: 'Complaint updated successfully.',
+      message: t(req, 'অভিযোগ সফলভাবে হালনাগাদ হয়েছে।', 'Complaint updated successfully.'),
     });
   } catch (err) {
     await client.query('ROLLBACK');

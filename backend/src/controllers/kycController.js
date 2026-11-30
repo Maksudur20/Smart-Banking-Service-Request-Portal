@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { uploadFileBuffer, deleteDocument } = require('../services/cloudinaryService');
 const { provisionStarterKit } = require('../utils/cardChequeHelper');
 const emailService = require('../services/emailService');
+const { t } = require('../utils/i18n');
 
 /**
  * Get current customer's KYC details and documents
@@ -84,7 +85,14 @@ async function reuploadKYCDocument(req, res, next) {
     const customer = custRes.rows[0];
 
     if (customer.kyc_status === 'Approved') {
-      return res.status(400).json({ success: false, message: 'আপনার কেওয়াইসি ইতিমধ্যে অনুমোদিত রয়েছে। নতুন করে নথি আপলোডের প্রয়োজন নেই।' });
+      return res.status(400).json({
+        success: false,
+        message: t(
+          req,
+          'আপনার কেওয়াইসি ইতিমধ্যে অনুমোদিত রয়েছে। নতুন করে নথি আপলোডের প্রয়োজন নেই।',
+          'Your KYC verification is already Approved. Re-uploading documents is not necessary.'
+        )
+      });
     }
 
     // Upload to Cloudinary
@@ -278,7 +286,11 @@ async function reviewKYCApplication(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'এই গ্রাহকের কেওয়াইসি ইতিমধ্যে অনুমোদিত (Approved)। অনুমোদিত কেওয়াইসি আবেদন বাতিল করা সম্ভব নয়।'
+        message: t(
+          req,
+          'এই গ্রাহকের কেওয়াইসি ইতিমধ্যে অনুমোদিত (Approved)। অনুমোদিত কেওয়াইসি আবেদন বাতিল করা সম্ভব নয়।',
+          'This customer KYC is already Approved and cannot be reversed.'
+        )
       });
     }
 
@@ -367,7 +379,7 @@ async function reviewKYCApplication(req, res, next) {
 
     res.json({
       success: true,
-      message: `KYC application marked as ${newKycStatus} successfully.`,
+      message: t(req, `কেওয়াইসি আবেদন '${newKycStatus}' হিসেবে আপডেট করা হয়েছে।`, `KYC application marked as ${newKycStatus} successfully.`),
       new_status: newKycStatus,
       kyc_status: newKycStatus,
       account_operational_status: newOpStatus,

@@ -160,9 +160,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('kyc');
@@ -381,7 +381,8 @@ async function loadApplications() {
 
         document.getElementById('kycModal').classList.add('open');
       } catch (err) {
-        window.showToast(err.message || 'গ্রাহক তথ্য লোড করা যায়নি।', 'error');
+        const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+        window.showToast(err.message || (isBn ? 'গ্রাহক তথ্য লোড করা যায়নি।' : 'Failed to load customer information.'), 'error');
       }
     }
 
@@ -392,11 +393,15 @@ async function loadApplications() {
 
     async function makeDecision(decision) {
       if (!selectedCustomerId) return;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const remarksEl = document.getElementById('adminRemarks');
       const remarks = remarksEl ? remarksEl.value.trim() : '';
 
       if ((decision === 'REJECT' || decision === 'REQUEST_DOCS') && !remarks) {
-        window.showToast('বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার জন্য অবশ্যই কারণ/মন্তব্য উল্লেখ করুন।', 'error');
+        window.showToast(
+          isBn ? 'বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার জন্য অবশ্যই কারণ/মন্তব্য উল্লেখ করুন।' : 'Please enter remarks/reason when rejecting or requesting additional documents.',
+          'error'
+        );
         return;
       }
 
@@ -407,11 +412,11 @@ async function loadApplications() {
           remarks
         });
 
-        window.showToast(`✅ সিদ্ধান্ত সফলভাবে সংরক্ষিত হয়েছে: ${res.new_status}`, 'success');
+        window.showToast(res.message || (isBn ? `✅ সিদ্ধান্ত সফলভাবে সংরক্ষিত হয়েছে: ${res.new_status}` : `✅ Decision saved successfully: ${res.new_status}`), 'success');
         closeModal();
         loadApplications();
       } catch (err) {
-        window.showToast(err.message || 'সিদ্ধান্ত সংরক্ষণ ব্যর্থ হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'সিদ্ধান্ত সংরক্ষণ ব্যর্থ হয়েছে।' : 'Failed to save decision.'), 'error');
       }
     }
 

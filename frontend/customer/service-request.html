@@ -128,9 +128,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('new-request');
@@ -199,7 +199,7 @@
 
         select.addEventListener('change', (e) => onServiceChange(e.target.value));
       } catch (err) {
-        window.showToast('Failed to load banking services.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'ব্যাংকিং সেবা তালিকা লোড করা যায়নি।' : 'Failed to load banking services.', 'error');
       }
     }
 
@@ -394,13 +394,14 @@
       const subject = document.getElementById('subject').value;
       let details = (document.getElementById('details').value || '').trim();
 
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const updateBox = document.getElementById('accountUpdateBox');
       if (updateBox && updateBox.style.display !== 'none') {
         const targetField = document.getElementById('updateTargetField').value;
         const newVal = document.getElementById('updateNewValue').value.trim();
 
         if (!newVal && !details) {
-          window.showToast('অনুগ্রহ করে কী পরিবর্তন করতে চান কমেন্ট/বিস্তারিত বক্সে লিখুন।', 'error');
+          window.showToast(isBn ? 'অনুগ্রহ করে কী পরিবর্তন করতে চান কমেন্ট/বিস্তারিত বক্সে লিখুন।' : 'Please enter the details you want to change in the details/comments box.', 'error');
           document.getElementById('details').focus();
           return;
         }
@@ -412,17 +413,20 @@
       }
 
       if (currentFeeAmount > 0 && currentBalance < currentFeeAmount) {
-        window.showToast(`অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${currentFeeAmount.toFixed(2)} থাকতে হবে।`, 'error');
+        window.showToast(
+          isBn ? `অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${currentFeeAmount.toFixed(2)} থাকতে হবে।` : `Insufficient balance! This service requires BDT ${currentFeeAmount.toFixed(2)}.`,
+          'error'
+        );
         return;
       }
 
       if (activeServiceCode === 'CARD_ACTIVATE' && !details) {
-        window.showToast('ব্লক হওয়া কার্ড অ্যাক্টিভ করার কারণ কমেন্ট বক্সে লিখুন।', 'error');
+        window.showToast(isBn ? 'ব্লক হওয়া কার্ড অ্যাক্টিভ করার কারণ কমেন্ট বক্সে লিখুন।' : 'Please write the reason for reactivating your blocked card in the comments box.', 'error');
         document.getElementById('details').focus();
         return;
       }
 
-      if (currentFeeAmount > 0 && !confirm(`এই আবেদনের সাথে আপনার অ্যাকাউন্ট থেকে ৳${currentFeeAmount.toFixed(2)} সার্ভিস ফি কেটে নেওয়া হবে। নিশ্চিত করতে OK চাপুন।`)) {
+      if (currentFeeAmount > 0 && !confirm(isBn ? `এই আবেদনের সাথে আপনার অ্যাকাউন্ট থেকে ৳${currentFeeAmount.toFixed(2)} সার্ভিস ফি কেটে নেওয়া হবে। নিশ্চিত করতে OK চাপুন।` : `A service fee of BDT ${currentFeeAmount.toFixed(2)} will be deducted from your account upon submission. Press OK to confirm.`)) {
         return;
       }
 
@@ -431,7 +435,7 @@
 
       try {
         btn.disabled = true;
-        btn.innerText = 'Creating request...';
+        btn.innerText = isBn ? 'আবেদন জমা হচ্ছে...' : 'Creating request...';
 
         const res = await window.api.post('/api/requests', {
           service_id: parseInt(service_id, 10),
@@ -442,15 +446,15 @@
           include_cheque_book: activeServiceCode === 'CARD_REPLACE' && addOnChecked,
         });
 
-        window.showToast(res.message || 'Request created! Redirecting to document upload...', 'success');
+        window.showToast(res.message || (isBn ? 'আবেদন তৈরি হয়েছে! ডকুমেন্ট আপলোড পেজে যাওয়া হচ্ছে...' : 'Request created! Redirecting to document upload...'), 'success');
 
         setTimeout(() => {
           window.location.href = `/customer/request-details.html?id=${res.request.id}`;
         }, 600);
       } catch (err) {
-        window.showToast(err.message || 'Failed to submit service request.', 'error');
+        window.showToast(err.message || (isBn ? 'সার্ভিস আবেদন জমা ব্যর্থ হয়েছে।' : 'Failed to submit service request.'), 'error');
         btn.disabled = false;
-        btn.innerText = 'Submit Request & Proceed to Uploads →';
+        btn.innerHTML = btn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? 'আবেদন জমা দিন ও ডকুমেন্ট আপলোড করুন &rarr;' : 'Submit Request &amp; Proceed to Uploads &rarr;');
       }
     });
 

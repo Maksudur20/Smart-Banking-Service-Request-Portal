@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
+const { t } = require('../utils/i18n');
 
 /**
  * Customer submits a Cash Withdrawal Request with Cheque Image
@@ -19,7 +20,11 @@ async function submitWithdrawal(req, res, next) {
     if (!file) {
       return res.status(400).json({
         success: false,
-        message: 'চেকের পরিষ্কার ছবি আপলোড করা আবশ্যক (JPG, JPEG, PNG ফরম্যাট)।'
+        message: t(
+          req,
+          'চেকের পরিষ্কার ছবি আপলোড করা আবশ্যক (JPG, JPEG, PNG ফরম্যাট)।',
+          'A clear photo of the cheque is required (JPG, JPEG, or PNG format).'
+        )
       });
     }
 
@@ -27,14 +32,18 @@ async function submitWithdrawal(req, res, next) {
     if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'উত্তোলনের পরিমাণ একটি সঠিক ধনাত্মক সংখ্যা হতে হবে।'
+        message: t(req, 'উত্তোলনের পরিমাণ একটি সঠিক ধনাত্মক সংখ্যা হতে হবে।', 'Withdrawal amount must be a valid positive number.')
       });
     }
 
     if (!cheque_number || !cheque_date || !payee_name) {
       return res.status(400).json({
         success: false,
-        message: 'চেক নম্বর, চেকের তারিখ এবং প্রাপকের নাম (Payee Name) আবশ্যক।'
+        message: t(
+          req,
+          'চেক নম্বর, চেকের তারিখ এবং প্রাপকের নাম (Payee Name) আবশ্যক।',
+          'Cheque number, cheque date, and payee name are all required.'
+        )
       });
     }
 
@@ -50,7 +59,7 @@ async function submitWithdrawal(req, res, next) {
     if (custRes.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'গ্রাহক অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।'
+        message: t(req, 'গ্রাহক অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।', 'Customer account not found.')
       });
     }
 
@@ -60,14 +69,22 @@ async function submitWithdrawal(req, res, next) {
     if (customer.account_operational_status === 'Closed') {
       return res.status(403).json({
         success: false,
-        message: 'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) রয়েছে। কোনো উত্তোলন সম্ভব নয়।'
+        message: t(
+          req,
+          'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) রয়েছে। কোনো উত্তোলন সম্ভব নয়।',
+          'This bank account is permanently Closed. Withdrawals are not permitted.'
+        )
       });
     }
 
     if (customer.account_operational_status === 'Suspended') {
       return res.status(403).json({
         success: false,
-        message: 'এই অ্যাকাউন্টটি স্থগিত (Suspended) রয়েছে। নগদ উত্তোলনের পূর্বে শাখায় যোগাযোগ করুন।'
+        message: t(
+          req,
+          'এই অ্যাকাউন্টটি স্থগিত (Suspended) রয়েছে। নগদ উত্তোলনের পূর্বে শাখায় যোগাযোগ করুন।',
+          'This account is Suspended. Please contact your branch before making cash withdrawals.'
+        )
       });
     }
 
@@ -76,7 +93,11 @@ async function submitWithdrawal(req, res, next) {
     if (availableBalance < withdrawAmount) {
       return res.status(400).json({
         success: false,
-        message: `অপর্যাপ্ত ব্যালেন্স! আপনার বর্তমান ব্যালেন্স ৳${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}, যা উত্তোলনের পরিমাণ ৳${withdrawAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} থেকে কম।`
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স! আপনার বর্তমান ব্যালেন্স ৳${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}, যা উত্তোলনের পরিমাণ ৳${withdrawAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} থেকে কম।`,
+          `Insufficient balance! Available balance is BDT ${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}, which is less than withdrawal amount BDT ${withdrawAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}.`
+        )
       });
     }
 
@@ -90,7 +111,11 @@ async function submitWithdrawal(req, res, next) {
     if (dupCheque.rows.length > 0) {
       return res.status(409).json({
         success: false,
-        message: `এই চেক নম্বরটি (${cheque_number.trim()}) ইতিমধ্যেই ব্যবহৃত হয়েছে (${dupCheque.rows[0].status})। অনুগ্রহ করে নতুন চেকের পাতা ব্যবহার করুন।`
+        message: t(
+          req,
+          `এই চেক নম্বরটি (${cheque_number.trim()}) ইতিমধ্যেই ব্যবহৃত হয়েছে (${dupCheque.rows[0].status})। অনুগ্রহ করে নতুন চেকের পাতা ব্যবহার করুন।`,
+          `This cheque number (${cheque_number.trim()}) has already been used (${dupCheque.rows[0].status}). Please use a new cheque leaf.`
+        )
       });
     }
 
@@ -105,7 +130,7 @@ async function submitWithdrawal(req, res, next) {
     } catch (uploadErr) {
       return res.status(500).json({
         success: false,
-        message: 'চেকের ছবি আপলোড ব্যর্থ হয়েছে। দয়া করে পুনরায় চেষ্টা করুন।'
+        message: t(req, 'চেকের ছবি আপলোড ব্যর্থ হয়েছে। দয়া করে পুনরায় চেষ্টা করুন।', 'Failed to upload cheque image. Please try again.')
       });
     }
 
@@ -170,7 +195,11 @@ async function submitWithdrawal(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `নগদ উত্তোলনের আবেদন সফলভাবে গৃহীত হয়েছে। রেফারেন্স নম্বর: ${withdrawalRef}`,
+      message: t(
+        req,
+        `নগদ উত্তোলনের আবেদন সফলভাবে গৃহীত হয়েছে। রেফারেন্স নম্বর: ${withdrawalRef}`,
+        `Cash withdrawal request submitted successfully. Reference: ${withdrawalRef}`
+      ),
       withdrawal
     });
   } catch (err) {
@@ -188,7 +217,7 @@ async function getMyWithdrawals(req, res, next) {
   try {
     const custRes = await db.query('SELECT id, balance FROM customers WHERE user_id = $1', [req.user.id]);
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক অ্যাকাউন্ট পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট পাওয়া যায়নি।', 'Customer account not found.') });
     }
 
     const customerId = custRes.rows[0].id;
@@ -237,7 +266,7 @@ async function getWithdrawalReceipt(req, res, next) {
     const result = await db.query(query, [id]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'উত্তোলনের রশিদ পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'উত্তোলনের রশিদ পাওয়া যায়নি।', 'Withdrawal receipt not found.') });
     }
 
     const receipt = result.rows[0];
@@ -246,7 +275,7 @@ async function getWithdrawalReceipt(req, res, next) {
     if (req.user.role === 'CUSTOMER') {
       const custRes = await db.query('SELECT id FROM customers WHERE user_id = $1', [req.user.id]);
       if (custRes.rows.length === 0 || custRes.rows[0].id !== receipt.customer_id) {
-        return res.status(403).json({ success: false, message: 'অননুমোদিত অ্যাক্সেস।' });
+        return res.status(403).json({ success: false, message: t(req, 'অননুমোদিত অ্যাক্সেস।', 'Unauthorized access.') });
       }
     }
 
@@ -387,7 +416,7 @@ async function getAdminWithdrawalDetails(req, res, next) {
     `;
     const result = await db.query(query, [id]);
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'উত্তোলন রেকর্ড পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'উত্তোলন রেকর্ড পাওয়া যায়নি।', 'Withdrawal record not found.') });
     }
 
     res.json({
@@ -413,7 +442,11 @@ async function updateWithdrawalStatus(req, res, next) {
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
-        message: `অবৈধ স্ট্যাটাস। গ্রহণযোগ্য স্ট্যাটাসসমূহ: ${validStatuses.join(', ')}`
+        message: t(
+          req,
+          `অবৈধ স্ট্যাটাস। গ্রহণযোগ্য স্ট্যাটাসসমূহ: ${validStatuses.join(', ')}`,
+          `Invalid status. Allowed statuses: ${validStatuses.join(', ')}`
+        )
       });
     }
 
@@ -438,7 +471,7 @@ async function updateWithdrawalStatus(req, res, next) {
 
     if (withRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'উত্তোলন রেকর্ড পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'উত্তোলন রেকর্ড পাওয়া যায়নি।', 'Withdrawal record not found.') });
     }
 
     const currentWithdrawal = withRes.rows[0];
@@ -448,7 +481,11 @@ async function updateWithdrawalStatus(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'এই উত্তোলনের ক্যাশ পেমেন্ট ইতিমধ্যে সম্পন্ন (Completed) করা হয়েছে। পুনরায় পরিবর্তন করা যাবে না।'
+        message: t(
+          req,
+          'এই উত্তোলনের ক্যাশ পেমেন্ট ইতিমধ্যে সম্পন্ন (Completed) করা হয়েছে। পুনরায় পরিবর্তন করা যাবে না।',
+          'Cash payment for this withdrawal is already Completed and cannot be modified.'
+        )
       });
     }
 
@@ -461,7 +498,11 @@ async function updateWithdrawalStatus(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: `অপর্যাপ্ত ব্যালেন্স! গ্রাহকের বর্তমান ব্যালেন্স ৳${updatedBalance.toFixed(2)}, কিন্তু চেকের পরিমাণ ৳${withdrawAmount.toFixed(2)}। ক্যাশ পেমেন্ট সম্পন্ন করা সম্ভব নয়।`
+          message: t(
+            req,
+            `অপর্যাপ্ত ব্যালেন্স! গ্রাহকের বর্তমান ব্যালেন্স ৳${updatedBalance.toFixed(2)}, কিন্তু চেকের পরিমাণ ৳${withdrawAmount.toFixed(2)}। ক্যাশ পেমেন্ট সম্পন্ন করা সম্ভব নয়।`,
+            `Insufficient balance! Customer balance is BDT ${updatedBalance.toFixed(2)}, but cheque amount is BDT ${withdrawAmount.toFixed(2)}. Cannot complete payout.`
+          )
         });
       }
 
@@ -551,7 +592,11 @@ async function updateWithdrawalStatus(req, res, next) {
 
     res.json({
       success: true,
-      message: `উত্তোলনের স্ট্যাটাস সফলভাবে '${status}' করা হয়েছে।`,
+      message: t(
+        req,
+        `উত্তোলনের স্ট্যাটাস সফলভাবে '${status}' করা হয়েছে।`,
+        `Withdrawal status updated to '${status}' successfully.`
+      ),
       withdrawal: updated,
       new_balance: updatedBalance
     });

@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const { provisionStarterKit } = require('../utils/cardChequeHelper');
+const { t } = require('../utils/i18n');
 
 /**
  * Generate unique Account Closure reference code
@@ -21,7 +22,10 @@ async function submitClosureRequest(req, res, next) {
     const { closure_reason, settlement_method, settlement_account_details, customer_confirmation } = req.body;
 
     if (!closure_reason || !closure_reason.trim()) {
-      return res.status(400).json({ success: false, message: 'অ্যাকাউন্ট বন্ধ করার সুনির্দিষ্ট কারণ উল্লেখ করতে হবে।' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'অ্যাকাউন্ট বন্ধ করার সুনির্দিষ্ট কারণ উল্লেখ করতে হবে।', 'A clear reason for account closure is required.')
+      });
     }
 
     // Fetch customer details
@@ -34,13 +38,16 @@ async function submitClosureRequest(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
     }
 
     const customer = custRes.rows[0];
 
     if (customer.account_operational_status === 'Closed') {
-      return res.status(400).json({ success: false, message: 'এই অ্যাকাউন্টটি ইতিমধ্যে বন্ধ (Closed) রয়েছে।' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'এই অ্যাকাউন্টটি ইতিমধ্যে বন্ধ (Closed) রয়েছে।', 'This account is already Closed.')
+      });
     }
 
     // Check if an active closure request already exists
@@ -185,7 +192,11 @@ async function submitClosureRequest(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: 'অ্যাকাউন্ট ক্লোজার আবেদন সফলভাবে জমা দেওয়া হয়েছে। ব্যাংক অ্যাডমিন এটি যাচাই করছেন।',
+      message: t(
+        req,
+        'অ্যাকাউন্ট ক্লোজার আবেদন সফলভাবে জমা দেওয়া হয়েছে। ব্যাংক অ্যাডমিন এটি যাচাই করছেন।',
+        'Account closure request submitted successfully. Bank officers will review your request shortly.'
+      ),
       request: {
         id: closureId,
         request_number: requestNumber,
@@ -215,7 +226,7 @@ async function getMyClosureRequests(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
     }
 
     const customer = custRes.rows[0];
@@ -264,14 +275,14 @@ async function getClosureRequestById(req, res, next) {
     );
 
     if (reqRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'আবেদনটি পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'আবেদনটি পাওয়া যায়নি।', 'Closure request not found.') });
     }
 
     const requestData = reqRes.rows[0];
 
     // Check authorization: customer can only view own request
     if (req.user.role === 'CUSTOMER' && requestData.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'অ্যাক্সেস অস্বীকৃত।' });
+      return res.status(403).json({ success: false, message: t(req, 'অ্যাক্সেস অস্বীকৃত।', 'Access denied.') });
     }
 
     const docsRes = await db.query(
@@ -371,12 +382,12 @@ async function adminUpdateChecklist(req, res, next) {
     );
 
     if (updateRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'আবেদনটি পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'আবেদনটি পাওয়া যায়নি।', 'Closure request not found.') });
     }
 
     res.json({
       success: true,
-      message: 'চেকলিস্ট সফলভাবে সংরক্ষিত হয়েছে।',
+      message: t(req, 'চেকলিস্ট সফলভাবে সংরক্ষিত হয়েছে।', 'Checklist saved successfully.'),
       request: updateRes.rows[0]
     });
   } catch (err) {
@@ -396,7 +407,7 @@ async function adminDecideClosure(req, res, next) {
     const adminId = req.user.admin_id;
 
     if (!action) {
-      return res.status(400).json({ success: false, message: 'অ্যাকশন নির্ধারণ করুন।' });
+      return res.status(400).json({ success: false, message: t(req, 'অ্যাকশন নির্ধারণ করুন।', 'Action is required.') });
     }
 
     const reqRes = await client.query(
@@ -408,13 +419,16 @@ async function adminDecideClosure(req, res, next) {
     );
 
     if (reqRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'আবেদনটি পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'আবেদনটি পাওয়া যায়নি।', 'Closure request not found.') });
     }
 
     const currentReq = reqRes.rows[0];
 
     if (currentReq.status === 'Closed') {
-      return res.status(400).json({ success: false, message: 'এই অ্যাকাউন্টটি ইতিমধ্যে চূড়ান্তভাবে বন্ধ (Closed) করা হয়েছে।' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'এই অ্যাকাউন্টটি ইতিমধ্যে চূড়ান্তভাবে বন্ধ (Closed) করা হয়েছে।', 'This account has already been permanently Closed.')
+      });
     }
 
     await client.query('BEGIN');
@@ -440,7 +454,10 @@ async function adminDecideClosure(req, res, next) {
       newStatus = 'Additional Documents Required';
       if (!remarks || !remarks.trim()) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ success: false, message: 'অতিরিক্ত ডকুমেন্টের জন্য মন্তব্য/কারণ আবশ্যক।' });
+        return res.status(400).json({
+          success: false,
+          message: t(req, 'অতিরিক্ত ডকুমেন্টের জন্য মন্তব্য/কারণ আবশ্যক।', 'Remarks explaining the required documents are mandatory.')
+        });
       }
       notifTitle = 'Additional Closure Documents Required';
       notifMsg = `Bank officers require additional documents for closing account ${currentReq.account_number}. Officer note: "${remarks}".`;
@@ -477,7 +494,10 @@ async function adminDecideClosure(req, res, next) {
       newStatus = 'Rejected';
       if (!remarks || !remarks.trim()) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ success: false, message: 'বাতিল করার কারণ উল্লেখ করতে হবে।' });
+        return res.status(400).json({
+          success: false,
+          message: t(req, 'বাতিল করার কারণ উল্লেখ করতে হবে।', 'A rejection reason is required.')
+        });
       }
       notifTitle = 'Account Closure Request Rejected';
       notifMsg = `Your Account Closure Request (${currentReq.request_number}) has been rejected. Reason: "${remarks}".`;
@@ -495,7 +515,11 @@ async function adminDecideClosure(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: 'চূড়ান্ত ক্লোজ করার আগে পরিচয়, স্বাক্ষর, ব্যালেন্স ও দায়-দেনার চেকলিস্ট ভেরিফাই করতে হবে।'
+          message: t(
+            req,
+            'চূড়ান্ত ক্লোজ করার আগে পরিচয়, স্বাক্ষর, ব্যালেন্স ও দায়-দেনার চেকলিস্ট ভেরিফাই করতে হবে।',
+            'All verification checklist items (identity, signature, balance, liabilities) must be verified before final closure.'
+          )
         });
       }
 
@@ -584,7 +608,7 @@ async function adminDecideClosure(req, res, next) {
 
     res.json({
       success: true,
-      message: `আবেদনের স্ট্যাটাস পরিবর্তিত হয়েছে: ${newStatus}`,
+      message: t(req, `আবেদনের স্ট্যাটাস পরিবর্তিত হয়েছে: ${newStatus}`, `Request status updated to: ${newStatus}`),
       new_status: newStatus
     });
   } catch (err) {
@@ -615,7 +639,10 @@ async function adminUpdateFeeSchedule(req, res, next) {
     const { account_type, fee_amount, vat_percentage, description } = req.body;
 
     if (!account_type || fee_amount === undefined) {
-      return res.status(400).json({ success: false, message: 'Account type এবং Fee amount আবশ্যক।' });
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'Account type এবং Fee amount আবশ্যক।', 'Account type and fee amount are required.')
+      });
     }
 
     const result = await db.query(
@@ -632,7 +659,7 @@ async function adminUpdateFeeSchedule(req, res, next) {
 
     res.json({
       success: true,
-      message: 'Schedule of Charges ফি সফলভাবে হালনাগাদ করা হয়েছে।',
+      message: t(req, 'Schedule of Charges ফি সফলভাবে হালনাগাদ করা হয়েছে।', 'Schedule of Charges fee updated successfully.'),
       schedule: result.rows[0]
     });
   } catch (err) {
@@ -659,7 +686,7 @@ async function reopenAccount(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
     }
 
     const customer = custRes.rows[0];
@@ -667,7 +694,11 @@ async function reopenAccount(req, res, next) {
     if (customer.account_operational_status !== 'Closed') {
       return res.status(400).json({
         success: false,
-        message: 'শুধুমাত্র বন্ধ (Closed) থাকা অ্যাকাউন্ট পুনরায় সক্রিয় করা সম্ভব।'
+        message: t(
+          req,
+          'শুধুমাত্র বন্ধ (Closed) থাকা অ্যাকাউন্ট পুনরায় সক্রিয় করা সম্ভব।',
+          'Only Closed bank accounts can be reopened.'
+        )
       });
     }
 
@@ -742,7 +773,11 @@ async function reopenAccount(req, res, next) {
 
     res.json({
       success: true,
-      message: 'আপনার নতুন অ্যাকাউন্ট সফলভাবে চালু করা হয়েছে। আপনার পূর্বের ইউনিক গ্রাহক আইডি অপরিবর্তিত রয়েছে।',
+      message: t(
+        req,
+        'আপনার নতুন অ্যাকাউন্ট সফলভাবে চালু করা হয়েছে। আপনার পূর্বের ইউনিক গ্রাহক আইডি অপরিবর্তিত রয়েছে।',
+        'Your account has been reopened successfully with a new active account number. Your existing Customer ID remains unchanged.'
+      ),
       customer: {
         customer_id: updatedCustomer.id,
         customer_reference: updatedCustomer.customer_reference,

@@ -1,4 +1,5 @@
 const notificationService = require('../services/notificationService');
+const { t } = require('../utils/i18n');
 
 /**
  * Get user's notifications
@@ -35,7 +36,7 @@ async function markNotificationAsRead(req, res, next) {
     await notificationService.markNotificationAsRead(notificationId, req.user.id);
     res.json({
       success: true,
-      message: 'Notification marked as read.',
+      message: t(req, 'নোটিফিকেশন পঠিত হিসেবে চিহ্নিত হয়েছে।', 'Notification marked as read.'),
     });
   } catch (err) {
     next(err);
@@ -50,7 +51,7 @@ async function markAllAsRead(req, res, next) {
     const count = await notificationService.markAllNotificationsAsRead(req.user.id);
     res.json({
       success: true,
-      message: `${count} notifications marked as read.`,
+      message: t(req, `${count}টি নোটিফিকেশন পঠিত হিসেবে চিহ্নিত হয়েছে।`, `${count} notifications marked as read.`),
     });
   } catch (err) {
     next(err);

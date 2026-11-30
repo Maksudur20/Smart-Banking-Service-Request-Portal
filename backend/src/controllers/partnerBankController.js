@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { t } = require('../utils/i18n');
 
 const CHANNEL_FEES = {
   NPSB: 10.0,
@@ -73,7 +74,7 @@ async function getExternalAccountTransactions(req, res, next) {
   try {
     const accountId = parseInt(req.params.accountId, 10);
     if (!Number.isInteger(accountId) || accountId <= 0) {
-      return res.status(400).json({ success: false, message: 'Invalid external account ID.' });
+      return res.status(400).json({ success: false, message: t(req, 'অবৈধ এক্সটার্নাল অ্যাকাউন্ট আইডি।', 'Invalid external account ID.') });
     }
 
     const accRes = await db.query(
@@ -85,7 +86,7 @@ async function getExternalAccountTransactions(req, res, next) {
     );
 
     if (accRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'External account not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'এক্সটার্নাল অ্যাকাউন্ট পাওয়া যায়নি।', 'External account not found.') });
     }
 
     const account = accRes.rows[0];
@@ -131,14 +132,18 @@ async function createExternalAccount(req, res, next) {
     if (!cleanBankCode || cleanHolder.length < 2) {
       return res.status(400).json({
         success: false,
-        message: 'Bank selection and account holder name (min 2 chars) are required.',
+        message: t(
+          req,
+          'ব্যাংক নির্বাচন এবং অ্যাকাউন্ট হোল্ডারের নাম (কমপক্ষে ২ অক্ষর) আবশ্যক।',
+          'Bank selection and account holder name (min 2 chars) are required.'
+        ),
       });
     }
 
     if (!Number.isFinite(openingBalance) || openingBalance < 0 || openingBalance > 50000000) {
       return res.status(400).json({
         success: false,
-        message: 'Initial balance must be between 0 and 50,000,000 BDT.',
+        message: t(req, 'প্রারম্ভিক ব্যালেন্স ০ থেকে ৫,০০,০০,০০০ টাকার মধ্যে হতে হবে।', 'Initial balance must be between 0 and 50,000,000 BDT.'),
       });
     }
 
@@ -150,7 +155,7 @@ async function createExternalAccount(req, res, next) {
     );
 
     if (bankRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Selected partner bank not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'নির্বাচিত পার্টনার ব্যাংক পাওয়া যায়নি।', 'Selected partner bank not found.') });
     }
 
     const bank = bankRes.rows[0];
@@ -179,7 +184,11 @@ async function createExternalAccount(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `Created ${bank.bank_name} demo account ${created.account_number} for ${created.account_holder_name}.`,
+      message: t(
+        req,
+        `${created.account_holder_name}-এর জন্য ${bank.bank_name} ডেমো অ্যাকাউন্ট ${created.account_number} তৈরি হয়েছে।`,
+        `Created ${bank.bank_name} demo account ${created.account_number} for ${created.account_holder_name}.`
+      ),
       account: {
         ...created,
         bank_name: bank.bank_name,
@@ -206,13 +215,13 @@ async function externalAccountQuickAction(req, res, next) {
     const cleanNote = String(note || '').trim();
 
     if (!Number.isInteger(accountId) || accountId <= 0) {
-      return res.status(400).json({ success: false, message: 'Invalid external account ID.' });
+      return res.status(400).json({ success: false, message: t(req, 'অবৈধ অ্যাকাউন্ট আইডি।', 'Invalid external account ID.') });
     }
     if (!['DEPOSIT', 'BILL_PAY'].includes(actionNorm)) {
-      return res.status(400).json({ success: false, message: 'Action must be DEPOSIT or BILL_PAY.' });
+      return res.status(400).json({ success: false, message: t(req, 'কার্যক্রম DEPOSIT অথবা BILL_PAY হতে হবে।', 'Action must be DEPOSIT or BILL_PAY.') });
     }
     if (!Number.isFinite(actionAmount) || actionAmount <= 0 || actionAmount > 10000000) {
-      return res.status(400).json({ success: false, message: 'Amount must be between 1 and 10,000,000 BDT.' });
+      return res.status(400).json({ success: false, message: t(req, 'পরিমাণ ১ থেকে ১,০০,০০,০০০ টাকার মধ্যে হতে হবে।', 'Amount must be between 1 and 10,000,000 BDT.') });
     }
 
     await client.query('BEGIN');
@@ -228,13 +237,13 @@ async function externalAccountQuickAction(req, res, next) {
 
     if (accRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'External account not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'অ্যাকাউন্ট পাওয়া যায়নি।', 'External account not found.') });
     }
 
     const acc = accRes.rows[0];
     if (acc.status !== 'Active') {
       await client.query('ROLLBACK');
-      return res.status(403).json({ success: false, message: `Account status is '${acc.status}'. Action blocked.` });
+      return res.status(403).json({ success: false, message: t(req, `অ্যাকাউন্টের অবস্থা '${acc.status}'। কার্যক্রম বন্ধ আছে।`, `Account status is '${acc.status}'. Action blocked.`) });
     }
 
     const currentBalance = parseFloat(acc.balance);
@@ -242,7 +251,11 @@ async function externalAccountQuickAction(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: `Insufficient balance (BDT ${currentBalance.toFixed(2)}) for utility bill payment.`,
+        message: t(
+          req,
+          `ইউটিলিটি বিল পরিশোধের জন্য পর্যাপ্ত ব্যালেন্স (৳${currentBalance.toFixed(2)}) নেই।`,
+          `Insufficient balance (BDT ${currentBalance.toFixed(2)}) for utility bill payment.`
+        ),
       });
     }
 
@@ -290,8 +303,16 @@ async function externalAccountQuickAction(req, res, next) {
     res.json({
       success: true,
       message: isDeposit
-        ? `Deposited BDT ${actionAmount.toLocaleString()} into ${acc.bank_name} A/C ${acc.account_number}.`
-        : `Paid utility bill of BDT ${actionAmount.toLocaleString()} from ${acc.bank_name} A/C ${acc.account_number}.`,
+        ? t(
+            req,
+            `${acc.bank_name} A/C ${acc.account_number}-এ ৳${actionAmount.toLocaleString()} সফলভাবে জমা হয়েছে।`,
+            `Deposited BDT ${actionAmount.toLocaleString()} into ${acc.bank_name} A/C ${acc.account_number}.`
+          )
+        : t(
+            req,
+            `${acc.bank_name} A/C ${acc.account_number} থেকে ৳${actionAmount.toLocaleString()} ইউটিলিটি বিল পরিশোধ হয়েছে।`,
+            `Paid utility bill of BDT ${actionAmount.toLocaleString()} from ${acc.bank_name} A/C ${acc.account_number}.`
+          ),
       new_balance: newBalance,
       transaction: txInsert.rows[0],
     });
@@ -310,7 +331,7 @@ async function lookupSmartBankAccount(req, res, next) {
   try {
     const accountNumber = String(req.query.account_number || '').trim();
     if (!accountNumber) {
-      return res.status(400).json({ success: false, message: 'account_number query parameter is required.' });
+      return res.status(400).json({ success: false, message: t(req, 'অ্যাকাউন্ট নম্বর আবশ্যক।', 'account_number query parameter is required.') });
     }
 
     const resAcc = await db.query(
@@ -325,7 +346,7 @@ async function lookupSmartBankAccount(req, res, next) {
       return res.json({
         success: true,
         found: false,
-        message: 'Smart Banking account not found.',
+        message: t(req, 'Smart Banking অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।', 'Smart Banking account not found.'),
       });
     }
 
@@ -370,18 +391,18 @@ async function executeExternalBankTransfer(req, res, next) {
     const transferAmount = Number(amount);
 
     if (!Number.isInteger(srcAccountId) || srcAccountId <= 0) {
-      return res.status(400).json({ success: false, message: 'Valid source partner account is required.' });
+      return res.status(400).json({ success: false, message: t(req, 'সঠিক উৎস পার্টনার অ্যাকাউন্ট নির্বাচন করুন।', 'Valid source partner account is required.') });
     }
     if (!destBankCode || !destAccNumber) {
-      return res.status(400).json({ success: false, message: 'Destination bank and account number are required.' });
+      return res.status(400).json({ success: false, message: t(req, 'গন্তব্য ব্যাংক ও অ্যাকাউন্ট নম্বর আবশ্যক।', 'Destination bank and account number are required.') });
     }
 
     const channelInfo = resolveInterbankChannel(channel);
     if (!channelInfo) {
-      return res.status(400).json({ success: false, message: 'Unsupported clearing channel. Use NPSB, BEFTN, or RTGS.' });
+      return res.status(400).json({ success: false, message: t(req, 'অবৈধ চ্যানেল। NPSB, BEFTN অথবা RTGS নির্বাচন করুন।', 'Unsupported clearing channel. Use NPSB, BEFTN, or RTGS.') });
     }
     if (!Number.isFinite(transferAmount) || transferAmount <= 0 || transferAmount > 10000000) {
-      return res.status(400).json({ success: false, message: 'Transfer amount must be between 1 and 10,000,000 BDT.' });
+      return res.status(400).json({ success: false, message: t(req, 'ট্রান্সফারের পরিমাণ ১ থেকে ১,০০,০০,০০০ টাকার মধ্যে হতে হবে।', 'Transfer amount must be between 1 and 10,000,000 BDT.') });
     }
 
     const totalDebit = Number((transferAmount + channelInfo.fee).toFixed(2));
@@ -400,18 +421,18 @@ async function executeExternalBankTransfer(req, res, next) {
 
     if (srcRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Source external bank account not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'উৎস এক্সটার্নাল ব্যাংক অ্যাকাউন্ট পাওয়া যায়নি।', 'Source external bank account not found.') });
     }
 
     const src = srcRes.rows[0];
     if (src.status !== 'Active') {
       await client.query('ROLLBACK');
-      return res.status(403).json({ success: false, message: `Source account is '${src.status}'. Transfer blocked.` });
+      return res.status(403).json({ success: false, message: t(req, `উৎস অ্যাকাউন্টের অবস্থা '${src.status}'। ট্রান্সফার বন্ধ।`, `Source account is '${src.status}'. Transfer blocked.`) });
     }
 
     if (destBankCode === src.bank_code && destAccNumber === src.account_number) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ success: false, message: 'Cannot transfer to the exact same account.' });
+      return res.status(400).json({ success: false, message: t(req, 'একই অ্যাকাউন্টে ট্রান্সফার করা যাবে না।', 'Cannot transfer to the exact same account.') });
     }
 
     const srcBalance = parseFloat(src.balance);
@@ -419,7 +440,11 @@ async function executeExternalBankTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: `Insufficient balance. Needed BDT ${totalDebit.toFixed(2)} (Amount + ${channelInfo.channel} Fee BDT ${channelInfo.fee.toFixed(2)}), available BDT ${srcBalance.toFixed(2)}.`,
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স। মোট প্রয়োজন ৳${totalDebit.toFixed(2)} (পরিমাণ + ${channelInfo.channel} ফি ৳${channelInfo.fee.toFixed(2)}), উপলব্ধ ৳${srcBalance.toFixed(2)}।`,
+          `Insufficient balance. Needed BDT ${totalDebit.toFixed(2)} (Amount + ${channelInfo.channel} Fee BDT ${channelInfo.fee.toFixed(2)}), available BDT ${srcBalance.toFixed(2)}.`
+        ),
       });
     }
 
@@ -451,7 +476,7 @@ async function executeExternalBankTransfer(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(404).json({
           success: false,
-          message: `Smart Banking PLC account '${destAccNumber}' not found.`,
+          message: t(req, `Smart Banking PLC অ্যাকাউন্ট '${destAccNumber}' পাওয়া যায়নি।`, `Smart Banking PLC account '${destAccNumber}' not found.`),
         });
       }
 
@@ -460,7 +485,11 @@ async function executeExternalBankTransfer(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: 'Recipient Smart Banking PLC account is Closed and cannot receive inter-bank credits.',
+          message: t(
+            req,
+            'প্রাপকের Smart Banking PLC অ্যাকাউন্টটি বন্ধ (Closed) রয়েছে এবং ফান্ড গ্রহণ করতে পারবে না।',
+            'Recipient Smart Banking PLC account is Closed and cannot receive inter-bank credits.'
+          ),
         });
       }
 
@@ -510,7 +539,7 @@ async function executeExternalBankTransfer(req, res, next) {
       );
       if (destBankRes.rows.length === 0) {
         await client.query('ROLLBACK');
-        return res.status(404).json({ success: false, message: `Destination bank '${destBankCode}' not found.` });
+        return res.status(404).json({ success: false, message: t(req, `গন্তব্য ব্যাংক '${destBankCode}' পাওয়া যায়নি।`, `Destination bank '${destBankCode}' not found.`) });
       }
       toBankName = destBankRes.rows[0].bank_name;
 
@@ -527,7 +556,7 @@ async function executeExternalBankTransfer(req, res, next) {
           await client.query('ROLLBACK');
           return res.status(400).json({
             success: false,
-            message: `Destination account in ${toBankName} is '${destAcc.status}'.`,
+            message: t(req, `${toBankName}-এ গন্তব্য অ্যাকাউন্টের অবস্থা '${destAcc.status}'।`, `Destination account in ${toBankName} is '${destAcc.status}'.`),
           });
         }
         resolvedDestHolder = destAcc.account_holder_name;
@@ -571,7 +600,11 @@ async function executeExternalBankTransfer(req, res, next) {
 
     res.json({
       success: true,
-      message: `Successfully sent BDT ${transferAmount.toLocaleString()} from ${src.bank_name} to ${resolvedDestHolder} (${toBankName}) via ${channelInfo.channel}.`,
+      message: t(
+        req,
+        `${src.bank_name} থেকে ${toBankName} (${resolvedDestHolder}) বরাবর ${channelInfo.channel} এর মাধ্যমে ৳${transferAmount.toLocaleString()} সফলভাবে পাঠানো হয়েছে।`,
+        `Successfully sent BDT ${transferAmount.toLocaleString()} from ${src.bank_name} to ${resolvedDestHolder} (${toBankName}) via ${channelInfo.channel}.`
+      ),
       tx_ref: txRef,
       channel: channelInfo.channel,
       amount: transferAmount,

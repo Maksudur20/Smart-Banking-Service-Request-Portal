@@ -43,6 +43,9 @@ class ApiClient {
     const url = `${API_BASE_URL}${endpoint}`;
     const headers = options.headers || {};
 
+    const portalLang = (localStorage.getItem('smartbank_portal_lang') === 'en') ? 'en' : 'bn';
+    headers['X-Portal-Lang'] = portalLang;
+
     const token = this.getToken();
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
@@ -112,6 +115,10 @@ class ApiClient {
       method: 'POST',
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
+  }
+
+  postForm(endpoint, formData) {
+    return this.post(endpoint, formData);
   }
 
   patch(endpoint, body) {

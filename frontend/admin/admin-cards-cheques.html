@@ -90,9 +90,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('cards-cheques');
@@ -190,21 +190,22 @@
           `;
         }).join('');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:32px; color:#ef4444;">ডেটা লোড ব্যর্থ হয়েছে।</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:32px; color:#ef4444;">${isBn ? 'ডেটা লোড ব্যর্থ হয়েছে।' : 'Failed to load data.'}</td></tr>`;
       }
     }
 
     async function deskAction(btn, url, payload, askConfirm = false, confirmMsg = '') {
       if (askConfirm && !confirm(confirmMsg)) return;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const orig = btn.innerHTML;
       try {
         btn.disabled = true;
-        btn.innerText = 'Processing...';
+        btn.innerText = isBn ? 'প্রক্রিয়াধীন...' : 'Processing...';
         const res = await window.api.post(url, payload || {});
-        window.showToast(res.message || 'Done!', 'success');
+        window.showToast(res.message || (isBn ? 'সম্পন্ন হয়েছে!' : 'Done!'), 'success');
         await loadCardsCheques();
       } catch (err) {
-        window.showToast(err.message || 'Action failed.', 'error');
+        window.showToast(err.message || (isBn ? 'কার্যক্রম ব্যর্থ হয়েছে।' : 'Action failed.'), 'error');
         btn.disabled = false;
         btn.innerHTML = orig;
       }

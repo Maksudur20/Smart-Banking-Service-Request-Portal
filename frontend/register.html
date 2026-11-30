@@ -321,9 +321,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=3.8"></script>
-  <script src="/assets/js/auth.js?v=3.8"></script>
-  <script src="/assets/js/common.js?v=3.8"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.redirectIfAuthenticated();
     if (window.UI) window.UI.applyPortalTranslations();
@@ -376,23 +376,13 @@
         submitBtn.disabled = true;
         submitBtn.innerHTML = isBn ? '⏳ ডকুমেন্ট ও তথ্য আপলোড হচ্ছে... অনুগ্রহ করে অপেক্ষা করুন' : '⏳ Uploading documents and details... Please wait';
 
-        // Direct fetch to POST /api/auth/register with FormData
-        const response = await fetch('/api/auth/register', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || (isBn ? 'রেজিস্ট্রেশন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।' : 'Registration failed. Please try again.'));
-        }
+        const data = await window.api.post('/api/auth/register', formData);
 
         // Store token and user
         window.api.setToken(data.token);
         window.api.setUser(data.user);
 
-        window.showToast(isBn ? '✅ আবেদন সফল হয়েছে! স্বাগতম Smart Banking PLC-তে।' : '✅ Application successful! Welcome to Smart Banking PLC.', 'success');
+        window.showToast(data.message || (isBn ? '✅ আবেদন সফল হয়েছে! স্বাগতম Smart Banking PLC-তে।' : '✅ Application successful! Welcome to Smart Banking PLC.'), 'success');
 
         setTimeout(() => {
           window.location.href = '/customer/dashboard.html';

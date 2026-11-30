@@ -4,6 +4,7 @@ const {
   computeServiceRequestFee,
   generateNextRequestNumber,
 } = require('../utils/cardChequeHelper');
+const { t } = require('../utils/i18n');
 
 /**
  * Submit a new service request
@@ -17,14 +18,14 @@ async function createRequest(req, res, next) {
     if (!customerId) {
       return res.status(403).json({
         success: false,
-        message: 'Only registered customers can submit service requests.',
+        message: t(req, 'শুধুমাত্র নিবন্ধিত গ্রাহকরাই সার্ভিস আবেদন জমা দিতে পারবেন।', 'Only registered customers can submit service requests.'),
       });
     }
 
     if (!service_id || !subject) {
       return res.status(400).json({
         success: false,
-        message: 'Service category and subject are required.',
+        message: t(req, 'সার্ভিসের ধরন এবং বিষয় প্রদান করা আবশ্যক।', 'Service category and subject are required.'),
       });
     }
 
@@ -33,7 +34,7 @@ async function createRequest(req, res, next) {
     if (serviceRes.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Selected banking service is not available.',
+        message: t(req, 'নির্বাচিত ব্যাংকিং সেবাটি পাওয়া যায়নি।', 'Selected banking service is not available.'),
       });
     }
     const service = serviceRes.rows[0];
@@ -57,7 +58,11 @@ async function createRequest(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(403).json({
         success: false,
-        message: 'এই ব্যাংক অ্যাকাউন্টটি বন্ধ (Closed) রয়েছে। নতুন সার্ভিস আবেদন করার আগে অ্যাকাউন্ট পুনরায় চালু করুন।',
+        message: t(
+          req,
+          'এই ব্যাংক অ্যাকাউন্টটি বন্ধ (Closed) রয়েছে। নতুন সার্ভিস আবেদন করার আগে অ্যাকাউন্ট পুনরায় চালু করুন।',
+          'This bank account is Closed. Please reopen your account before submitting a new service request.'
+        ),
       });
     }
 
@@ -70,7 +75,7 @@ async function createRequest(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'আপনার ডেবিট কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।',
+        message: t(req, 'আপনার ডেবিট কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।', 'Your debit card is already active.'),
       });
     }
 
@@ -83,7 +88,11 @@ async function createRequest(req, res, next) {
           code: 'INSUFFICIENT_BALANCE',
           required_fee: feeAmount,
           available_balance: updatedBalance,
-          message: `অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${feeAmount.toFixed(2)} টাকা ফি প্রযোজ্য (বর্তমান ব্যালেন্স: ৳${updatedBalance.toFixed(2)})। অনুগ্রহ করে ডিপোজিট করে আবার চেষ্টা করুন।`,
+          message: t(
+            req,
+            `অপর্যাপ্ত ব্যালেন্স! এই সেবার জন্য ৳${feeAmount.toFixed(2)} টাকা ফি প্রযোজ্য (বর্তমান ব্যালেন্স: ৳${updatedBalance.toFixed(2)})। অনুগ্রহ করে ডিপোজিট করে আবার চেষ্টা করুন।`,
+            `Insufficient balance! This service requires a fee of BDT ${feeAmount.toFixed(2)} (current balance: BDT ${updatedBalance.toFixed(2)}). Please deposit funds and try again.`
+          ),
         });
       }
 
@@ -198,8 +207,16 @@ async function createRequest(req, res, next) {
       success: true,
       message:
         feeAmount > 0
-          ? `✅ আবেদন ${requestNumber} সফলভাবে জমা হয়েছে! সার্ভিস ফি ৳${feeAmount.toFixed(2)} অ্যাকাউন্ট থেকে কর্তন করা হয়েছে।`
-          : `Request ${requestNumber} created successfully!`,
+          ? t(
+              req,
+              `✅ আবেদন ${requestNumber} সফলভাবে জমা হয়েছে! সার্ভিস ফি ৳${feeAmount.toFixed(2)} অ্যাকাউন্ট থেকে কর্তন করা হয়েছে।`,
+              `✅ Request ${requestNumber} submitted! Service fee of BDT ${feeAmount.toFixed(2)} deducted from your account.`
+            )
+          : t(
+              req,
+              `✅ আবেদন ${requestNumber} সফলভাবে তৈরি হয়েছে!`,
+              `Request ${requestNumber} created successfully!`
+            ),
       request: newRequest,
       fee_charged: feeAmount,
       new_balance: updatedBalance,

@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { t } = require('../utils/i18n');
 
 /**
  * Get real banking transactions with filters
@@ -88,7 +89,7 @@ async function getTransactionById(req, res, next) {
     const result = await db.query(query, [id]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Transaction record not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'লেনদেনের রেকর্ড পাওয়া যায়নি।', 'Transaction record not found.') });
     }
 
     res.json({ success: true, transaction: result.rows[0] });
@@ -111,7 +112,7 @@ async function updateMonitoringStatus(req, res, next) {
       [req.user.id, String(id), JSON.stringify({ notes: notes || 'Reviewed by admin' })]
     );
 
-    res.json({ success: true, message: 'Compliance note recorded successfully.' });
+    res.json({ success: true, message: t(req, 'কমপ্লায়েন্স নোট সফলভাবে সংরক্ষিত হয়েছে।', 'Compliance note recorded successfully.') });
   } catch (err) {
     next(err);
   }

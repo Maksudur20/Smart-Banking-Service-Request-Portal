@@ -109,9 +109,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('kyc');
@@ -268,19 +268,9 @@
         btn.disabled = true;
         btn.innerText = isBn ? '⏳ আপলোড হচ্ছে...' : '⏳ Uploading...';
 
-        const token = window.api.getToken();
-        const res = await fetch('/api/kyc/reupload', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
-          body: formData
-        });
+        const data = await window.api.post('/api/kyc/reupload', formData);
 
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.message || (isBn ? 'আপলোড ব্যর্থ হয়েছে।' : 'Upload failed.'));
-        }
-
-        window.showToast(isBn ? '✅ ডকুমেন্ট সফলভাবে পুনরায় আপলোড হয়েছে! অ্যাডমিন যাচাই করবেন।' : '✅ Document re-uploaded successfully! Admin will verify.', 'success');
+        window.showToast(data.message || (isBn ? '✅ ডকুমেন্ট সফলভাবে পুনরায় আপলোড হয়েছে! অ্যাডমিন যাচাই করবেন।' : '✅ Document re-uploaded successfully! Admin will verify.'), 'success');
         form.reset();
         loadKYCData();
       } catch (err) {

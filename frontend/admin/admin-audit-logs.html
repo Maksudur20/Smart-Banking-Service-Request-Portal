@@ -51,9 +51,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('audit');
@@ -83,7 +83,7 @@
           </tr>
         `).join('');
       } catch (err) {
-        window.showToast('Failed to load audit logs.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'অডিট লগ লোড করা যায়নি।' : 'Failed to load audit logs.', 'error');
       }
     }
 

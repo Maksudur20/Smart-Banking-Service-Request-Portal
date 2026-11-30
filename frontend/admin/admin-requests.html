@@ -68,9 +68,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -128,7 +128,7 @@
         `).join('');
         if (window.UI) window.UI.applyPortalTranslations();
       } catch (err) {
-        window.showToast('Failed to load request queue.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'আবেদনের তালিকা লোড করা যায়নি।' : 'Failed to load request queue.', 'error');
       }
     }
 

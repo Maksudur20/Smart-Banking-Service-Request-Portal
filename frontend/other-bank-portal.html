@@ -594,8 +594,8 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.3"></script>
-  <script src="/assets/js/common.js?v=4.3"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     const CHANNEL_FEE_MAP = { NPSB: 10, BEFTN: 0, RTGS: 100 };
 
@@ -874,7 +874,7 @@
         renderAll();
         await loadSelectedAccountTransactions();
       } catch (err) {
-        window.showToast(err.message || 'Failed to load Partner Bank Portal.', 'error');
+        window.showToast(err.message || (isBangla() ? 'পার্টনার ব্যাংক পোর্টাল লোড করা যায়নি।' : 'Failed to load Partner Bank Portal.'), 'error');
       }
     }
 
@@ -989,19 +989,20 @@
       document.getElementById('verifySmartAccountBtn').addEventListener('click', async () => {
         const accNo = document.getElementById('sbTargetAccount').value.trim();
         const box = document.getElementById('sbLookupResult');
+        const bn = isBangla();
         if (!accNo) {
-          box.innerHTML = `<span style="color:#dc2626;">Please enter a Smart Banking account number.</span>`;
+          box.innerHTML = `<span style="color:#dc2626;">${bn ? 'অনুগ্রহ করে Smart Banking অ্যাকাউন্ট নম্বর লিখুন।' : 'Please enter a Smart Banking account number.'}</span>`;
           return;
         }
-        box.innerHTML = `<span style="color:#64748b;">Verifying account...</span>`;
+        box.innerHTML = `<span style="color:#64748b;">${bn ? 'অ্যাকাউন্ট যাচাই করা হচ্ছে...' : 'Verifying account...'}</span>`;
         try {
           const res = await window.api.get(`/api/partner-banks/smart-account-lookup?account_number=${encodeURIComponent(accNo)}`);
           if (!res.found) {
-            box.innerHTML = `<span style="color:#dc2626; font-weight:700;">❌ Smart Banking account not found.</span>`;
+            box.innerHTML = `<span style="color:#dc2626; font-weight:700;">❌ ${esc(res.message || (bn ? 'Smart Banking অ্যাকাউন্ট পাওয়া যায়নি।' : 'Smart Banking account not found.'))}</span>`;
           } else {
             const a = res.account;
             const statusColor = a.account_operational_status === 'Closed' ? '#dc2626' : '#15803d';
-            box.innerHTML = `<span style="color:${statusColor}; font-weight:700;">✅ Verified: ${esc(a.holder_name)} (${esc(a.account_type)}) — Status: ${esc(a.account_operational_status)}</span>`;
+            box.innerHTML = `<span style="color:${statusColor}; font-weight:700;">✅ ${bn ? 'যাচাইকৃত' : 'Verified'}: ${esc(a.holder_name)} (${esc(a.account_type)}) — ${bn ? 'অবস্থা' : 'Status'}: ${esc(a.account_operational_status)}</span>`;
           }
         } catch (err) {
           box.innerHTML = `<span style="color:#dc2626;">${esc(err.message)}</span>`;
@@ -1011,13 +1012,14 @@
       // Submit Transfer to Smart Banking PLC
       document.getElementById('sendToSmartBankForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const bn = isBangla();
         if (!portalState.selectedAccountId) {
-          return window.showToast('Please select or create a source partner bank account first.', 'error');
+          return window.showToast(bn ? 'অনুগ্রহ করে আগে উৎস পার্টনার ব্যাংক অ্যাকাউন্ট নির্বাচন করুন।' : 'Please select or create a source partner bank account first.', 'error');
         }
         const btn = document.getElementById('sbSubmitBtn');
         const origText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = 'Processing Inter-Bank Transfer...';
+        btn.innerHTML = bn ? 'আন্তঃব্যাংক ট্রান্সফার হচ্ছে...' : 'Processing Inter-Bank Transfer...';
         try {
           const res = await window.api.post('/api/partner-banks/transfer', {
             from_account_id: portalState.selectedAccountId,
@@ -1032,7 +1034,7 @@
           document.getElementById('sbNote').value = '';
           await loadPortalData(true);
         } catch (err) {
-          window.showToast(err.message || 'Transfer failed.', 'error');
+          window.showToast(err.message || (bn ? 'ট্রান্সফার ব্যর্থ হয়েছে।' : 'Transfer failed.'), 'error');
         } finally {
           btn.disabled = false;
           btn.innerHTML = origText;
@@ -1042,13 +1044,14 @@
       // Submit Transfer to Another Partner Bank
       document.getElementById('sendToPartnerForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const bn = isBangla();
         if (!portalState.selectedAccountId) {
-          return window.showToast('Please select a source account first.', 'error');
+          return window.showToast(bn ? 'অনুগ্রহ করে আগে উৎস অ্যাকাউন্ট নির্বাচন করুন।' : 'Please select a source account first.', 'error');
         }
         const btn = document.getElementById('pbSubmitBtn');
         const origText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = 'Clearing Transfer...';
+        btn.innerHTML = bn ? 'ক্লিয়ারিং চলছে...' : 'Clearing Transfer...';
         try {
           const res = await window.api.post('/api/partner-banks/transfer', {
             from_account_id: portalState.selectedAccountId,
@@ -1064,7 +1067,7 @@
           document.getElementById('pbNote').value = '';
           await loadPortalData(true);
         } catch (err) {
-          window.showToast(err.message || 'Transfer failed.', 'error');
+          window.showToast(err.message || (bn ? 'ট্রান্সফার ব্যর্থ হয়েছে।' : 'Transfer failed.'), 'error');
         } finally {
           btn.disabled = false;
           btn.innerHTML = origText;
@@ -1074,13 +1077,14 @@
       // Submit Cash Deposit / Utility Bill Payment
       document.getElementById('quickActionForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const bn = isBangla();
         if (!portalState.selectedAccountId) {
-          return window.showToast('Please select an account first.', 'error');
+          return window.showToast(bn ? 'অনুগ্রহ করে আগে অ্যাকাউন্ট নির্বাচন করুন।' : 'Please select an account first.', 'error');
         }
         const btn = document.getElementById('qaSubmitBtn');
         const origText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = 'Processing...';
+        btn.innerHTML = bn ? 'প্রক্রিয়াধীন...' : 'Processing...';
         try {
           const res = await window.api.post(`/api/partner-banks/accounts/${portalState.selectedAccountId}/quick-action`, {
             action: document.getElementById('qaType').value,
@@ -1092,7 +1096,7 @@
           document.getElementById('qaNote').value = '';
           await loadPortalData(true);
         } catch (err) {
-          window.showToast(err.message || 'Operation failed.', 'error');
+          window.showToast(err.message || (bn ? 'কার্যক্রম ব্যর্থ হয়েছে।' : 'Operation failed.'), 'error');
         } finally {
           btn.disabled = false;
           btn.innerHTML = origText;
@@ -1108,10 +1112,11 @@
 
       document.getElementById('createExtAccountForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const bn = isBangla();
         const btn = document.getElementById('createExtAccSubmitBtn');
         const origText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = 'Creating...';
+        btn.innerHTML = bn ? 'তৈরি হচ্ছে...' : 'Creating...';
         try {
           const res = await window.api.post('/api/partner-banks/accounts', {
             bank_code: document.getElementById('newAccBankCode').value,
@@ -1127,7 +1132,7 @@
           portalState.selectedAccountId = res.account.id;
           await loadPortalData(true);
         } catch (err) {
-          window.showToast(err.message || 'Could not create account.', 'error');
+          window.showToast(err.message || (bn ? 'অ্যাকাউন্ট তৈরি করা যায়নি।' : 'Could not create account.'), 'error');
         } finally {
           btn.disabled = false;
           btn.innerHTML = origText;

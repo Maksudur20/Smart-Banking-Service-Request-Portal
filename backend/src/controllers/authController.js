@@ -5,6 +5,7 @@ const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
 const { maskCardNumber } = require('../utils/cardChequeHelper');
+const { t } = require('../utils/i18n');
 
 const activeAdminOTPs = new Map(); // Admin 2FA OTPs: email -> { otp, expiresAt, attempts, user }
 const passwordResetOTPs = new Map(); // Password Reset OTPs: email -> { otp, expiresAt, attempts, user }
@@ -12,14 +13,18 @@ const passwordResetOTPs = new Map(); // Password Reset OTPs: email -> { otp, exp
 /**
  * Verify a 6-digit OTP against an in-memory OTP store with expiry and attempt limit
  */
-function verifyOTPFromStore(store, email, otp) {
+function verifyOTPFromStore(store, email, otp, req = null) {
   const key = String(email || '').toLowerCase().trim();
   const record = store.get(key);
   if (!record) {
     return {
       ok: false,
       status: 400,
-      message: 'ওটিপি সেশনের মেয়াদ শেষ হয়েছে অথবা পাওয়া যায়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।'
+      message: t(
+        req,
+        'ওটিপি সেশনের মেয়াদ শেষ হয়েছে অথবা পাওয়া যায়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।',
+        'OTP session expired or not found. Please request a new code and try again.'
+      )
     };
   }
 
@@ -28,24 +33,37 @@ function verifyOTPFromStore(store, email, otp) {
     return {
       ok: false,
       status: 400,
-      message: 'ওটিপি কোডের মেয়াদ উত্তীর্ণ হয়েছে। অনুগ্রহ করে নতুন ওটিপি কোড নিন।'
+      message: t(
+        req,
+        'ওটিপি কোডের মেয়াদ উত্তীর্ণ হয়েছে। অনুগ্রহ করে নতুন ওটিপি কোড নিন।',
+        'OTP code has expired. Please request a new OTP code.'
+      )
     };
   }
 
   if (record.otp !== String(otp).trim()) {
     record.attempts = (record.attempts || 0) + 1;
+    const remaining = 5 - record.attempts;
     if (record.attempts >= 5) {
       store.delete(key);
       return {
         ok: false,
         status: 429,
-        message: 'একাধিকবার ভুল ওটিপি দেওয়ায় কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় শুরু করুন।'
+        message: t(
+          req,
+          'একাধিকবার ভুল ওটিপি দেওয়ায় কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় শুরু করুন।',
+          'Too many invalid OTP attempts. This code has been invalidated; please start again.'
+        )
       };
     }
     return {
       ok: false,
       status: 400,
-      message: `ভুল ওটিপি কোড (${5 - record.attempts} বার চেষ্টা বাকি)। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।`
+      message: t(
+        req,
+        `ভুল ওটিপি কোড (${remaining} বার চেষ্টা বাকি)। আপনার ইমেইলে প্রেরিত ৬-ডিজিট কোডটি সঠিকভাবে লিখুন।`,
+        `Invalid OTP code (${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining). Please enter the 6-digit code sent to your email.`
+      )
     };
   }
 
@@ -128,7 +146,11 @@ async function register(req, res, next) {
     if (!full_name || !email || !password || !phone || !nid_number) {
       return res.status(400).json({
         success: false,
-        message: 'পূর্ণ নাম, ইমেইল ঠিকানা, মোবাইল নম্বর, পাসওয়ার্ড এবং জাতীয় পরিচয়পত্র (NID) নম্বর আবশ্যক।',
+        message: t(
+          req,
+          'পূর্ণ নাম, ইমেইল ঠিকানা, মোবাইল নম্বর, পাসওয়ার্ড এবং জাতীয় পরিচয়পত্র (NID) নম্বর আবশ্যক।',
+          'Full Name, Email Address, Mobile Number, Password, and National ID (NID) number are all required.'
+        ),
       });
     }
 
@@ -139,14 +161,18 @@ async function register(req, res, next) {
     if (cleanEmail === cleanPhone || cleanEmail === cleanNid || cleanPhone === cleanNid) {
       return res.status(400).json({
         success: false,
-        message: 'ইমেইল, মোবাইল নম্বর এবং জাতীয় পরিচয়পত্র (NID) নম্বর কোনোভাবেই পরস্পর এক হতে পারবে না। প্রতিটির জন্য আলাদা তথ্য প্রদান করুন।',
+        message: t(
+          req,
+          'ইমেইল, মোবাইল নম্বর এবং জাতীয় পরিচয়পত্র (NID) নম্বর কোনোভাবেই পরস্পর এক হতে পারবে না। প্রতিটির জন্য আলাদা তথ্য প্রদান করুন।',
+          'Email, Mobile Number, and National ID (NID) cannot be identical to each other. Please provide unique information for each.'
+        ),
       });
     }
 
     if (password.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
+        message: t(req, 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', 'Password must be at least 6 characters long.'),
       });
     }
 
@@ -158,7 +184,11 @@ async function register(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         success: false,
-        message: 'এই ইমেইল ঠিকানাটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। অন্য একটি ইমেইল ঠিকানা ব্যবহার করুন।',
+        message: t(
+          req,
+          'এই ইমেইল ঠিকানাটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। অন্য একটি ইমেইল ঠিকানা ব্যবহার করুন।',
+          'An account already exists with this email address. Please use a different email.'
+        ),
       });
     }
 
@@ -168,7 +198,11 @@ async function register(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         success: false,
-        message: 'এই মোবাইল নম্বরটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। একই মোবাইল নম্বর দিয়ে অন্য কেউ অ্যাকাউন্ট খুলতে পারবে না।',
+        message: t(
+          req,
+          'এই মোবাইল নম্বরটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। একই মোবাইল নম্বর দিয়ে অন্য কেউ অ্যাকাউন্ট খুলতে পারবে না।',
+          'An account already exists with this mobile number. Multiple accounts cannot be opened with the same phone number.'
+        ),
       });
     }
 
@@ -178,7 +212,11 @@ async function register(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(409).json({
         success: false,
-        message: 'এই জাতীয় পরিচয়পত্র (NID) নম্বরটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। একই NID নম্বর দিয়ে একাধিক অ্যাকাউন্ট খোলা যাবে না।',
+        message: t(
+          req,
+          'এই জাতীয় পরিচয়পত্র (NID) নম্বরটি দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। একই NID নম্বর দিয়ে একাধিক অ্যাকাউন্ট খোলা যাবে না।',
+          'An account already exists with this National ID (NID) number. Multiple accounts cannot be created with the same NID.'
+        ),
       });
     }
 
@@ -317,7 +355,11 @@ async function register(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: 'Account created successfully with Pending KYC status.',
+      message: t(
+        req,
+        'অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে (KYC অনুমোদনের অপেক্ষায়)।',
+        'Account created successfully with Pending KYC status.'
+      ),
       token,
       user: {
         id: user.id,
@@ -354,7 +396,7 @@ async function login(req, res, next) {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide both email and password.',
+        message: t(req, 'অনুগ্রহ করে ইমেইল এবং পাসওয়ার্ড উভয়ই লিখুন।', 'Please provide both email and password.'),
       });
     }
 
@@ -376,7 +418,7 @@ async function login(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password.',
+        message: t(req, 'ভুল ইমেইল বা পাসওয়ার্ড।', 'Invalid email or password.'),
       });
     }
 
@@ -385,7 +427,11 @@ async function login(req, res, next) {
     if (!user.is_active) {
       return res.status(403).json({
         success: false,
-        message: 'This account has been deactivated. Please contact support.',
+        message: t(
+          req,
+          'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে সাপোর্টে যোগাযোগ করুন।',
+          'This account has been deactivated. Please contact support.'
+        ),
       });
     }
 
@@ -393,7 +439,7 @@ async function login(req, res, next) {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password.',
+        message: t(req, 'ভুল ইমেইল বা পাসওয়ার্ড।', 'Invalid email or password.'),
       });
     }
 
@@ -407,7 +453,11 @@ async function login(req, res, next) {
       if (!mailRes.delivered && !mailRes.simulated) {
         return res.status(503).json({
           success: false,
-          message: 'অ্যাডমিন ইমেইলে ওটিপি পাঠানো সম্ভব হয়নি। অনুগ্রহ করে SMTP সেটিংস বা নেটওয়ার্ক পরীক্ষা করে পুনরায় চেষ্টা করুন।',
+          message: t(
+            req,
+            'অ্যাডমিন ইমেইলে ওটিপি পাঠানো সম্ভব হয়নি। অনুগ্রহ করে SMTP সেটিংস বা নেটওয়ার্ক পরীক্ষা করে পুনরায় চেষ্টা করুন।',
+            'Unable to send OTP to admin email. Please check SMTP settings or network connectivity and try again.'
+          ),
         });
       }
 
@@ -424,8 +474,16 @@ async function login(req, res, next) {
         email_delivered: Boolean(mailRes.delivered),
         email: user.email,
         message: mailRes.delivered
-          ? `নিরাপত্তা কোড (OTP) আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স চেক করে ৬ ডিজিটের কোডটি প্রদান করুন।`
-          : 'নিরাপত্তা কোড (OTP) জেনারেট হয়েছে। অনুগ্রহ করে ৬ ডিজিটের কোডটি প্রদান করুন।',
+          ? t(
+              req,
+              `নিরাপত্তা কোড (OTP) আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স চেক করে ৬ ডিজিটের কোডটি প্রদান করুন।`,
+              `Security code (OTP) has been sent to ${user.email}. Please check your inbox and enter the 6-digit code.`
+            )
+          : t(
+              req,
+              'নিরাপত্তা কোড (OTP) জেনারেট হয়েছে। অনুগ্রহ করে ৬ ডিজিটের কোডটি প্রদান করুন।',
+              'Security code (OTP) generated. Please enter the 6-digit code.'
+            ),
       };
 
       if (mailRes.simulated && mailRes.dev_otp) {
@@ -457,7 +515,7 @@ async function login(req, res, next) {
 
     res.json({
       success: true,
-      message: 'Login successful.',
+      message: t(req, 'লগইন সফল হয়েছে!', 'Login successful.'),
       token,
       user: {
         id: user.id,
@@ -495,11 +553,15 @@ async function verifyAdminOTP(req, res, next) {
     if (!email || !otp) {
       return res.status(400).json({
         success: false,
-        message: 'অনুগ্রহ করে ইমেইল এবং ৬-ডিজিটের ওটিপি (OTP) কোড প্রদান করুন।'
+        message: t(
+          req,
+          'অনুগ্রহ করে ইমেইল এবং ৬-ডিজিটের ওটিপি (OTP) কোড প্রদান করুন।',
+          'Please provide both your email and the 6-digit OTP code.'
+        )
       });
     }
 
-    const check = verifyOTPFromStore(activeAdminOTPs, email, otp);
+    const check = verifyOTPFromStore(activeAdminOTPs, email, otp, req);
     if (!check.ok) {
       return res.status(check.status).json({
         success: false,
@@ -531,7 +593,7 @@ async function verifyAdminOTP(req, res, next) {
 
     res.json({
       success: true,
-      message: 'অ্যাডমিন ২-স্টেপ ভেরিফিকেশন সফল হয়েছে!',
+      message: t(req, '✅ অ্যাডমিন ২-স্টেপ ভেরিফিকেশন সফল হয়েছে!', '✅ Admin 2-step verification successful!'),
       token,
       user: {
         id: user.id,
@@ -618,7 +680,7 @@ async function updateProfile(req, res, next) {
 
     res.json({
       success: true,
-      message: 'Profile updated successfully.',
+      message: t(req, 'প্রোফাইল সফলভাবে হালনাগাদ হয়েছে।', 'Profile updated successfully.'),
     });
   } catch (err) {
     next(err);
@@ -637,28 +699,32 @@ async function changePassword(req, res, next) {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'বর্তমান পাসওয়ার্ড এবং নতুন পাসওয়ার্ড উভয়ই প্রদান করুন।'
+        message: t(
+          req,
+          'বর্তমান পাসওয়ার্ড এবং নতুন পাসওয়ার্ড উভয়ই প্রদান করুন।',
+          'Please provide both your current password and new password.'
+        )
       });
     }
 
     if (String(newPassword).length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+        message: t(req, 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', 'New password must be at least 6 characters long.')
       });
     }
 
     if (confirmPassword !== undefined && newPassword !== confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।'
+        message: t(req, 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।', 'New password and confirmation password do not match.')
       });
     }
 
     if (currentPassword === newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'নতুন পাসওয়ার্ডটি বর্তমান পাসওয়ার্ডের চেয়ে ভিন্ন হতে হবে।'
+        message: t(req, 'নতুন পাসওয়ার্ডটি বর্তমান পাসওয়ার্ডের চেয়ে ভিন্ন হতে হবে।', 'New password must be different from your current password.')
       });
     }
 
@@ -668,7 +734,7 @@ async function changePassword(req, res, next) {
     );
 
     if (userRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'ব্যবহারকারী খুঁজে পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'ব্যবহারকারী খুঁজে পাওয়া যায়নি।', 'User not found.') });
     }
 
     const user = userRes.rows[0];
@@ -676,7 +742,7 @@ async function changePassword(req, res, next) {
     if (!isMatch) {
       return res.status(400).json({
         success: false,
-        message: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।'
+        message: t(req, 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।', 'Current password is incorrect.')
       });
     }
 
@@ -684,7 +750,7 @@ async function changePassword(req, res, next) {
 
     res.json({
       success: true,
-      message: '✅ আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!'
+      message: t(req, '✅ আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!', '✅ Your password has been changed successfully!')
     });
   } catch (err) {
     next(err);
@@ -700,7 +766,7 @@ async function forgotPassword(req, res, next) {
     if (!email || !String(email).trim()) {
       return res.status(400).json({
         success: false,
-        message: 'অনুগ্রহ করে আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন।'
+        message: t(req, 'অনুগ্রহ করে আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন।', 'Please enter your registered email address.')
       });
     }
 
@@ -713,7 +779,7 @@ async function forgotPassword(req, res, next) {
     if (userRes.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'এই ইমেইল ঠিকানা দিয়ে কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি।'
+        message: t(req, 'এই ইমেইল ঠিকানা দিয়ে কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি।', 'No registered account found with this email address.')
       });
     }
 
@@ -721,20 +787,20 @@ async function forgotPassword(req, res, next) {
     if (!user.is_active) {
       return res.status(403).json({
         success: false,
-        message: 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।'
+        message: t(req, 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।', 'This account has been deactivated. Please contact the bank.')
       });
     }
 
     if (portal === 'ADMIN' && user.role !== 'ADMIN') {
       return res.status(403).json({
         success: false,
-        message: 'এই ইমেইলটি ব্যাংক অফিসার/অ্যাডমিন অ্যাকাউন্ট নয়।'
+        message: t(req, 'এই ইমেইলটি ব্যাংক অফিসার/অ্যাডমিন অ্যাকাউন্ট নয়।', 'This email is not a Bank Officer / Admin account.')
       });
     }
     if (portal === 'CUSTOMER' && user.role === 'ADMIN') {
       return res.status(403).json({
         success: false,
-        message: 'অ্যাডমিন পাসওয়ার্ড রিসেট করতে ব্যাংক অফিসার লগইন পোর্টাল ব্যবহার করুন।'
+        message: t(req, 'অ্যাডমিন পাসওয়ার্ড রিসেট করতে ব্যাংক অফিসার লগইন পোর্টাল ব্যবহার করুন।', 'Please use the Bank Officer Portal to reset an admin password.')
       });
     }
 
@@ -746,7 +812,7 @@ async function forgotPassword(req, res, next) {
     if (!mailRes.delivered && !mailRes.simulated) {
       return res.status(503).json({
         success: false,
-        message: 'পাসওয়ার্ড রিসেট ওটিপি ইমেইল পাঠানো যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
+        message: t(req, 'পাসওয়ার্ড রিসেট ওটিপি ইমেইল পাঠানো যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।', 'Failed to send password reset OTP email. Please try again later.')
       });
     }
 
@@ -763,8 +829,16 @@ async function forgotPassword(req, res, next) {
       email_delivered: Boolean(mailRes.delivered),
       email: user.email,
       message: mailRes.delivered
-        ? `পাসওয়ার্ড রিসেট ওটিপি আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স বা স্প্যাম চেক করুন।`
-        : 'পাসওয়ার্ড রিসেট ওটিপি জেনারেট হয়েছে। অনুগ্রহ করে ৬-ডিজিট কোড লিখুন।'
+        ? t(
+            req,
+            `পাসওয়ার্ড রিসেট ওটিপি আপনার ${user.email} ইমেইলে পাঠানো হয়েছে। ইনবক্স বা স্প্যাম চেক করুন।`,
+            `Password reset OTP has been sent to ${user.email}. Please check your inbox or spam folder.`
+          )
+        : t(
+            req,
+            'পাসওয়ার্ড রিসেট ওটিপি জেনারেট হয়েছে। অনুগ্রহ করে ৬-ডিজিট কোড লিখুন।',
+            'Password reset OTP generated. Please enter the 6-digit code.'
+          )
     };
 
     if (mailRes.simulated && mailRes.dev_otp) {
@@ -790,25 +864,25 @@ async function resetPassword(req, res, next) {
     if (!email || !otp || !newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'ইমেইল, ৬-ডিজিট ওটিপি কোড এবং নতুন পাসওয়ার্ড প্রদান করুন।'
+        message: t(req, 'ইমেইল, ৬-ডিজিট ওটিপি কোড এবং নতুন পাসওয়ার্ড প্রদান করুন।', 'Please provide email, 6-digit OTP code, and new password.')
       });
     }
 
     if (String(newPassword).length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+        message: t(req, 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', 'New password must be at least 6 characters long.')
       });
     }
 
     if (confirmPassword !== undefined && newPassword !== confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।'
+        message: t(req, 'নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।', 'New password and confirmation password do not match.')
       });
     }
 
-    const check = verifyOTPFromStore(passwordResetOTPs, email, otp);
+    const check = verifyOTPFromStore(passwordResetOTPs, email, otp, req);
     if (!check.ok) {
       return res.status(check.status).json({
         success: false,
@@ -821,7 +895,11 @@ async function resetPassword(req, res, next) {
 
     res.json({
       success: true,
-      message: '✅ পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'
+      message: t(
+        req,
+        '✅ পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।',
+        '✅ Password reset successfully! You can now sign in with your new password.'
+      )
     });
   } catch (err) {
     next(err);
@@ -834,7 +912,7 @@ async function resetPassword(req, res, next) {
 async function activateMyCard(req, res, next) {
   try {
     if (!req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Customer account required.' });
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
     }
 
     const custRes = await db.query(
@@ -846,28 +924,36 @@ async function activateMyCard(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
     }
 
     const customer = custRes.rows[0];
     if (!customer.card_number || customer.card_status === 'Not Issued') {
-      return res.status(400).json({ success: false, message: 'আপনার নামে এখনো কোনো কার্ড ইস্যু করা হয়নি।' });
+      return res.status(400).json({ success: false, message: t(req, 'আপনার নামে এখনো কোনো কার্ড ইস্যু করা হয়নি।', 'No debit card has been issued for your account yet.') });
     }
     if (customer.card_status === 'Pending Pickup') {
       return res.status(400).json({
         success: false,
-        message: 'আপনার কার্ডটি এখনো ব্রাঞ্চ থেকে ডেলিভারি করা হয়নি। কার্ড হাতে পাওয়ার পর অ্যাক্টিভ করতে পারবেন।'
+        message: t(
+          req,
+          'আপনার কার্ডটি এখনো ব্রাঞ্চ থেকে ডেলিভারি করা হয়নি। কার্ড হাতে পাওয়ার পর অ্যাক্টিভ করতে পারবেন।',
+          'Your card has not been delivered from the branch yet. Please collect it first before activating.'
+        )
       });
     }
     if (customer.card_status === 'Blocked') {
       return res.status(403).json({
         success: false,
         code: 'CARD_BLOCKED',
-        message: 'আপনার কার্ডটি বর্তমানে ব্লক অবস্থায় আছে। নিরাপত্তার কারণে সরাসরি অ্যাক্টিভ করা সম্ভব নয় — অনুগ্রহ করে সার্ভিস রিকোয়েস্ট থেকে কমেন্ট করে ব্যাংক অ্যাডমিনের মাধ্যমে অ্যাক্টিভ করুন।'
+        message: t(
+          req,
+          'আপনার কার্ডটি বর্তমানে ব্লক অবস্থায় আছে। নিরাপত্তার কারণে সরাসরি অ্যাক্টিভ করা সম্ভব নয় — অনুগ্রহ করে সার্ভিস রিকোয়েস্ট থেকে কমেন্ট করে ব্যাংক অ্যাডমিনের মাধ্যমে অ্যাক্টিভ করুন।',
+          'Your card is currently blocked. For security reasons, please submit a Service Request with a comment so a bank officer can reactivate it.'
+        )
       });
     }
     if (customer.card_status === 'Active') {
-      return res.status(400).json({ success: false, message: 'আপনার কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।' });
+      return res.status(400).json({ success: false, message: t(req, 'আপনার কার্ডটি ইতিমধ্যেই অ্যাক্টিভ রয়েছে।', 'Your debit card is already active.') });
     }
 
     await db.query(
@@ -913,7 +999,7 @@ async function activateMyCard(req, res, next) {
     res.json({
       success: true,
       card_status: 'Active',
-      message: '✅ আপনার ডেবিট কার্ড সফলভাবে অ্যাক্টিভ করা হয়েছে!'
+      message: t(req, '✅ আপনার ডেবিট কার্ড সফলভাবে অ্যাক্টিভ করা হয়েছে!', '✅ Your debit card has been activated successfully!')
     });
   } catch (err) {
     next(err);
@@ -926,7 +1012,7 @@ async function activateMyCard(req, res, next) {
 async function blockMyCard(req, res, next) {
   try {
     if (!req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Customer account required.' });
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
     }
 
     const custRes = await db.query(
@@ -938,18 +1024,18 @@ async function blockMyCard(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'গ্রাহক তথ্য পাওয়া যায়নি।' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
     }
 
     const customer = custRes.rows[0];
     if (!customer.card_number || ['Not Issued', 'Pending Pickup', 'Closed'].includes(customer.card_status)) {
       return res.status(400).json({
         success: false,
-        message: 'ব্লক করার মতো কোনো ডেলিভারিকৃত কার্ড পাওয়া যায়নি।'
+        message: t(req, 'ব্লক করার মতো কোনো ডেলিভারিকৃত কার্ড পাওয়া যায়নি।', 'No delivered debit card available to block.')
       });
     }
     if (customer.card_status === 'Blocked') {
-      return res.status(400).json({ success: false, message: 'আপনার কার্ডটি ইতিমধ্যেই ব্লক করা হয়েছে।' });
+      return res.status(400).json({ success: false, message: t(req, 'আপনার কার্ডটি ইতিমধ্যেই ব্লক করা হয়েছে।', 'Your debit card is already blocked.') });
     }
 
     await db.query(
@@ -994,7 +1080,11 @@ async function blockMyCard(req, res, next) {
     res.json({
       success: true,
       card_status: 'Blocked',
-      message: '🔒 আপনার কার্ডটি নিরাপদে ব্লক করা হয়েছে! পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্ট থেকে আবেদন করুন।'
+      message: t(
+        req,
+        '🔒 আপনার কার্ডটি নিরাপদে ব্লক করা হয়েছে! পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্ট থেকে আবেদন করুন।',
+        '🔒 Your card has been safely blocked! Submit a Service Request if you need it reactivated.'
+      )
     });
   } catch (err) {
     next(err);
@@ -1007,7 +1097,7 @@ async function blockMyCard(req, res, next) {
 async function logout(req, res) {
   res.json({
     success: true,
-    message: 'Logged out successfully.',
+    message: t(req, 'সফলভাবে লগআউট সম্পন্ন হয়েছে।', 'Logged out successfully.'),
   });
 }
 

@@ -147,9 +147,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('deposit');
@@ -232,11 +232,11 @@
     const submitBtn = document.getElementById('depositSubmitBtn');
 
     form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+      e.preventDefault(); const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
 
       const fileInput = document.getElementById('slipInput');
       if (!fileInput.files || fileInput.files.length === 0) {
-        window.showToast('অনুগ্রহ করে ডিপোজিট স্লিপ বা রিসিটের ছবি আপলোড করুন।', 'error');
+        window.showToast(isBn ? 'অনুগ্রহ করে ডিপোজিট স্লিপ বা রিসিটের ছবি আপলোড করুন।' : 'Please upload a photo of the deposit slip or receipt.', 'error');
         return;
       }
 
@@ -244,23 +244,23 @@
 
       try {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = '⏳ ডিপোজিট স্লিপ আপলোড হচ্ছে...';
+        submitBtn.innerHTML = isBn ? '⏳ ডিপোজিট স্লিপ আপলোড হচ্ছে...' : '⏳ Uploading deposit slip...';
 
         const token = window.api.getToken();
         const res = await fetch('/api/deposits', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`, 'X-Portal-Lang': isBn ? 'bn' : 'en'
           },
           body: formData
         });
 
         const data = await res.json();
         if (!res.ok || !data.success) {
-          throw new Error(data.message || 'ডিপোজিট রিকোয়েস্ট জমা দেওয়া যায়নি।');
+          throw new Error(data.message || (isBn ? 'ডিপোজিট রিকোয়েস্ট জমা দেওয়া যায়নি।' : 'Failed to submit deposit request.'));
         }
 
-        window.showToast('✅ ডিপোজিট রিকোয়েস্ট সফলভাবে জমা হয়েছে! ব্যাংক ভেরিফিকেশনের পর ব্যালেন্সে যুক্ত হবে।', 'success');
+        window.showToast(data.message || (isBn ? '✅ ডিপোজিট রিকোয়েস্ট সফলভাবে জমা হয়েছে! ব্যাংক ভেরিফিকেশনের পর ব্যালেন্সে যুক্ত হবে।' : '✅ Deposit request submitted! Balance will be credited after officer verification.'), 'success');
         form.reset();
         document.getElementById('depositDate').value = new Date().toISOString().split('T')[0];
         loadData();
@@ -268,7 +268,7 @@
         window.showToast(err.message, 'error');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.innerHTML = '📥 ডিপোজিট রিকোয়েস্ট জমা দিন';
+        submitBtn.innerHTML = submitBtn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '📥 ডিপোজিট রিকোয়েস্ট জমা দিন' : '📥 Submit Deposit Request');
       }
     });
 

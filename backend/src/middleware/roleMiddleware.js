@@ -1,9 +1,11 @@
+const { t } = require('../utils/i18n');
+
 function requireRole(allowedRoles) {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
         success: false,
-        message: 'Authentication required.',
+        message: t(req, 'প্রমাণীকরণ আবশ্যক।', 'Authentication required.'),
       });
     }
 
@@ -12,7 +14,11 @@ function requireRole(allowedRoles) {
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: `Access denied. Requires one of the following roles: ${roles.join(', ')}.`,
+        message: t(
+          req,
+          `অ্যাক্সেস অস্বীকৃত। অনুমোদিত ভূমিকা প্রয়োজন: ${roles.join(', ')}।`,
+          `Access denied. Requires one of the following roles: ${roles.join(', ')}.`
+        ),
       });
     }
 

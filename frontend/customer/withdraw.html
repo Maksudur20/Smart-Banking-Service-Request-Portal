@@ -284,9 +284,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('withdraw');
@@ -318,7 +318,7 @@
 
         loadWithdrawals();
       } catch (err) {
-        window.showToast('গ্রাহক তথ্য লোড ব্যর্থ হয়েছে।', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'গ্রাহক তথ্য লোড ব্যর্থ হয়েছে।' : 'Failed to load customer information.', 'error');
       }
     }
 
@@ -331,7 +331,7 @@
       const file = e.target.files[0];
       if (file) {
         if (file.size > 10 * 1024 * 1024) {
-          window.showToast('ফাইলের সাইজ ১০MB-এর বেশি হতে পারবে না।', 'error');
+          window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'ফাইলের সাইজ ১০MB-এর বেশি হতে পারবে না।' : 'File size cannot exceed 10MB.', 'error');
           fileInput.value = '';
           return;
         }
@@ -387,7 +387,7 @@
         uploadPrompt.style.display = 'block';
         initPage();
       } catch (err) {
-        window.showToast(err.message || 'উত্তোলনের আবেদন জমা ব্যর্থ হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'উত্তোলনের আবেদন জমা ব্যর্থ হয়েছে।' : 'Failed to submit withdrawal request.'), 'error');
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerText = isBn ? '🚀 নগদ উত্তোলনের আবেদন জমা দিন' : '🚀 Submit Withdrawal Request';
@@ -515,7 +515,7 @@
 
         document.getElementById('receiptModal').classList.add('open');
       } catch (err) {
-        window.showToast('রসিদ প্রদর্শন করা যায়নি।', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'রসিদ প্রদর্শন করা যায়নি।' : 'Could not display withdrawal receipt.', 'error');
       }
     }
 

@@ -252,9 +252,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -389,29 +389,30 @@
         renderEvidence(docs);
         renderHistory(history);
       } catch (err) {
-        window.showToast('Failed to load request details.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'আবেদনের বিস্তারিত লোড করা যায়নি।' : 'Failed to load request details.', 'error');
       }
     }
 
     async function saveCustomerInfoOnly() {
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const updates = collectModifiedCustomerUpdates();
       if (Object.keys(updates).length === 0) {
-        window.showToast('কোনো তথ্য পরিবর্তন করা হয়নি (No fields modified).', 'info');
+        window.showToast(isBn ? 'কোনো তথ্য পরিবর্তন করা হয়নি।' : 'No fields modified.', 'info');
         return;
       }
 
       const btn = document.getElementById('btnSaveCustInfo');
       try {
         btn.disabled = true;
-        btn.innerText = 'Saving...';
+        btn.innerText = isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...';
         const res = await window.api.patch(`/api/admin/requests/${requestId}/customer-info`, updates);
-        window.showToast(res.message || 'গ্রাহক ও নমিনি তথ্য সফলভাবে আপডেট হয়েছে!', 'success');
+        window.showToast(res.message || (isBn ? 'গ্রাহক ও নমিনি তথ্য সফলভাবে আপডেট হয়েছে!' : 'Customer and nominee details updated!'), 'success');
         await loadRequest();
       } catch (err) {
-        window.showToast(err.message || 'তথ্য আপডেট করতে সমস্যা হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'তথ্য আপডেট করতে সমস্যা হয়েছে।' : 'Failed to update customer info.'), 'error');
       } finally {
         btn.disabled = false;
-        btn.innerText = '💾 Save Info Changes';
+        btn.innerText = isBn ? '💾 পরিবর্তন সংরক্ষণ করুন' : '💾 Save Info Changes';
       }
     }
 
@@ -535,44 +536,47 @@
         const res = await window.api.get(`/api/documents/${docId}/access`);
         if (res.url) window.open(res.url, '_blank');
       } catch (err) {
-        window.showToast('Could not open document preview.', 'error');
+        const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+        window.showToast(isBn ? 'ডকুমেন্ট প্রিভিউ খোলা যায়নি।' : 'Could not open document preview.', 'error');
       }
     }
 
     async function generateAISummary() {
       const btn = document.getElementById('aiSummaryBtn');
       const text = document.getElementById('aiBriefingText');
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       try {
         btn.disabled = true;
-        btn.innerText = 'Analyzing...';
+        btn.innerText = isBn ? 'বিশ্লেষণ করা হচ্ছে...' : 'Analyzing...';
         const res = await window.api.get(`/api/ai/requests/${requestId}/summary`);
         text.innerHTML = `
-          <strong>AI Executive Synthesis:</strong><br>
+          <strong>${isBn ? 'AI সারসংক্ষেপ:' : 'AI Executive Synthesis:'}</strong><br>
           ${res.summary.summary.replace(/\n/g, '<br>')}<br><br>
-          <strong>Advisory Recommendation:</strong> ${res.summary.actionRecommendation}
+          <strong>${isBn ? 'পরামর্শকৃত পদক্ষেপ:' : 'Advisory Recommendation:'}</strong> ${res.summary.actionRecommendation}
         `;
       } catch (err) {
-        window.showToast('Failed to generate summary.', 'error');
+        window.showToast(err.message || (isBn ? 'সারসংক্ষেপ তৈরি করা যায়নি।' : 'Failed to generate summary.'), 'error');
       } finally {
         btn.disabled = false;
-        btn.innerText = '✨ Re-generate AI Summary';
+        btn.innerText = isBn ? '✨ পুনরায় AI সারসংক্ষেপ তৈরি করুন' : '✨ Re-generate AI Summary';
       }
     }
 
     async function submitDecision(decision) {
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const remarks = document.getElementById('adminRemarks').value;
       const pendingUpdates = decision === 'APPROVE' ? collectModifiedCustomerUpdates() : {};
 
       if (['REJECT', 'CORRECTION_REQUIRED'].includes(decision) && (!remarks || !remarks.trim())) {
-        window.showToast('Please enter mandatory remarks explaining the rejection or requested correction.', 'error');
+        window.showToast(isBn ? 'অনুগ্রহ করে বাতিল বা সংশোধনের বাধ্যতামূলক কারণ লিখুন।' : 'Please enter mandatory remarks explaining the rejection or requested correction.', 'error');
         document.getElementById('adminRemarks').focus();
         return;
       }
 
       const changedCount = Object.keys(pendingUpdates).length;
       const confirmMsg = changedCount > 0
-        ? `Are you sure you want to APPROVE this request and save ${changedCount} updated customer/nominee field(s)?`
-        : `Are you sure you want to proceed with decision: ${decision}?`;
+        ? (isBn ? `আপনি কি এই আবেদন অনুমোদন করে ${changedCount}টি আপডেটকৃত গ্রাহক/নমিনি তথ্য সংরক্ষণ করতে চান?` : `Are you sure you want to APPROVE this request and save ${changedCount} updated customer/nominee field(s)?`)
+        : (isBn ? `আপনি কি "${decision}" সিদ্ধান্তটি নিশ্চিত করতে চান?` : `Are you sure you want to proceed with decision: ${decision}?`);
 
       if (!confirm(confirmMsg)) {
         return;
@@ -585,17 +589,18 @@
           customerUpdates: changedCount > 0 ? pendingUpdates : undefined
         });
 
-        window.showToast(res.message || 'Decision recorded successfully!', 'success');
+        window.showToast(res.message || (isBn ? 'সিদ্ধান্ত সফলভাবে সংরক্ষিত হয়েছে!' : 'Decision recorded successfully!'), 'success');
         setTimeout(() => {
           window.location.href = '/admin/admin-requests.html';
         }, 800);
       } catch (err) {
-        window.showToast(err.message || 'Failed to submit decision.', 'error');
+        window.showToast(err.message || (isBn ? 'সিদ্ধান্ত জমা দেওয়া যায়নি।' : 'Failed to submit decision.'), 'error');
       }
     }
 
     async function performCardChequeOp(actionType) {
       if (!currentRequestRecord) return;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const cid = currentRequestRecord.customer_id;
       const leaves = parseInt(currentRequestRecord.requested_leaves, 10) || 10;
       const remarks = document.getElementById('adminRemarks').value.trim();
@@ -604,22 +609,22 @@
       let payload = { requestId: parseInt(requestId, 10), remarks };
 
       if (actionType === 'issue-card') {
-        if (!confirm('Issue a brand new Debit Card number and permanently replace the old card?')) return;
+        if (!confirm(isBn ? 'নতুন ডেবিট কার্ড নম্বর ইস্যু করে পুরনো কার্ড স্থায়ীভাবে প্রতিস্থাপন করবেন?' : 'Issue a brand new Debit Card number and permanently replace the old card?')) return;
         url = `/api/admin/customers/${cid}/issue-card`;
       } else if (actionType === 'card-ready-email') {
         url = `/api/admin/customers/${cid}/card-ready-email`;
       } else if (actionType === 'card-deliver') {
-        if (!confirm('Mark Debit Card as Delivered and send confirmation email?')) return;
+        if (!confirm(isBn ? 'ডেবিট কার্ড হস্তান্তরিত (Delivered) হিসেবে চিহ্নিত করে নিশ্চিতকরণ ইমেইল পাঠাবেন?' : 'Mark Debit Card as Delivered and send confirmation email?')) return;
         url = `/api/admin/customers/${cid}/card-deliver`;
       } else if (actionType === 'cheque-ready-email') {
         url = `/api/admin/customers/${cid}/cheque-ready-email`;
         payload.leaves = leaves;
       } else if (actionType === 'cheque-deliver') {
-        if (!confirm(`Mark Cheque Book (${leaves} leaves) as Delivered and send confirmation email?`)) return;
+        if (!confirm(isBn ? `চেক বই (${leaves} পাতা) হস্তান্তরিত (Delivered) হিসেবে চিহ্নিত করে নিশ্চিতকরণ ইমেইল পাঠাবেন?` : `Mark Cheque Book (${leaves} leaves) as Delivered and send confirmation email?`)) return;
         url = `/api/admin/customers/${cid}/cheque-deliver`;
         payload.leaves = leaves;
       } else if (actionType === 'activate-card') {
-        if (!confirm('Verify and re-activate customer Debit Card?')) return;
+        if (!confirm(isBn ? 'গ্রাহকের ডেবিট কার্ড যাচাই করে পুনরায় সক্রিয় (Active) করবেন?' : 'Verify and re-activate customer Debit Card?')) return;
         url = `/api/admin/customers/${cid}/card-status`;
         payload.status = 'Active';
       } else {
@@ -628,10 +633,10 @@
 
       try {
         const res = await window.api.post(url, payload);
-        window.showToast(res.message || 'Operation completed!', 'success');
+        window.showToast(res.message || (isBn ? 'কার্যক্রম সফলভাবে সম্পন্ন হয়েছে!' : 'Operation completed!'), 'success');
         await loadRequest();
       } catch (err) {
-        window.showToast(err.message || 'Operation failed.', 'error');
+        window.showToast(err.message || (isBn ? 'কার্যক্রম সম্পন্ন করা যায়নি।' : 'Operation failed.'), 'error');
       }
     }
 

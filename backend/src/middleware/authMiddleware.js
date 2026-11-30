@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const { t } = require('../utils/i18n');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_banking_portal_2026_dev_mode';
 
@@ -17,7 +18,7 @@ async function authenticateToken(req, res, next) {
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: 'Authentication token missing. Please log in.',
+        message: t(req, 'প্রমাণীকরণ টোকেন পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।', 'Authentication token missing. Please log in.'),
       });
     }
 
@@ -44,7 +45,7 @@ async function authenticateToken(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(401).json({
         success: false,
-        message: 'User account no longer exists.',
+        message: t(req, 'ব্যবহারকারী অ্যাকাউন্টটি আর সক্রিয় নেই।', 'User account no longer exists.'),
       });
     }
 
@@ -53,7 +54,11 @@ async function authenticateToken(req, res, next) {
     if (!user.is_active) {
       return res.status(403).json({
         success: false,
-        message: 'Account has been deactivated. Please contact bank administration.',
+        message: t(
+          req,
+          'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে ব্যাংক কর্তৃপক্ষের সাথে যোগাযোগ করুন।',
+          'Account has been deactivated. Please contact bank administration.'
+        ),
       });
     }
 
@@ -63,12 +68,12 @@ async function authenticateToken(req, res, next) {
     if (err.name === 'TokenExpiredError') {
       return res.status(401).json({
         success: false,
-        message: 'Session has expired. Please log in again.',
+        message: t(req, 'সেশনের মেয়াদোত্তীর্ণ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।', 'Session has expired. Please log in again.'),
       });
     }
     return res.status(403).json({
       success: false,
-      message: 'Invalid or corrupted authentication token.',
+      message: t(req, 'অবৈধ বা ত্রুটিপূর্ণ প্রমাণীকরণ টোকেন।', 'Invalid or corrupted authentication token.'),
     });
   }
 }

@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
+const { t } = require('../utils/i18n');
 
 /**
  * Customer submits a Deposit Request with Slip Upload
@@ -20,7 +21,7 @@ async function submitDeposit(req, res, next) {
     if (!file) {
       return res.status(400).json({
         success: false,
-        message: 'Transaction slip or deposit receipt image is required.'
+        message: t(req, 'ডিপোজিট স্লিপ বা রিসিটের ছবি আপলোড করা আবশ্যক।', 'Transaction slip or deposit receipt image is required.')
       });
     }
 
@@ -28,14 +29,14 @@ async function submitDeposit(req, res, next) {
     if (isNaN(depositAmount) || depositAmount <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Deposit amount must be a valid positive number.'
+        message: t(req, 'ডিপোজিটের পরিমাণ একটি সঠিক ধনাত্মক সংখ্যা হতে হবে।', 'Deposit amount must be a valid positive number.')
       });
     }
 
     if (!sender_name || !sender_mobile) {
       return res.status(400).json({
         success: false,
-        message: 'Sender name and mobile number are required.'
+        message: t(req, 'প্রেরকের নাম এবং মোবাইল নম্বর প্রদান করা আবশ্যক।', 'Sender name and mobile number are required.')
       });
     }
 
@@ -49,7 +50,7 @@ async function submitDeposit(req, res, next) {
     );
 
     if (custRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Customer account not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট পাওয়া যায়নি।', 'Customer account not found.') });
     }
 
     const customer = custRes.rows[0];
@@ -57,7 +58,11 @@ async function submitDeposit(req, res, next) {
     if (customer.account_operational_status === 'Closed') {
       return res.status(403).json({
         success: false,
-        message: 'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। কোনো নতুন ডিপোজিট গ্রহণ করা সম্ভব নয়।'
+        message: t(
+          req,
+          'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। কোনো নতুন ডিপোজিট গ্রহণ করা সম্ভব নয়।',
+          'This bank account is permanently Closed. New deposits cannot be accepted.'
+        )
       });
     }
 
@@ -70,7 +75,11 @@ async function submitDeposit(req, res, next) {
       if (dupCheck.rows.length > 0) {
         return res.status(409).json({
           success: false,
-          message: `A deposit with Transaction ID '${transaction_id}' already exists and is ${dupCheck.rows[0].status.toLowerCase()}.`
+          message: t(
+            req,
+            `এই ট্রানজ্যাকশন আইডি '${transaction_id}' দিয়ে ইতিমধ্যে একটি ডিপোজিট (${dupCheck.rows[0].status}) রয়েছে।`,
+            `A deposit with Transaction ID '${transaction_id}' already exists and is ${dupCheck.rows[0].status.toLowerCase()}.`
+          )
         });
       }
     }
@@ -143,7 +152,11 @@ async function submitDeposit(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: 'Deposit request submitted successfully! Your balance will be updated once bank officers verify the transaction slip.',
+      message: t(
+        req,
+        'ডিপোজিট আবেদন সফলভাবে জমা হয়েছে! ব্যাংক কর্মকর্তা স্লিপ যাচাই করার পর ব্যালেন্স যুক্ত হবে।',
+        'Deposit request submitted successfully! Your balance will be updated once bank officers verify the transaction slip.'
+      ),
       deposit
     });
   } catch (err) {
@@ -354,7 +367,11 @@ async function verifyDeposit(req, res, next) {
 
       res.json({
         success: true,
-        message: `Deposit of BDT ${depositAmount.toLocaleString()} accepted and balance credited successfully.`,
+        message: t(
+          req,
+          `৳${depositAmount.toLocaleString()} ডিপোজিট সফলভাবে অনুমোদিত ও ব্যালেন্সে যুক্ত হয়েছে।`,
+          `Deposit of BDT ${depositAmount.toLocaleString()} accepted and balance credited successfully.`
+        ),
         new_balance: newBalance
       });
     } else {
@@ -411,7 +428,7 @@ async function verifyDeposit(req, res, next) {
 
       res.json({
         success: true,
-        message: 'Deposit request rejected successfully.',
+        message: t(req, 'ডিপোজিট আবেদন সফলভাবে প্রত্যাখ্যান করা হয়েছে।', 'Deposit request rejected successfully.'),
         status: 'Rejected'
       });
     }

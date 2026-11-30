@@ -311,9 +311,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('account-closure');
@@ -454,19 +454,22 @@
         };
 
         await window.api.patch(`/api/account-closure/admin/${selectedRequest.id}/checklist`, payload);
-        window.showToast('✅ চেকলিস্ট সফলভাবে সংরক্ষিত হয়েছে।', 'success');
+        const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+        window.showToast(isBn ? '✅ চেকলিস্ট সফলভাবে সংরক্ষিত হয়েছে।' : '✅ Checklist saved successfully.', 'success');
       } catch (err) {
-        window.showToast(err.message || 'চেকলিস্ট সংরক্ষণ ব্যর্থ হয়েছে।', 'error');
+        const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
+        window.showToast(err.message || (isBn ? 'চেকলিস্ট সংরক্ষণ ব্যর্থ হয়েছে।' : 'Failed to save checklist.'), 'error');
       }
     }
 
     async function makeClosureDecision(action) {
       if (!selectedRequest) return;
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const remarks = document.getElementById('modalRemarks').value.trim();
       const customFee = document.getElementById('customFeeInput').value;
 
       if ((action === 'REJECT' || action === 'REQUEST_DOCS') && !remarks) {
-        window.showToast('বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার ক্ষেত্রে কারণ উল্লেখ বাধ্যতামূলক।', 'error');
+        window.showToast(isBn ? 'বাতিল বা অতিরিক্ত ডকুমেন্ট চাওয়ার ক্ষেত্রে কারণ উল্লেখ বাধ্যতামূলক।' : 'Reason is required when rejecting or requesting additional documents.', 'error');
         return;
       }
 
@@ -477,11 +480,17 @@
         const liabChecked = document.getElementById('chkLiabilities').checked;
 
         if (!idChecked || !sigChecked || !balChecked || !liabChecked) {
-          window.showToast('অ্যাকাউন্ট স্থায়ীভাবে ক্লোজ করতে হলে পরিচয়, স্বাক্ষর, ব্যালেন্স ও দায়-দেনার চেকলিস্ট সম্পন্ন করতে হবে।', 'error');
+          window.showToast(
+            isBn ? 'অ্যাকাউন্ট স্থায়ীভাবে ক্লোজ করতে হলে পরিচয়, স্বাক্ষর, ব্যালেন্স ও দায়-দেনার চেকলিস্ট সম্পন্ন করতে হবে।' : 'Verify identity, signature, balance, and liabilities checklist before closing permanently.',
+            'error'
+          );
           return;
         }
 
-        if (!confirm(`আপনি কি নিশ্চিতভাবে এই অ্যাকাউন্টটি (${selectedRequest.account_number}) স্থায়ীভাবে বন্ধ (Closed) করতে চান? ক্লোজ করার পর ব্যালেন্স শূন্য হবে এবং সকল লেনদেন স্থায়ীভাবে বন্ধ হয়ে যাবে।`)) {
+        const confirmMsg = isBn
+          ? `আপনি কি নিশ্চিতভাবে এই অ্যাকাউন্টটি (${selectedRequest.account_number}) স্থায়ীভাবে বন্ধ (Closed) করতে চান? ক্লোজ করার পর ব্যালেন্স শূন্য হবে এবং সকল লেনদেন স্থায়ীভাবে বন্ধ হয়ে যাবে।`
+          : `Are you sure you want to permanently close account ${selectedRequest.account_number}? Balance will be settled to zero and all transactions will be stopped.`;
+        if (!confirm(confirmMsg)) {
           return;
         }
       }
@@ -496,16 +505,17 @@
           custom_fee: customFee ? parseFloat(customFee) : undefined
         });
 
-        window.showToast(`✅ সিদ্ধান্ত কার্যকর হয়েছে: ${res.new_status}`, 'success');
+        window.showToast(res.message || (isBn ? `✅ সিদ্ধান্ত কার্যকর হয়েছে: ${res.new_status}` : `✅ Decision applied: ${res.new_status}`), 'success');
         closeReviewModal();
         window.loadClosureQueue = loadClosureQueue;
-    loadClosureQueue();
+        loadClosureQueue();
       } catch (err) {
-        window.showToast(err.message || 'সিদ্ধান্ত সংরক্ষণ ব্যর্থ হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'সিদ্ধান্ত সংরক্ষণ ব্যর্থ হয়েছে।' : 'Failed to submit decision.'), 'error');
       }
     }
 
     async function openFeeManagementModal() {
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       try {
         const res = await window.api.get('/api/account-closure/fee-schedules');
         const list = res.schedules || [];
@@ -518,7 +528,7 @@
             <td>${parseFloat(s.vat_percentage).toFixed(2)}%</td>
             <td>
               <button onclick="editFee('${s.account_type}', ${s.fee_amount}, ${s.vat_percentage})" class="table-action-btn secondary" style="font-size:0.75rem; padding:4px 8px;">
-                সম্পাদনা
+                ${isBn ? 'সম্পাদনা' : 'Edit'}
               </button>
             </td>
           </tr>
@@ -526,7 +536,7 @@
 
         document.getElementById('feeModal').classList.add('open');
       } catch (err) {
-        window.showToast('ফি তালিকা লোড ব্যর্থ হয়েছে।', 'error');
+        window.showToast(isBn ? 'ফি তালিকা লোড ব্যর্থ হয়েছে।' : 'Failed to load fee schedules.', 'error');
       }
     }
 
@@ -541,12 +551,13 @@
     }
 
     async function saveFeeSchedule() {
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       const account_type = document.getElementById('newAccType').value.trim();
       const fee_amount = parseFloat(document.getElementById('newFeeAmount').value);
       const vat_percentage = parseFloat(document.getElementById('newVatPercent').value || 15);
 
       if (!account_type || isNaN(fee_amount)) {
-        window.showToast('Account Type এবং Fee Amount প্রদান করুন।', 'error');
+        window.showToast(isBn ? 'Account Type এবং Fee Amount প্রদান করুন।' : 'Please enter Account Type and Fee Amount.', 'error');
         return;
       }
 
@@ -557,10 +568,10 @@
           vat_percentage
         });
 
-        window.showToast('✅ Schedule of Charges ফি সফলভাবে সংরক্ষিত হয়েছে।', 'success');
+        window.showToast(isBn ? '✅ Schedule of Charges ফি সফলভাবে সংরক্ষিত হয়েছে।' : '✅ Schedule of Charges saved successfully.', 'success');
         openFeeManagementModal();
       } catch (err) {
-        window.showToast(err.message || 'ফি সংরক্ষণ ব্যর্থ হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'ফি সংরক্ষণ ব্যর্থ হয়েছে।' : 'Failed to save fee.'), 'error');
       }
     }
 

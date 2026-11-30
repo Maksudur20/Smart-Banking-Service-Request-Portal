@@ -135,9 +135,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('deposits');
@@ -260,10 +260,10 @@
 
     async function verifyDeposit(action) {
       if (!selectedDeposit) return;
-      const remarks = document.getElementById('depositRemarks').value.trim();
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false; const remarks = document.getElementById('depositRemarks').value.trim();
 
       if (action === 'REJECT' && !remarks) {
-        window.showToast('বাতিল করার জন্য কারণ উল্লেখ করুন।', 'error');
+        window.showToast(isBn ? 'বাতিল করার জন্য কারণ উল্লেখ করুন।' : 'Please enter a reason for rejection.', 'error');
         return;
       }
 
@@ -273,12 +273,12 @@
           remarks
         });
 
-        window.showToast(res.message || 'ভেরিফিকেশন সম্পন্ন হয়েছে।', 'success');
+        window.showToast(res.message || (isBn ? 'ভেরিফিকেশন সম্পন্ন হয়েছে।' : 'Verification completed.'), 'success');
         closeDepositModal();
         window.loadDeposits = loadDeposits;
     loadDeposits();
       } catch (err) {
-        window.showToast(err.message || 'ভেরিফিকেশন সম্পন্ন করা যায়নি।', 'error');
+        window.showToast(err.message || (isBn ? 'ভেরিফিকেশন সম্পন্ন করা যায়নি।' : 'Could not complete verification.'), 'error');
       }
     }
 

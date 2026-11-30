@@ -2,6 +2,7 @@ const db = require('../config/database');
 const aiValidationService = require('../services/aiValidationService');
 const { isOpenRouterConfigured, OPENROUTER_API_KEY, OPENROUTER_API_URL, DEFAULT_MODEL } = require('../config/aiClient');
 const { processAIValidation } = require('./documentController');
+const { t } = require('../utils/i18n');
 
 /**
  * Trigger or re-run AI validation for a specific document
@@ -24,14 +25,14 @@ async function triggerAIValidation(req, res, next) {
     const docRes = await db.query(docQuery, [documentId]);
 
     if (docRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Document not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'ডকুমেন্ট পাওয়া যায়নি।', 'Document not found.') });
     }
 
     const doc = docRes.rows[0];
 
     // Authorization
     if (req.user.role === 'CUSTOMER' && doc.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
+      return res.status(403).json({ success: false, message: t(req, 'অ্যাক্সেস অস্বীকৃত।', 'Access denied.') });
     }
 
     // Set status to Processing
@@ -53,7 +54,7 @@ async function triggerAIValidation(req, res, next) {
 
     res.json({
       success: true,
-      message: 'AI validation completed successfully.',
+      message: t(req, 'AI যাচাইকরণ সফলভাবে সম্পন্ন হয়েছে।', 'AI validation completed successfully.'),
       validation: valRes.rows[0],
     });
   } catch (err) {
@@ -83,13 +84,13 @@ async function getDocumentAIResults(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'No AI validation records found for this document.',
+        message: t(req, 'এই ডকুমেন্টের কোনো AI যাচাইকরণ রেকর্ড পাওয়া যায়নি।', 'No AI validation records found for this document.'),
       });
     }
 
     const firstRow = result.rows[0];
     if (req.user.role === 'CUSTOMER' && firstRow.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
+      return res.status(403).json({ success: false, message: t(req, 'অ্যাক্সেস অস্বীকৃত।', 'Access denied.') });
     }
 
     res.json({
@@ -119,7 +120,7 @@ async function getRequestAISummary(req, res, next) {
     );
 
     if (reqRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Service request not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'সার্ভিস রিকোয়েস্টটি পাওয়া যায়নি।', 'Service request not found.') });
     }
 
     const requestDetails = reqRes.rows[0];
@@ -153,7 +154,7 @@ async function chatWithAIAssistant(req, res, next) {
     const user = req.user;
 
     if (!message || !message.trim()) {
-      return res.status(400).json({ success: false, message: 'Message is required.' });
+      return res.status(400).json({ success: false, message: t(req, 'বার্তা লেখা আবশ্যক।', 'Message is required.') });
     }
 
     const hasBanglaChars = /[\u0980-\u09FF]/.test(message);

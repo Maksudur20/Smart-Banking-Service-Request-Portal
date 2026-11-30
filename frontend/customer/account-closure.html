@@ -335,9 +335,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('account-closure');
@@ -489,8 +489,12 @@
       const fileCard = document.getElementById('fileCard').files[0];
       const fileAdditional = document.getElementById('fileAdditional').files[0];
 
+      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
       if (!fileNid || !fileApp || !fileSign || !fileCheques) {
-        window.showToast('অনুগ্রহ করে এনআইডি, আবেদনপত্র, স্বাক্ষর ও অব্যবহৃত চেকের ফাইল আপলোড করুন।', 'error');
+        window.showToast(
+          isBn ? 'অনুগ্রহ করে এনআইডি, আবেদনপত্র, স্বাক্ষর ও অব্যবহৃত চেকের ফাইল আপলোড করুন।' : 'Please upload NID, Application Form, Signature, and Unused Cheques files.',
+          'error'
+        );
         return;
       }
 
@@ -507,28 +511,16 @@
       if (fileCard) formData.append('doc_debit_card', fileCard);
       if (fileAdditional) formData.append('doc_additional', fileAdditional);
 
-      const isBn = window.UI ? window.UI.getLanguage() === 'bn' : false;
-
       try {
         btn.disabled = true;
         btn.innerText = isBn ? 'আবেদন আপলোড ও যাচাই হচ্ছে...' : 'Uploading and verifying request...';
 
-        const token = window.Auth.getToken();
-        const res = await fetch('/api/account-closure', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          body: formData
-        });
+        const data = await window.api.post('/api/account-closure', formData);
 
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || (isBn ? 'ক্লোজার আবেদন সাবমিট ব্যর্থ হয়েছে।' : 'Failed to submit closure request.'));
-
-        window.showToast(isBn ? '✅ অ্যাকাউন্ট ক্লোজার আবেদন সফলভাবে জমা হয়েছে!' : '✅ Account closure request submitted successfully!', 'success');
+        window.showToast(data.message || (isBn ? '✅ অ্যাকাউন্ট ক্লোজার আবেদন সফলভাবে জমা হয়েছে!' : '✅ Account closure request submitted successfully!'), 'success');
         setTimeout(() => window.location.reload(), 1000);
       } catch (err) {
-        window.showToast(err.message, 'error');
+        window.showToast(err.message || (isBn ? 'ক্লোজার আবেদন সাবমিট ব্যর্থ হয়েছে।' : 'Failed to submit closure request.'), 'error');
         btn.disabled = false;
         btn.innerHTML = btn.getAttribute(`data-${isBn ? 'bn' : 'en'}`) || (isBn ? '📤 অ্যাকাউন্ট ক্লোজার আবেদন জমা দিন' : '📤 Submit Closure Request');
       }
@@ -565,7 +557,7 @@
           window.location.href = '/customer/dashboard.html';
         }, 1200);
       } catch (err) {
-        window.showToast(err.message || 'অ্যাকাউন্ট পুনরায় খুলতে সমস্যা হয়েছে।', 'error');
+        window.showToast(err.message || (isBn ? 'অ্যাকাউন্ট পুনরায় খুলতে সমস্যা হয়েছে।' : 'Failed to reopen account.'), 'error');
         if (btn) {
           btn.disabled = false;
           btn.innerText = isBn ? '🔄 নতুন অ্যাকাউন্ট চালু করুন' : '🔄 Open New Account';

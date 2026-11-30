@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const emailService = require('../services/emailService');
 const { resolveInterbankChannel, generateTxRef } = require('./partnerBankController');
+const { t } = require('../utils/i18n');
 
 /**
  * Execute an Outgoing Fund Transfer to another account
@@ -16,14 +17,14 @@ async function executeTransfer(req, res, next) {
     if (isNaN(transferAmount) || transferAmount <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Transfer amount must be a valid positive number.'
+        message: t(req, 'ট্রান্সফারের পরিমাণ একটি সঠিক ধনাত্মক সংখ্যা হতে হবে।', 'Transfer amount must be a valid positive number.')
       });
     }
 
     if (!cleanReceiverAcc) {
       return res.status(400).json({
         success: false,
-        message: 'Recipient account number is required.'
+        message: t(req, 'প্রাপকের অ্যাকাউন্ট নম্বর আবশ্যক।', 'Recipient account number is required.')
       });
     }
 
@@ -40,7 +41,7 @@ async function executeTransfer(req, res, next) {
 
     if (senderRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Sender account not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'প্রেরক অ্যাকাউন্ট পাওয়া যায়নি।', 'Sender account not found.') });
     }
 
     const sender = senderRes.rows[0];
@@ -52,7 +53,11 @@ async function executeTransfer(req, res, next) {
         success: false,
         code: 'KYC_RESTRICTED',
         kyc_status: sender.kyc_status,
-        message: `Outgoing Fund Transfer Blocked: Your KYC verification status is '${sender.kyc_status}'. Transfers to other accounts are strictly restricted until bank officers review and approve your KYC documents.`
+        message: t(
+          req,
+          `আউটগোয়িং ফান্ড ট্রান্সফার বন্ধ: আপনার KYC স্ট্যাটাস '${sender.kyc_status}'। ব্যাংক কর্মকর্তা KYC অনুমোদন না করা পর্যন্ত ট্রান্সফার করা যাবে না।`,
+          `Outgoing Fund Transfer Blocked: Your KYC verification status is '${sender.kyc_status}'. Transfers to other accounts are strictly restricted until bank officers review and approve your KYC documents.`
+        )
       });
     }
 
@@ -62,7 +67,11 @@ async function executeTransfer(req, res, next) {
       return res.status(403).json({
         success: false,
         code: 'ACCOUNT_CLOSED',
-        message: 'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। কোনো লেনদেন বা ফান্ড ট্রান্সফার সম্ভব নয়।'
+        message: t(
+          req,
+          'এই ব্যাংক অ্যাকাউন্টটি স্থায়ীভাবে বন্ধ (Closed) করা হয়েছে। কোনো লেনদেন বা ফান্ড ট্রান্সফার সম্ভব নয়।',
+          'This bank account is permanently Closed. Transfers are not permitted.'
+        )
       });
     }
 
@@ -71,7 +80,11 @@ async function executeTransfer(req, res, next) {
       return res.status(403).json({
         success: false,
         code: 'ACCOUNT_RESTRICTED',
-        message: `Account operational status is '${sender.account_operational_status}'. Outgoing transactions are not permitted.`
+        message: t(
+          req,
+          `অ্যাকাউন্টের বর্তমান অবস্থা '${sender.account_operational_status}'। আউটগোয়িং লেনদেন অনুমোদিত নয়।`,
+          `Account operational status is '${sender.account_operational_status}'. Outgoing transactions are not permitted.`
+        )
       });
     }
 
@@ -80,7 +93,7 @@ async function executeTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'Cannot transfer funds to your own account number.'
+        message: t(req, 'নিজের অ্যাকাউন্ট নম্বরে ফান্ড ট্রান্সফার করা যাবে না।', 'Cannot transfer funds to your own account number.')
       });
     }
 
@@ -90,7 +103,11 @@ async function executeTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: `Insufficient funds. Your available balance is BDT ${currentBalance.toLocaleString()}, which is less than BDT ${transferAmount.toLocaleString()}.`
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স। আপনার বর্তমান ব্যালেন্স ৳${currentBalance.toLocaleString()}, যা ৳${transferAmount.toLocaleString()} এর চেয়ে কম।`,
+          `Insufficient funds. Your available balance is BDT ${currentBalance.toLocaleString()}, which is less than BDT ${transferAmount.toLocaleString()}.`
+        )
       });
     }
 
@@ -107,7 +124,11 @@ async function executeTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(404).json({
         success: false,
-        message: `Recipient account number '${cleanReceiverAcc}' does not exist in Smart Banking PLC.`
+        message: t(
+          req,
+          `Smart Banking PLC-তে প্রাপক অ্যাকাউন্ট নম্বর '${cleanReceiverAcc}' খুঁজে পাওয়া যায়নি।`,
+          `Recipient account number '${cleanReceiverAcc}' does not exist in Smart Banking PLC.`
+        )
       });
     }
 
@@ -117,7 +138,11 @@ async function executeTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: `প্রাপক অ্যাকাউন্ট নম্বর '${cleanReceiverAcc}' স্থায়ীভাবে বন্ধ (Closed) রয়েছে। এই অ্যাকাউন্টে কোনো ফান্ড পাঠানো যাবে না।`
+        message: t(
+          req,
+          `প্রাপক অ্যাকাউন্ট নম্বর '${cleanReceiverAcc}' স্থায়ীভাবে বন্ধ (Closed) রয়েছে। এই অ্যাকাউন্টে কোনো ফান্ড পাঠানো যাবে না।`,
+          `Recipient account '${cleanReceiverAcc}' is permanently Closed and cannot receive funds.`
+        )
       });
     }
 
@@ -224,7 +249,11 @@ async function executeTransfer(req, res, next) {
 
     res.json({
       success: true,
-      message: `Successfully transferred BDT ${transferAmount.toLocaleString()} to ${receiver.full_name}.`,
+      message: t(
+        req,
+        `${receiver.full_name}-কে ৳${transferAmount.toLocaleString()} সফলভাবে ট্রান্সফার হয়েছে।`,
+        `Successfully transferred BDT ${transferAmount.toLocaleString()} to ${receiver.full_name}.`
+      ),
       transaction_number: senderTxnNumber,
       amount: transferAmount,
       remaining_balance: senderNewBalance,
@@ -368,7 +397,7 @@ async function executeInterbankTransfer(req, res, next) {
     if (!bankCode || bankCode === 'SMARTBANK' || !targetAcc) {
       return res.status(400).json({
         success: false,
-        message: 'Target partner bank and destination account number are required.',
+        message: t(req, 'গন্তব্য পার্টনার ব্যাংক এবং অ্যাকাউন্ট নম্বর আবশ্যক।', 'Target partner bank and destination account number are required.'),
       });
     }
 
@@ -376,14 +405,14 @@ async function executeInterbankTransfer(req, res, next) {
     if (!channelInfo) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid inter-bank channel. Choose NPSB, BEFTN, or RTGS.',
+        message: t(req, 'অবৈধ ইন্টার-ব্যাংক চ্যানেল। NPSB, BEFTN অথবা RTGS নির্বাচন করুন।', 'Invalid inter-bank channel. Choose NPSB, BEFTN, or RTGS.'),
       });
     }
 
     if (!Number.isFinite(transferAmount) || transferAmount <= 0 || transferAmount > 10000000) {
       return res.status(400).json({
         success: false,
-        message: 'Transfer amount must be between BDT 1 and BDT 10,000,000.',
+        message: t(req, 'ট্রান্সফারের পরিমাণ ১ থেকে ১,০০,০০,০০০ টাকার মধ্যে হতে হবে।', 'Transfer amount must be between BDT 1 and BDT 10,000,000.'),
       });
     }
 
@@ -403,7 +432,7 @@ async function executeInterbankTransfer(req, res, next) {
 
     if (senderRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Sender Smart Banking profile not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'প্রেরকের Smart Banking প্রোফাইল পাওয়া যায়নি।', 'Sender Smart Banking profile not found.') });
     }
 
     const sender = senderRes.rows[0];
@@ -414,7 +443,11 @@ async function executeInterbankTransfer(req, res, next) {
         success: false,
         code: 'KYC_RESTRICTED',
         kyc_status: sender.kyc_status,
-        message: `Outgoing Inter-Bank Transfer Blocked: Your KYC verification status is '${sender.kyc_status}'. Transfers are permitted only after KYC approval.`,
+        message: t(
+          req,
+          `আন্তঃব্যাংক ট্রান্সফার বন্ধ: আপনার KYC স্ট্যাটাস '${sender.kyc_status}'। KYC অনুমোদিত হলেই ট্রান্সফার করতে পারবেন।`,
+          `Outgoing Inter-Bank Transfer Blocked: Your KYC verification status is '${sender.kyc_status}'. Transfers are permitted only after KYC approval.`
+        ),
       });
     }
 
@@ -423,7 +456,11 @@ async function executeInterbankTransfer(req, res, next) {
       return res.status(403).json({
         success: false,
         code: 'ACCOUNT_RESTRICTED',
-        message: `Account operational status is '${sender.account_operational_status}'. Outgoing transactions are not permitted.`,
+        message: t(
+          req,
+          `অ্যাকাউন্টের অবস্থা '${sender.account_operational_status}'। আউটগোয়িং লেনদেন অনুমোদিত নয়।`,
+          `Account operational status is '${sender.account_operational_status}'. Outgoing transactions are not permitted.`
+        ),
       });
     }
 
@@ -432,7 +469,11 @@ async function executeInterbankTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: `Insufficient funds. Total needed is BDT ${totalDebit.toFixed(2)} (Amount BDT ${transferAmount.toFixed(2)} + ${channelInfo.channel} Fee BDT ${fee.toFixed(2)}), but available balance is BDT ${senderBalance.toFixed(2)}.`,
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স। মোট প্রয়োজন ৳${totalDebit.toFixed(2)} (পরিমাণ ৳${transferAmount.toFixed(2)} + ${channelInfo.channel} ফি ৳${fee.toFixed(2)}), বর্তমান ব্যালেন্স ৳${senderBalance.toFixed(2)}।`,
+          `Insufficient funds. Total needed is BDT ${totalDebit.toFixed(2)} (Amount BDT ${transferAmount.toFixed(2)} + ${channelInfo.channel} Fee BDT ${fee.toFixed(2)}), but available balance is BDT ${senderBalance.toFixed(2)}.`
+        ),
       });
     }
 
@@ -442,7 +483,7 @@ async function executeInterbankTransfer(req, res, next) {
     );
     if (bankRes.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: `Partner bank '${bankCode}' not found.` });
+      return res.status(404).json({ success: false, message: t(req, `পার্টনার ব্যাংক '${bankCode}' পাওয়া যায়নি।`, `Partner bank '${bankCode}' not found.`) });
     }
     const bank = bankRes.rows[0];
 
@@ -463,7 +504,7 @@ async function executeInterbankTransfer(req, res, next) {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: `Beneficiary account at ${bank.bank_name} is '${extAcc.status}'.`,
+          message: t(req, `${bank.bank_name}-এর প্রাপক অ্যাকাউন্টটির অবস্থা '${extAcc.status}'।`, `Beneficiary account at ${bank.bank_name} is '${extAcc.status}'.`),
         });
       }
       resolvedRecipientName = extAcc.account_holder_name;
@@ -478,7 +519,11 @@ async function executeInterbankTransfer(req, res, next) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         success: false,
-        message: 'Recipient name (min 2 chars) is required for unregistered partner account numbers.',
+        message: t(
+          req,
+          'অনিবন্ধিত পার্টনার অ্যাকাউন্ট নম্বরের জন্য প্রাপকের নাম (কমপক্ষে ২ অক্ষর) আবশ্যক।',
+          'Recipient name (min 2 chars) is required for unregistered partner account numbers.'
+        ),
       });
     }
 
@@ -586,7 +631,11 @@ async function executeInterbankTransfer(req, res, next) {
 
     res.json({
       success: true,
-      message: `Successfully sent BDT ${transferAmount.toLocaleString()} to ${resolvedRecipientName} (${bank.bank_name}) via ${channelInfo.channel}.`,
+      message: t(
+        req,
+        `${bank.bank_name}-এর ${resolvedRecipientName} বরাবর ${channelInfo.channel} এর মাধ্যমে ৳${transferAmount.toLocaleString()} সফলভাবে পাঠানো হয়েছে।`,
+        `Successfully sent BDT ${transferAmount.toLocaleString()} to ${resolvedRecipientName} (${bank.bank_name}) via ${channelInfo.channel}.`
+      ),
       transaction_number: txRef,
       channel: channelInfo.channel,
       amount: transferAmount,

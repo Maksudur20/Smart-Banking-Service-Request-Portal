@@ -2,6 +2,7 @@ const db = require('../config/database');
 const cloudinaryService = require('../services/cloudinaryService');
 const aiValidationService = require('../services/aiValidationService');
 const notificationService = require('../services/notificationService');
+const { t } = require('../utils/i18n');
 
 /**
  * Upload a document for a service request
@@ -14,11 +15,11 @@ async function uploadDocument(req, res, next) {
     const file = req.file;
 
     if (!file) {
-      return res.status(400).json({ success: false, message: 'Please attach a document file to upload.' });
+      return res.status(400).json({ success: false, message: t(req, 'আপলোডের জন্য অনুগ্রহ করে একটি ডকুমেন্ট ফাইল নির্বাচন করুন।', 'Please attach a document file to upload.') });
     }
 
     if (!document_type_id) {
-      return res.status(400).json({ success: false, message: 'Document type ID is required.' });
+      return res.status(400).json({ success: false, message: t(req, 'ডকুমেন্টের ধরন নির্বাচন করা আবশ্যক।', 'Document type ID is required.') });
     }
 
     // 1. Verify request existence and customer ownership
@@ -33,28 +34,28 @@ async function uploadDocument(req, res, next) {
     );
 
     if (reqRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Service request not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'সার্ভিস রিকোয়েস্টটি পাওয়া যায়নি।', 'Service request not found.') });
     }
 
     const requestData = reqRes.rows[0];
 
     // Customer can only upload to their own request
     if (req.user.role === 'CUSTOMER' && requestData.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Access denied to this request.' });
+      return res.status(403).json({ success: false, message: t(req, 'এই আবেদনে আপনার অ্যাক্সেস অনুমোদিত নয়।', 'Access denied to this request.') });
     }
 
     // Cannot upload to final state
     if (['Approved', 'Completed', 'Cancelled'].includes(requestData.status)) {
       return res.status(400).json({
         success: false,
-        message: `Cannot upload documents to a request in '${requestData.status}' status.`,
+        message: t(req, `'${requestData.status}' অবস্থায় থাকা আবেদনে ডকুমেন্ট আপলোড করা যাবে না।`, `Cannot upload documents to a request in '${requestData.status}' status.`),
       });
     }
 
     // 2. Verify document type exists
     const docTypeRes = await client.query('SELECT * FROM document_types WHERE id = $1', [document_type_id]);
     if (docTypeRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Invalid document type.' });
+      return res.status(404).json({ success: false, message: t(req, 'অবৈধ ডকুমেন্টের ধরন।', 'Invalid document type.') });
     }
     const docType = docTypeRes.rows[0];
 
@@ -118,7 +119,7 @@ async function uploadDocument(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: `${docType.name} uploaded successfully and queued for AI validation.`,
+      message: t(req, `${docType.name} সফলভাবে আপলোড হয়েছে এবং AI যাচাইকরণের জন্য পাঠানো হয়েছে।`, `${docType.name} uploaded successfully and queued for AI validation.`),
       document: {
         id: newDoc.id,
         document_type_id: newDoc.document_type_id,
@@ -148,7 +149,7 @@ async function replaceDocument(req, res, next) {
     const file = req.file;
 
     if (!file) {
-      return res.status(400).json({ success: false, message: 'Please attach replacement file.' });
+      return res.status(400).json({ success: false, message: t(req, 'অনুগ্রহ করে প্রতিস্থাপনের জন্য ফাইল সংযুক্ত করুন।', 'Please attach replacement file.') });
     }
 
     const docRes = await client.query(
@@ -161,14 +162,14 @@ async function replaceDocument(req, res, next) {
     );
 
     if (docRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Document not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'ডকুমেন্ট পাওয়া যায়নি।', 'Document not found.') });
     }
 
     const oldDoc = docRes.rows[0];
 
     // Customer ownership verification
     if (req.user.role === 'CUSTOMER' && oldDoc.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
+      return res.status(403).json({ success: false, message: t(req, 'অ্যাক্সেস অস্বীকৃত।', 'Access denied.') });
     }
 
     // Upload replacement to Cloudinary
@@ -231,7 +232,7 @@ async function replaceDocument(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: 'Replacement document uploaded successfully.',
+      message: t(req, 'নতুন ডকুমেন্ট সফলভাবে আপলোড হয়েছে।', 'Replacement document uploaded successfully.'),
       document: replacementDoc,
     });
   } catch (err) {
@@ -258,14 +259,14 @@ async function getSecureDocumentAccess(req, res, next) {
     const result = await db.query(query, [documentId]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Document not found.' });
+      return res.status(404).json({ success: false, message: t(req, 'ডকুমেন্ট পাওয়া যায়নি।', 'Document not found.') });
     }
 
     const doc = result.rows[0];
 
     // Security check: Only document owner or Admin can access
     if (req.user.role === 'CUSTOMER' && doc.customer_id !== req.user.customer_id) {
-      return res.status(403).json({ success: false, message: 'Access denied to this document.' });
+      return res.status(403).json({ success: false, message: t(req, 'এই ডকুমেন্টে অ্যাক্সেস অনুমোদিত নয়।', 'Access denied to this document.') });
     }
 
     // Generate secure URL

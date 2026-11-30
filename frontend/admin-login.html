@@ -85,9 +85,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.0"></script>
-  <script src="/assets/js/auth.js?v=4.0"></script>
-  <script src="/assets/js/common.js?v=4.0"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.redirectIfAuthenticated();
     if (window.UI) {
@@ -129,7 +129,7 @@
             console.log('%c[Smart Banking Security OTP]: ' + res.dev_otp, 'color:#059669; font-size:16px; font-weight:bold;');
           }
 
-          window.showToast(res.message || 'আপনার ইমেইলে ওটিপি কোড পাঠানো হয়েছে।', 'info');
+          window.showToast(res.message || (isBn ? 'আপনার ইমেইলে ওটিপি কোড পাঠানো হয়েছে।' : 'OTP verification code sent to your email.'), 'info');
           return;
         }
 
@@ -177,7 +177,7 @@
         window.api.setToken(res.token);
         window.api.setUser(res.user);
 
-        window.showToast(res.message || '✅ অফিসার ২-স্টেপ প্রমাণীকরণ সফল হয়েছে!', 'success');
+        window.showToast(res.message || (isBn ? '✅ অফিসার ২-স্টেপ প্রমাণীকরণ সফল হয়েছে!' : '✅ Officer 2-step verification successful!'), 'success');
 
         setTimeout(() => {
           window.location.href = '/admin/admin-dashboard.html';

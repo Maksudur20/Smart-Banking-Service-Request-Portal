@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { t } = require('../utils/i18n');
 
 /**
  * Get all available banking services
@@ -37,7 +38,7 @@ async function getServiceRequirements(req, res, next) {
     if (serviceRes.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Banking service not found.',
+        message: t(req, 'ব্যাংকিং সেবাটি পাওয়া যায়নি।', 'Banking service not found.'),
       });
     }
 

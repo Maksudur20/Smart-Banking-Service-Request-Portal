@@ -102,9 +102,9 @@
     </div>
   </div>
 
-  <script src="/assets/js/api.js?v=4.2"></script>
-  <script src="/assets/js/auth.js?v=4.2"></script>
-  <script src="/assets/js/common.js?v=4.2"></script>
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=4.4"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('complaints');
@@ -139,7 +139,7 @@
           </tr>
         `).join('');
       } catch (err) {
-        window.showToast('Failed to load complaints.', 'error');
+        window.showToast((window.UI && window.UI.getLanguage() === 'bn') ? 'অভিযোগ তালিকা লোড করা যায়নি।' : 'Failed to load complaints.', 'error');
       }
     }
 
@@ -155,18 +155,18 @@
 
       try {
         btn.disabled = true;
-        btn.innerText = 'Registering ticket...';
+        btn.innerText = (window.UI && window.UI.getLanguage() === 'bn') ? 'টিকিট নিবন্ধন করা হচ্ছে...' : 'Registering ticket...';
 
         const res = await window.api.post('/api/complaints', payload);
-        window.showToast(res.message || 'Complaint submitted successfully!', 'success');
+        window.showToast(res.message || ((window.UI && window.UI.getLanguage() === 'bn') ? 'অভিযোগ সফলভাবে জমা দেওয়া হয়েছে!' : 'Complaint submitted successfully!'), 'success');
 
         document.getElementById('complaintForm').reset();
         loadComplaints();
       } catch (err) {
-        window.showToast(err.message || 'Failed to submit complaint.', 'error');
+        window.showToast(err.message || ((window.UI && window.UI.getLanguage() === 'bn') ? 'অভিযোগ জমা দেওয়া যায়নি।' : 'Failed to submit complaint.'), 'error');
       } finally {
         btn.disabled = false;
-        btn.innerText = 'Submit Complaint Ticket →';
+        btn.innerText = (window.UI && window.UI.getLanguage() === 'bn') ? 'অভিযোগ জমা দিন →' : 'Submit Complaint Ticket →';
       }
     });
 
