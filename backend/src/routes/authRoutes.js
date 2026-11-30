@@ -28,6 +28,7 @@ router.patch('/me', authenticateToken, authController.updateProfile);
 router.post('/me/card-activate', authenticateToken, authController.activateMyCard);
 router.post('/me/card-block', authenticateToken, authController.blockMyCard);
 router.post('/me/card-annual-fee', authenticateToken, authController.payMyCardAnnualFee);
+router.post('/me/card-purchase', authenticateToken, authController.purchaseWithMyCard);
 
 module.exports = router;
 

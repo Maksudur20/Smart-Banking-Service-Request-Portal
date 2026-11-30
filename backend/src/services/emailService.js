@@ -478,7 +478,7 @@ async function sendCardReplacedEmail(email, customerName, maskedCardNumber, acco
 }
 
 /**
- * Send 5-Year Card Renewal Notice Email (Exact Same Card Number, New Security CVC, +5 Years Validity)
+ * Send 5-Year Card Renewal Notice Email (Exact Same Card Number & Same CVC preserved, +5 Years Validity)
  */
 async function sendCardRenewedEmail(email, customerName, maskedCardNumber, accountNumber, newExpiryDate) {
   const safeName = escapeHtml(customerName);
@@ -495,14 +495,14 @@ async function sendCardRenewedEmail(email, customerName, maskedCardNumber, accou
       <div style="padding: 28px 24px; background: #ffffff;">
         <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
         <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
-          Your Debit Card has been <strong>renewed for another 5 years</strong>. Your <strong>16-digit Card Number remains identical</strong>, with an updated expiry date and a fresh security CVC.
+          Your Debit Card has been <strong>renewed for another 5 years</strong>. Both your <strong>16-digit Card Number and Security CVC remain identical</strong>, with an extended 5-year validity date.
         </p>
         <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
           <div style="font-weight: 700; color: #1d4ed8; font-size: 0.95rem;">🔁 Renewed Card Details:</div>
           <div style="font-size: 0.88rem; color: #1e3a8a; margin-top: 6px; line-height: 1.8;">
             Card Number: <strong>${safeCard}</strong> (Same Number Preserved)<br>
+            Security CVC: <strong>Unchanged (Same CVC Preserved)</strong><br>
             New Valid Thru: <strong>${safeExp} (+5 Years)</strong><br>
-            Security CVC: <strong>Updated (view in Customer Portal after delivery)</strong><br>
             Account Number: <strong>${safeAcc}</strong>
           </div>
         </div>

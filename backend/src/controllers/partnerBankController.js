@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { processAnnualCardFeeForCustomer } = require('../utils/cardChequeHelper');
 const { t } = require('../utils/i18n');
 
 const CHANNEL_FEES = {
@@ -531,6 +532,17 @@ async function executeExternalBankTransfer(req, res, next) {
           `${src.bank_name} (${src.account_holder_name}, A/C: ${src.account_number}) থেকে ${channelInfo.channel} এর মাধ্যমে ৳${transferAmount.toLocaleString()} আপনার অ্যাকাউন্টে জমা হয়েছে। নতুন ব্যালেন্স: ৳${receiverNewBalance.toLocaleString()} (Ref: ${txRef})।`,
         ]
       );
+
+      // Settle any overdue/held BDT 690 yearly Debit Card fee from received funds
+      try {
+        const feeRes = await processAnnualCardFeeForCustomer({
+          client,
+          customerId: receiver.id,
+          triggerSource: 'AUTO_CREDIT_SETTLE',
+          ip: req.ip,
+        });
+        if (feeRes.charged) receiverNewBalance = feeRes.newBalance;
+      } catch (e) {}
     } else {
       // Transfer to another partner bank
       const destBankRes = await client.query(

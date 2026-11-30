@@ -18,6 +18,7 @@ async function migrate() {
         ADD COLUMN IF NOT EXISTS card_issued_at TIMESTAMPTZ,
         ADD COLUMN IF NOT EXISTS card_annual_fee_last_charged_at TIMESTAMPTZ,
         ADD COLUMN IF NOT EXISTS card_annual_fee_years_paid INTEGER DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS card_annual_fee_hold BOOLEAN DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS card_renewal_count INTEGER DEFAULT 0,
         ADD COLUMN IF NOT EXISTS card_ready_email_sent BOOLEAN DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS card_delivered_at TIMESTAMPTZ,
@@ -65,7 +66,7 @@ async function migrate() {
     await client.query(`ALTER TABLE real_transactions DROP CONSTRAINT IF EXISTS real_transactions_type_check`);
     await client.query(`
       ALTER TABLE real_transactions ADD CONSTRAINT real_transactions_type_check CHECK (
-        type IN ('Deposit', 'Transfer_In', 'Transfer_Out', 'Fee', 'Refund', 'Withdrawal', 'DEBIT')
+        type IN ('Deposit', 'Transfer_In', 'Transfer_Out', 'Fee', 'Refund', 'Withdrawal', 'DEBIT', 'Card_Purchase', 'Interbank_Out', 'Interbank_In')
       );
     `);
     console.log('✅ real_transactions type constraint updated.');
@@ -87,7 +88,7 @@ async function migrate() {
       VALUES
         ('CARD_AND_CHEQUE', 'Card Re-issue & Cheque Book Bundle', 'Request both a Debit Card re-issue (same card number, new CVC) and an additional Cheque Book together (Total Fee: BDT 690 deducted from balance).', 'Cards', 3, TRUE),
         ('CARD_ACTIVATE', 'Blocked Card Activation Request', 'Submit a request with comment for bank officer verification to reactivate your blocked Debit Card.', 'Cards', 1, TRUE),
-        ('CARD_RENEW', 'Debit Card 5-Year Renewal Request', 'Renew your 5-year validity Debit Card with the exact same 16-digit Card Number, updated security CVC, and +5 years validity.', 'Cards', 2, TRUE)
+        ('CARD_RENEW', 'Debit Card 5-Year Renewal Request', 'Renew your 5-year validity Debit Card with the exact same 16-digit Card Number and exact same security CVC, extending validity by +5 years.', 'Cards', 2, TRUE)
       ON CONFLICT (service_code) DO UPDATE
       SET name = EXCLUDED.name,
           description = EXCLUDED.description,

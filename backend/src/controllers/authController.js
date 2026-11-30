@@ -622,10 +622,10 @@ async function verifyAdminOTP(req, res, next) {
 async function getMe(req, res) {
   let u = req.user || {};
 
-  // Automatic annual card maintenance check (BDT 690 / year after 1+ calendar year from issuance)
+  // Automatic annual card maintenance check (BDT 690 / year; sets purchase hold if balance < 690)
   if (u.customer_id && u.card_number && !['Not Issued', 'Closed'].includes(u.card_status) && u.account_operational_status !== 'Closed') {
     const preLifecycle = computeCardLifecycleInfo(u);
-    if (preLifecycle.is_annual_fee_due && parseFloat(u.balance || 0) >= CARD_ANNUAL_FEE) {
+    if (preLifecycle.is_annual_fee_due) {
       const client = await db.getClient();
       try {
         await client.query('BEGIN');
@@ -636,9 +636,9 @@ async function getMe(req, res) {
           ip: req.ip,
         });
         await client.query('COMMIT');
-        if (sweepRes.charged) {
+        if (sweepRes.charged || sweepRes.holdApplied) {
           const fresh = await db.query(
-            `SELECT balance, card_annual_fee_last_charged_at, card_annual_fee_years_paid
+            `SELECT balance, card_annual_fee_last_charged_at, card_annual_fee_years_paid, card_annual_fee_hold
              FROM customers WHERE id = $1`,
             [u.customer_id]
           );
@@ -693,6 +693,7 @@ async function getMe(req, res) {
         card_issued_at: u.card_issued_at || null,
         card_annual_fee_last_charged_at: u.card_annual_fee_last_charged_at || null,
         card_annual_fee_years_paid: parseInt(u.card_annual_fee_years_paid || 0, 10),
+        card_annual_fee_hold: Boolean(u.card_annual_fee_hold),
         card_renewal_count: parseInt(u.card_renewal_count || 0, 10),
         card_lifecycle: cardLifecycle,
         card_ready_email_sent: Boolean(u.card_ready_email_sent),
@@ -1158,6 +1159,22 @@ async function payMyCardAnnualFee(req, res, next) {
       ip: req.ip,
     });
 
+    if (result.holdApplied) {
+      await client.query('COMMIT');
+      return res.status(400).json({
+        success: false,
+        code: 'INSUFFICIENT_BALANCE',
+        hold_applied: true,
+        required_fee: CARD_ANNUAL_FEE,
+        available_balance: result.availableBalance,
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স! বার্ষিক কার্ড চার্জের জন্য ৳${CARD_ANNUAL_FEE.toFixed(2)} প্রয়োজন (বর্তমান ব্যালেন্স: ৳${Number(result.availableBalance || 0).toFixed(2)})। ৳৬৯০ ডিপোজিট না হওয়া পর্যন্ত কার্ড দিয়ে কেনাকাটা বন্ধ থাকবে।`,
+          `Insufficient balance for yearly card fee (BDT ${CARD_ANNUAL_FEE.toFixed(2)} required, available: BDT ${Number(result.availableBalance || 0).toFixed(2)}). Card purchases remain blocked until BDT 690 is deposited.`
+        ),
+      });
+    }
+
     if (!result.charged) {
       await client.query('ROLLBACK');
       const nextDueStr = result.nextDueAt ? new Date(result.nextDueAt).toLocaleDateString('en-GB') : 'N/A';
@@ -1182,23 +1199,193 @@ async function payMyCardAnnualFee(req, res, next) {
       years_paid: result.yearsPaid,
       message: t(
         req,
-        `✅ বাৎসরিক কার্ড চার্জ ৳${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} বছর) সফলভাবে পরিশোধ হয়েছে!`,
-        `✅ Yearly Debit Card maintenance fee BDT ${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} year(s)) paid successfully!`
+        `✅ বাৎসরিক কার্ড চার্জ ৳${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} বছর) সফলভাবে পরিশোধ হয়েছে ও কার্ড কেনাকাটা চালু হয়েছে!`,
+        `✅ Yearly Debit Card maintenance fee BDT ${result.totalDeducted.toFixed(2)} (${result.cyclesCharged} year(s)) paid and card shopping enabled!`
       ),
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (err.statusCode) {
-      return res.status(err.statusCode).json({
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Customer Debit Card Purchase / POS / Online Payment
+ * Strictly blocks all card shopping/purchases while yearly charge BDT 690 is due/unpaid (card_annual_fee_hold),
+ * even though other banking operations remain active.
+ */
+async function purchaseWithMyCard(req, res, next) {
+  const client = await db.getClient();
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
+    }
+
+    const amountNum = Number(req.body?.amount);
+    const merchant = String(req.body?.merchant || 'POS / Online Shopping').trim().slice(0, 120);
+
+    if (!Number.isFinite(amountNum) || amountNum <= 0 || amountNum > 5000000) {
+      return res.status(400).json({
         success: false,
-        code: err.code,
+        message: t(req, 'কেনাকাটার পরিমাণ অবশ্যই ১ থেকে ৫০,০০,০০০ টাকার মধ্যে হতে হবে।', 'Purchase amount must be between BDT 1 and BDT 5,000,000.'),
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // First auto-check/settle if 1-year fee elapsed or hold already active
+    const feeRes = await processAnnualCardFeeForCustomer({
+      client,
+      customerId: req.user.customer_id,
+      triggerSource: 'AUTO',
+      ip: req.ip,
+    });
+
+    const custRes = await client.query(
+      `SELECT id, user_id, account_number, balance, account_operational_status,
+              card_number, card_status, card_expiry_date, card_annual_fee_hold,
+              card_issued_at, card_annual_fee_last_charged_at, card_annual_fee_years_paid,
+              card_renewal_count, created_at
+       FROM customers
+       WHERE id = $1 FOR UPDATE`,
+      [req.user.customer_id]
+    );
+    const customer = custRes.rows[0];
+    if (!customer) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
+    }
+
+    if (['Closed', 'Suspended'].includes(customer.account_operational_status)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        message: t(req, 'অ্যাকাউন্ট বন্ধ বা স্থগিত থাকায় কার্ড ব্যবহার করা যাবে না।', 'Account is closed or suspended.'),
+      });
+    }
+
+    if (!customer.card_number || customer.card_status !== 'Active') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        code: 'CARD_NOT_ACTIVE',
         message: t(
           req,
-          `অপর্যাপ্ত ব্যালেন্স! বার্ষিক কার্ড চার্জের জন্য ৳${CARD_ANNUAL_FEE.toFixed(2)} প্রয়োজন (বর্তমান ব্যালেন্স: ৳${Number(err.available_balance || 0).toFixed(2)})।`,
-          err.message
+          `কার্ড দিয়ে কেনাকাটা করতে কার্ড অবশ্যই Active থাকতে হবে (বর্তমান অবস্থা: ${customer.card_status || 'Not Issued'})।`,
+          `Debit Card must be Active to make purchases (current status: ${customer.card_status || 'Not Issued'}).`
         ),
       });
     }
+
+    const lc = computeCardLifecycleInfo(customer);
+    if (lc.is_renewal_due) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        code: 'CARD_EXPIRED_RENEWAL_REQUIRED',
+        message: t(
+          req,
+          'আপনার ডেবিট কার্ডের ৫ বছরের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে কার্ড রিনিউয়াল (Renewal) আবেদন করুন।',
+          'Your Debit Card has reached its 5-year expiry. Please submit a Card Renewal request.'
+        ),
+      });
+    }
+
+    if (feeRes.holdApplied || lc.annual_fee_hold || lc.is_annual_fee_due) {
+      // Persist card_annual_fee_hold = TRUE so user's account shows Shopping Hold cleanly
+      await client.query('COMMIT');
+      return res.status(403).json({
+        success: false,
+        code: 'CARD_ANNUAL_FEE_HOLD',
+        required_fee: CARD_ANNUAL_FEE,
+        available_balance: parseFloat(customer.balance || 0),
+        message: t(
+          req,
+          `🚫 বার্ষিক কার্ড চার্জ ৳৬৯০.০০ বকেয়া রয়েছে! অ্যাকাউন্টের বাকি সব সেবা ঠিক আছে, তবে অ্যাকাউন্টে ৳৬৯০ জমা না দেওয়া পর্যন্ত এই কার্ড দিয়ে কোনো কেনাকাটা/পেমেন্ট করা যাবে না।`,
+          `🚫 Yearly card maintenance fee of BDT 690.00 is unpaid! Other account services stay normal, but card purchases are blocked until BDT 690 is deposited.`
+        ),
+      });
+    }
+
+    const availBal = parseFloat(customer.balance || 0);
+    if (availBal < amountNum) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        code: 'INSUFFICIENT_BALANCE',
+        message: t(
+          req,
+          `অপর্যাপ্ত ব্যালেন্স! ৳${amountNum.toFixed(2)} কেনাকাটার জন্য অ্যাকাউন্টে পর্যাপ্ত টাকা নেই (বর্তমান ব্যালেন্স: ৳${availBal.toFixed(2)})।`,
+          `Insufficient balance for BDT ${amountNum.toFixed(2)} card purchase (available: BDT ${availBal.toFixed(2)}).`
+        ),
+      });
+    }
+
+    const updBal = await client.query(
+      `UPDATE customers SET balance = balance - $1, updated_at = NOW() WHERE id = $2 RETURNING balance`,
+      [amountNum, customer.id]
+    );
+    const newBal = parseFloat(updBal.rows[0].balance);
+    const txnNum = `TXN-POS-${Date.now()}-${customer.id}`;
+    const masked = maskCardNumber(customer.card_number);
+
+    await client.query(
+      `INSERT INTO real_transactions (
+         transaction_number, customer_id, account_number, type, amount,
+         counterparty_account, counterparty_name, reference, balance_after
+       )
+       VALUES ($1, $2, $3, 'Card_Purchase', $4, $5, $6, $7, $8)`,
+      [
+        txnNum,
+        customer.id,
+        customer.account_number,
+        amountNum,
+        masked,
+        merchant,
+        `Debit Card Purchase (${masked}) - ${merchant}`,
+        newBal,
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        customer.user_id,
+        '🛒 ডেবিট কার্ড কেনাকাটা সম্পন্ন',
+        `${merchant}-এ আপনার কার্ড (${masked}) দিয়ে ৳${amountNum.toFixed(2)} পেমেন্ট সম্পন্ন হয়েছে। বর্তমান ব্যালেন্স: ৳${newBal.toFixed(2)}।`
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, 'CUSTOMER_CARD_PURCHASE', 'customers', $2, $3, $4)`,
+      [
+        req.user.id,
+        String(customer.id),
+        JSON.stringify({ transaction_number: txnNum, merchant, amount: amountNum, card_masked: masked, balance_after: newBal }),
+        req.ip || '127.0.0.1',
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      transaction_number: txnNum,
+      merchant,
+      amount: amountNum,
+      balance: newBal,
+      message: t(
+        req,
+        `✅ ${merchant}-এ ডেবিট কার্ড দিয়ে ৳${amountNum.toFixed(2)} কেনাকাটা সফল হয়েছে! বর্তমান ব্যালেন্স: ৳${newBal.toFixed(2)}`,
+        `✅ Card purchase of BDT ${amountNum.toFixed(2)} at ${merchant} succeeded! Balance: BDT ${newBal.toFixed(2)}`
+      ),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     next(err);
   } finally {
     client.release();
@@ -1227,6 +1414,7 @@ module.exports = {
   activateMyCard,
   blockMyCard,
   payMyCardAnnualFee,
+  purchaseWithMyCard,
   logout,
 };
 

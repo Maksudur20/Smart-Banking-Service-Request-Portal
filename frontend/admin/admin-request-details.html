@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Review & Decision - Smart Banking Portal</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.6">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.7">
   <style>
     .review-grid {
       display: grid;
@@ -214,7 +214,7 @@
                       🔄 Re-issue Card (Same No, New CVC)
                     </button>
                     <button type="button" onclick="performCardChequeOp('renew-card')" id="btnRenewCard" class="btn btn-primary btn-sm" style="display:none; background:#1d4ed8; border-color:#1d4ed8; font-weight:700;">
-                      🔁 Renew 5-Yr Card (Same No, New CVC)
+                      🔁 Renew 5-Yr Card (Same No &amp; CVC, +5 Yr)
                     </button>
                     <button type="button" onclick="performCardChequeOp('card-ready-email')" id="btnCardReadyEmail" class="btn btn-secondary btn-sm" style="display:none; border-color:#2563eb; color:#1d4ed8; font-weight:700;">
                       📧 Notify: Card Ready at Branch
@@ -258,7 +258,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.6"></script>
+  <script src="/assets/js/common.js?v=4.7"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('requests');
@@ -623,7 +623,7 @@
         if (!confirm(isBn ? 'একই ১৬-ডিজিট কার্ড নম্বর রেখে নতুন CVC সহ কার্ড রি-ইস্যু করবেন?' : 'Re-issue Debit Card keeping the exact same Card Number and updating only CVC?')) return;
         url = `/api/admin/customers/${cid}/issue-card`;
       } else if (actionType === 'renew-card') {
-        if (!confirm(isBn ? 'একই কার্ড নম্বর রেখে নতুন CVC ও +৫ বছর মেয়াদসহ কার্ড রিনিউ করবেন?' : 'Renew Debit Card for +5 years keeping same Card Number and updating CVC?')) return;
+        if (!confirm(isBn ? 'একই কার্ড নম্বর ও একই CVC রেখে +৫ বছর মেয়াদসহ কার্ড রিনিউ করবেন?' : 'Renew Debit Card for +5 years keeping exact same Card Number and same CVC?')) return;
         url = `/api/admin/customers/${cid}/renew-card`;
       } else if (actionType === 'card-ready-email') {
         url = `/api/admin/customers/${cid}/card-ready-email`;

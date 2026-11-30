@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { uploadFileBuffer } = require('../services/cloudinaryService');
 const emailService = require('../services/emailService');
+const { processAnnualCardFeeForCustomer } = require('../utils/cardChequeHelper');
 const { t } = require('../utils/i18n');
 
 /**
@@ -323,6 +324,28 @@ async function verifyDeposit(req, res, next) {
         ]
       );
 
+      // Auto-settle due/held BDT 690 yearly Debit Card fee from newly deposited funds
+      let finalBalance = newBalance;
+      let annualFeeNote = '';
+      try {
+        const feeSettlement = await processAnnualCardFeeForCustomer({
+          client,
+          customerId: deposit.customer_id,
+          triggerSource: 'AUTO_DEPOSIT_SETTLE',
+          ip: req.ip,
+        });
+        if (feeSettlement.charged) {
+          finalBalance = feeSettlement.newBalance;
+          annualFeeNote = ` (${t(
+            req,
+            `বকেয়া বাৎসরিক কার্ড চার্জ ৳${feeSettlement.totalDeducted.toFixed(2)} স্বয়ংক্রিয়ভাবে কর্তন হয়েছে এবং কার্ড কেনাকাটা চালু হয়েছে`,
+            `Auto-settled BDT ${feeSettlement.totalDeducted.toFixed(2)} annual card fee; card purchases enabled`
+          )})`;
+        }
+      } catch (feeErr) {
+        console.warn('[Deposit Annual Fee Settle Warning]:', feeErr.message);
+      }
+
       // Send Customer Notification
       await client.query(
         `INSERT INTO notifications (user_id, title, message, channel)
@@ -330,7 +353,7 @@ async function verifyDeposit(req, res, next) {
         [
           deposit.user_id,
           'Deposit Approved & Credited',
-          `Your deposit of BDT ${depositAmount.toLocaleString()} (Ref: ${deposit.deposit_number}) has been approved and credited to your account. Your new balance is BDT ${newBalance.toLocaleString()}.`
+          `Your deposit of BDT ${depositAmount.toLocaleString()} (Ref: ${deposit.deposit_number}) has been approved and credited to your account. Your current balance is BDT ${finalBalance.toLocaleString()}.${annualFeeNote}`
         ]
       );
 
@@ -344,7 +367,7 @@ async function verifyDeposit(req, res, next) {
           JSON.stringify({
             deposit_number: deposit.deposit_number,
             amount: depositAmount,
-            credited_balance: newBalance
+            credited_balance: finalBalance
           })
         ]
       );
@@ -358,7 +381,7 @@ async function verifyDeposit(req, res, next) {
           deposit.deposit_number,
           depositAmount,
           'Approved',
-          newBalance,
+          finalBalance,
           remarks || ''
         );
       } catch (mailErr) {
@@ -369,10 +392,10 @@ async function verifyDeposit(req, res, next) {
         success: true,
         message: t(
           req,
-          `৳${depositAmount.toLocaleString()} ডিপোজিট সফলভাবে অনুমোদিত ও ব্যালেন্সে যুক্ত হয়েছে।`,
-          `Deposit of BDT ${depositAmount.toLocaleString()} accepted and balance credited successfully.`
+          `৳${depositAmount.toLocaleString()} ডিপোজিট সফলভাবে অনুমোদিত ও ব্যালেন্সে যুক্ত হয়েছে${annualFeeNote}।`,
+          `Deposit of BDT ${depositAmount.toLocaleString()} accepted and balance credited successfully${annualFeeNote}.`
         ),
-        new_balance: newBalance
+        new_balance: finalBalance
       });
     } else {
       // REJECT DECISION

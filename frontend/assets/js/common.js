@@ -1279,14 +1279,14 @@ const UI = {
         bn: `💳 <strong>Smart Banking PLC — ডেবিট কার্ড নিয়মাবলী (৫ বছর মেয়াদী)</strong><br><br>
 🏦 <strong>নতুন কার্ড:</strong> KYC অনুমোদনে ৫ বছর মেয়াদী ফ্রি ডেবিট কার্ড ইস্যু হয়। ডেলিভারির পর ড্যাশবোর্ডে নম্বর ও <strong>CVC</strong> দেখে অ্যাক্টিভ করুন।<br><br>
 🔄 <strong>হারানো / রি-ইস্যু (ফি: ৳৩৪৫):</strong> অ্যাকাউন্টে ৩৪৫ টাকা থাকলে আবেদন করা যাবে — <strong>কার্ড নম্বর একই থাকবে</strong>, শুধু নতুন <strong>CVC</strong> পরিবর্তন হবে।<br>
-💰 <strong>বার্ষিক চার্জ:</strong> প্রতি বছর পূর্ণ হলে <strong>৳৬৯০</strong> বার্ষিক চার্জ প্রযোজ্য।<br>
-🔁 <strong>৫ বছর পর রিনিউয়াল:</strong> মেয়াদ শেষে একই কার্ড নম্বরে নতুন CVC ও +৫ বছর মেয়াদসহ নবায়ন হয়।<br><br>
+💰 <strong>বার্ষিক চার্জ (৳৬৯০/বছর):</strong> প্রতি বছর পূর্ণ হলে <strong>৳৬৯০</strong> চার্জ প্রযোজ্য। অ্যাকাউন্টে ৳৬৯০ না থাকলে বাকি সব ব্যাংকিং সেবা স্বাভাবিক থাকবে, কিন্তু ডিপোজিট করে ৳৬৯০ পরিশোধ না হওয়া পর্যন্ত <strong>কার্ড দিয়ে কেনাকাটা বন্ধ</strong> থাকবে।<br>
+🔁 <strong>৫ বছর পর রিনিউয়াল:</strong> মেয়াদ শেষে <strong>একই কার্ড নম্বর ও একই CVC</strong> অক্ষুণ্ণ রেখে +৫ বছর মেয়াদসহ নবায়ন হয় (রিনিউয়ালে CVC পরিবর্তন হয় না)।<br><br>
 <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 রি-ইস্যু / রিনিউ আবেদন</a>`,
         en: `💳 <strong>Smart Banking PLC — Debit Card Rules (5-Yr Validity)</strong><br><br>
 🏦 <strong>Starter Card:</strong> FREE 5-year Debit Card on KYC approval. View number &amp; <strong>CVC</strong> in Dashboard after delivery.<br><br>
 🔄 <strong>Re-issue / Lost (BDT 345):</strong> Requires BDT 345 balance — preserves your exact <strong>same Card Number</strong> and rotates only the <strong>CVC</strong>.<br>
-💰 <strong>Yearly Fee:</strong> <strong>BDT 690/year</strong> maintenance charge.<br>
-🔁 <strong>5-Year Renewal:</strong> Same Card Number preserved with new CVC &amp; +5 yrs validity.<br><br>
+💰 <strong>Yearly Fee (BDT 690/yr):</strong> Maintenance fee due every year. If balance is below BDT 690, normal banking stays open, but <strong>Debit Card purchases are blocked</strong> until deposited &amp; settled.<br>
+🔁 <strong>5-Year Renewal:</strong> Preserves your <strong>same Card Number AND same CVC</strong> (CVC does not change on renewal) with +5 yrs validity.<br><br>
 <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 Card Re-issue / Renew</a>`
       },
       cheque: {
@@ -1723,12 +1723,16 @@ const UI = {
     const yearsPaid = parseInt(cust.card_annual_fee_years_paid ?? lifecycle.years_paid ?? 0, 10);
     const renewalCount = parseInt(cust.card_renewal_count ?? lifecycle.renewal_count ?? 0, 10);
     const isAnnualFeeDue = Boolean(lifecycle.is_annual_fee_due);
-    const dueAmount = Number(lifecycle.due_amount || 0);
+    const annualFeeHold = Boolean(cust.card_annual_fee_hold || lifecycle.annual_fee_hold || isAnnualFeeDue);
+    const isRenewalDue = Boolean(lifecycle.is_renewal_due);
+    const isRenewalEligible = Boolean(lifecycle.is_renewal_eligible);
+    const canMakePurchases = lifecycle.can_make_purchases !== undefined
+      ? Boolean(lifecycle.can_make_purchases)
+      : Boolean(cardStatus === 'Active' && !annualFeeHold && !isRenewalDue);
+    const dueAmount = Number(lifecycle.due_amount || (annualFeeHold ? 690 : 0));
     const nextAnnualDueStr = lifecycle.next_annual_fee_due_at
       ? new Date(lifecycle.next_annual_fee_due_at).toLocaleDateString('en-GB')
       : '-';
-    const isRenewalDue = Boolean(lifecycle.is_renewal_due);
-    const isRenewalEligible = Boolean(lifecycle.is_renewal_eligible);
 
     const chequeNo = cust.cheque_book_number || '-';
     const chequeStatus = cust.cheque_book_status || 'Not Issued';
@@ -1740,20 +1744,51 @@ const UI = {
     else if (cardStatus === 'Pending Pickup' || cardStatus === 'Not Issued') cardBg = 'linear-gradient(135deg, #334155 0%, #475569 100%)';
 
     const cardPolicyStripHtml = fullCardNo || cardStatus !== 'Not Issued' ? `
-      <div style="background:${isAnnualFeeDue || isRenewalDue ? '#fffbeb' : '#f8fafc'}; border:1px solid ${isAnnualFeeDue || isRenewalDue ? '#fcd34d' : '#e2e8f0'}; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#334155; margin-bottom:10px; line-height:1.55;">
+      <div style="background:${annualFeeHold || isRenewalDue ? '#fef2f2' : (isRenewalEligible ? '#fffbeb' : '#f8fafc')}; border:1px solid ${annualFeeHold || isRenewalDue ? '#fca5a5' : (isRenewalEligible ? '#fcd34d' : '#e2e8f0')}; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#334155; margin-bottom:10px; line-height:1.55;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <span>📅 <strong>${isBn ? 'মেয়াদকাল:' : 'Validity:'}</strong> ${isBn ? '৫ বছর' : '5 Years'}${renewalCount > 0 ? ` (${isBn ? `রিনিউ #${renewalCount}` : `Renewed #${renewalCount}`})` : ''}</span>
+          <span>📅 <strong>${isBn ? 'মেয়াদকাল:' : 'Validity:'}</strong> ${isBn ? '৫ বছর' : '5 Years'}${renewalCount > 0 ? ` (${isBn ? `রিনিউ #${renewalCount} · একই নম্বর ও CVC` : `Renewed #${renewalCount} · Same No & CVC`})` : ''}</span>
           ${isRenewalDue
             ? `<span style="background:#fee2e2; color:#b91c1c; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">⚠️ ${isBn ? '৫-বছর মেয়াদ উত্তীর্ণ — Renewal প্রয়োজন' : 'Expired — 5-Yr Renewal Due'}</span>`
             : (isRenewalEligible ? `<span style="background:#fef3c7; color:#92400e; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">🔁 ${isBn ? 'Renewal উইন্ডো চালু' : 'Renewal Window Open'}</span>` : '')}
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px;">
           <span>💳 <strong>${isBn ? 'বার্ষিক চার্জ:' : 'Yearly Charge:'}</strong> ${isBn ? '৳৬৯০/বছর' : 'BDT 690/yr'} (${isBn ? `পরিশোধিত: ${yearsPaid} বছর` : `Paid: ${yearsPaid} yr(s)`}, ${isBn ? 'পরবর্তী:' : 'Next:'} ${nextAnnualDueStr})</span>
-          ${isAnnualFeeDue ? `
-            <button type="button" id="btnPayAnnualCardFee" style="background:#d97706; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:700; cursor:pointer;">
-              💰 ${isBn ? `বকেয়া ৳${dueAmount.toFixed(0)} পরিশোধ` : `Pay Due BDT ${dueAmount.toFixed(0)}`}
-            </button>
+          ${annualFeeHold ? `
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" id="btnPayAnnualCardFee" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:700; cursor:pointer;">
+                💰 ${isBn ? `বকেয়া ৳${dueAmount.toFixed(0)} পরিশোধ` : `Pay Due BDT ${dueAmount.toFixed(0)}`}
+              </button>
+              <a href="/customer/deposit.html" style="background:#0f766e; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:700;">
+                📥 ${isBn ? 'ডিপোজিট করুন' : 'Deposit Now'}
+              </a>
+            </div>
           ` : ''}
+        </div>
+        ${annualFeeHold ? `
+          <div style="margin-top:8px; padding:7px 9px; background:#fee2e2; border:1px solid #fecaca; border-radius:6px; color:#991b1b; font-size:0.74rem; line-height:1.45;">
+            🚫 <strong>${isBn ? `কার্ড কেনাকাটা সাময়িক বন্ধ (বকেয়া ৳${dueAmount.toFixed(0)})` : `Card Purchases On Hold (Due BDT ${dueAmount.toFixed(0)})`}:</strong>
+            ${isBn
+              ? 'অ্যাকাউন্টের বাকি সব ব্যাংকিং সেবা স্বাভাবিক থাকবে, তবে ডিপোজিট করে বার্ষিক ৳৬৯০ পরিশোধ না হওয়া পর্যন্ত কার্ড দিয়ে কেনাকাটা করা যাবে না।'
+              : 'All other banking services remain normal, but Debit Card shopping is blocked until BDT 690 is deposited and settled.'}
+          </div>
+        ` : ''}
+      </div>
+    ` : '';
+
+    const cardPurchaseBoxHtml = cardStatus === 'Active' ? `
+      <div style="background:${canMakePurchases ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${canMakePurchases ? '#bbf7d0' : '#fca5a5'}; border-radius:8px; padding:10px 12px; margin-top:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
+          <strong style="font-size:0.78rem; color:${canMakePurchases ? '#166534' : '#991b1b'};">🛒 ${isBn ? 'কার্ড কেনাকাটা (POS / Shopping)' : 'Debit Card Purchase (POS / Shopping)'}</strong>
+          <span style="font-size:0.7rem; font-weight:700; padding:1px 7px; border-radius:999px; background:${canMakePurchases ? '#dcfce7' : '#fee2e2'}; color:${canMakePurchases ? '#166534' : '#991b1b'};">
+            ${canMakePurchases ? (isBn ? '✅ কেনাকাটা চালু' : '✅ Shopping Active') : (isBn ? '🚫 কেনাকাটা বন্ধ' : '🚫 Purchases Blocked')}
+          </span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="cardPurchaseMerchant" value="Smart Mart POS" placeholder="${isBn ? 'দোকানের নাম' : 'Merchant'}" style="flex:1.4; min-width:110px; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.75rem;" />
+          <input type="number" id="cardPurchaseAmount" value="250" min="1" step="0.01" placeholder="${isBn ? 'টাকা' : 'Amount'}" style="width:92px; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.75rem;" />
+          <button type="button" id="btnTestCardPurchase" style="background:${canMakePurchases ? '#0284c7' : '#b91c1c'}; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:0.75rem; font-weight:700; cursor:pointer;">
+            💳 ${isBn ? 'পেমেন্ট করুন' : 'Pay Now'}
+          </button>
         </div>
       </div>
     ` : '';
@@ -1871,6 +1906,7 @@ const UI = {
             </div>
             ${cardPolicyStripHtml}
             ${cardActionsHtml}
+            ${cardPurchaseBoxHtml}
           </div>
         </div>
 
@@ -1997,6 +2033,30 @@ const UI = {
         } catch (err) {
           window.showToast(err.message || (isBn ? 'কার্ড ব্লক করা যায়নি।' : 'Failed to block card.'), 'error');
           blkBtn.disabled = false;
+        }
+      });
+    }
+
+    // Wire Debit Card POS/Shopping Purchase button
+    const cardBuyBtn = document.getElementById('btnTestCardPurchase');
+    if (cardBuyBtn) {
+      cardBuyBtn.addEventListener('click', async () => {
+        const amtEl = document.getElementById('cardPurchaseAmount');
+        const merchEl = document.getElementById('cardPurchaseMerchant');
+        const amount = parseFloat(amtEl ? amtEl.value : '0');
+        const merchant = (merchEl ? merchEl.value : '').trim() || 'Merchant Purchase';
+        if (!Number.isFinite(amount) || amount <= 0) {
+          window.showToast(isBn ? 'সঠিক কেনাকাটার পরিমাণ লিখুন।' : 'Enter a valid purchase amount.', 'error');
+          return;
+        }
+        try {
+          cardBuyBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-purchase', { amount, merchant });
+          window.showToast(res.message || (isBn ? `✅ ৳${amount.toFixed(2)} কার্ড পেমেন্ট সম্পন্ন!` : `✅ Card payment BDT ${amount.toFixed(2)} completed!`), 'success');
+          if (typeof onRefreshCallback === 'function') await onRefreshCallback();
+        } catch (err) {
+          window.showToast(err.message || (isBn ? 'কার্ড পেমেন্ট করা যায়নি।' : 'Card payment failed.'), 'error');
+          cardBuyBtn.disabled = false;
         }
       });
     }

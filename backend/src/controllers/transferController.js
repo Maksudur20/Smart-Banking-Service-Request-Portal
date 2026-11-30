@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const emailService = require('../services/emailService');
 const { resolveInterbankChannel, generateTxRef } = require('./partnerBankController');
+const { processAnnualCardFeeForCustomer } = require('../utils/cardChequeHelper');
 const { t } = require('../utils/i18n');
 
 /**
@@ -228,6 +229,16 @@ async function executeTransfer(req, res, next) {
         `You have received BDT ${transferAmount.toLocaleString()} from ${sender.full_name} (A/C: ${sender.account_number}). New balance: BDT ${receiverNewBalance.toLocaleString()}.`
       ]
     );
+
+    // Auto-settle any due/held BDT 690 yearly Debit Card fee for receiver
+    try {
+      await processAnnualCardFeeForCustomer({
+        client,
+        customerId: receiver.id,
+        triggerSource: 'AUTO_CREDIT_SETTLE',
+        ip: req.ip,
+      });
+    } catch (e) {}
 
     // Audit Log
     await client.query(

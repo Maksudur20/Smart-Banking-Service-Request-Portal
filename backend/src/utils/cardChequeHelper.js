@@ -67,6 +67,8 @@ function computeCardLifecycleInfo(customer, now = new Date()) {
       years_due: 0,
       due_amount: 0,
       is_annual_fee_due: false,
+      annual_fee_hold: false,
+      can_make_purchases: false,
       card_issued_at: null,
       last_annual_fee_charged_at: null,
       next_annual_fee_due_at: null,
@@ -101,6 +103,11 @@ function computeCardLifecycleInfo(customer, now = new Date()) {
   const isRenewalDue = msToExpiry !== null && msToExpiry <= 0;
   // Eligible within 60 days prior to 5-year expiry OR already expired
   const isRenewalEligible = msToExpiry !== null && msToExpiry <= 60 * 24 * 60 * 60 * 1000;
+  const annualFeeHold = Boolean(c.card_annual_fee_hold);
+  const effectiveYearsDue = yearsDue > 0 ? yearsDue : (annualFeeHold ? 1 : 0);
+  const isAnnualFeeDue = yearsDue >= 1 || annualFeeHold;
+  // Purchases / shopping via card remain blocked until unpaid BDT 690 yearly fee is collected
+  const canMakePurchases = Boolean(hasCard && cardStatus === 'Active' && !annualFeeHold && yearsDue === 0 && !isRenewalDue);
 
   return {
     has_card: true,
@@ -108,9 +115,11 @@ function computeCardLifecycleInfo(customer, now = new Date()) {
     annual_fee: CARD_ANNUAL_FEE,
     reissue_fee: CARD_REPLACE_FEE,
     years_paid: parseInt(c.card_annual_fee_years_paid || 0, 10),
-    years_due: yearsDue,
-    due_amount: Number((yearsDue * CARD_ANNUAL_FEE).toFixed(2)),
-    is_annual_fee_due: yearsDue >= 1,
+    years_due: effectiveYearsDue,
+    due_amount: Number((effectiveYearsDue * CARD_ANNUAL_FEE).toFixed(2)),
+    is_annual_fee_due: isAnnualFeeDue,
+    annual_fee_hold: annualFeeHold,
+    can_make_purchases: canMakePurchases,
     card_issued_at: issuedAt,
     last_annual_fee_charged_at: anchorDate,
     next_annual_fee_due_at: nextDueAt,
@@ -269,6 +278,7 @@ async function provisionStarterKit({ client, customerId, userId, accountNumber, 
          card_issued_at = NOW(),
          card_annual_fee_last_charged_at = NOW(),
          card_annual_fee_years_paid = 0,
+         card_annual_fee_hold = FALSE,
          card_renewal_count = 0,
          card_ready_email_sent = FALSE,
          card_delivered_at = NULL,
@@ -458,33 +468,35 @@ async function processAnnualCardFeeForCustomer({
   const custRes = await client.query(
     `SELECT id, user_id, account_number, balance, account_operational_status,
             card_number, card_status, card_expiry_date, card_issued_at,
-            card_annual_fee_last_charged_at, card_annual_fee_years_paid, card_renewal_count, created_at
+            card_annual_fee_last_charged_at, card_annual_fee_years_paid, card_annual_fee_hold,
+            card_renewal_count, created_at
      FROM customers
      WHERE id = $1 FOR UPDATE`,
     [customerId]
   );
 
   if (custRes.rows.length === 0) {
-    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'CUSTOMER_NOT_FOUND' };
+    return { charged: false, holdApplied: false, cyclesCharged: 0, totalDeducted: 0, reason: 'CUSTOMER_NOT_FOUND' };
   }
 
   const customer = custRes.rows[0];
   if (!customer.card_number || ['Not Issued', 'Closed'].includes(customer.card_status)) {
-    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'NO_ACTIVE_CARD' };
+    return { charged: false, holdApplied: false, cyclesCharged: 0, totalDeducted: 0, reason: 'NO_ACTIVE_CARD' };
   }
   if (customer.account_operational_status === 'Closed') {
-    return { charged: false, cyclesCharged: 0, totalDeducted: 0, reason: 'ACCOUNT_CLOSED' };
+    return { charged: false, holdApplied: false, cyclesCharged: 0, totalDeducted: 0, reason: 'ACCOUNT_CLOSED' };
   }
 
   const now = new Date();
   const lifecycle = computeCardLifecycleInfo(customer, now);
   const cyclesRequested = lifecycle.years_due > 0
     ? lifecycle.years_due
-    : (forceChargeOneCycle ? 1 : 0);
+    : ((customer.card_annual_fee_hold || forceChargeOneCycle) ? 1 : 0);
 
   if (cyclesRequested === 0) {
     return {
       charged: false,
+      holdApplied: Boolean(customer.card_annual_fee_hold),
       cyclesCharged: 0,
       totalDeducted: 0,
       reason: 'NOT_DUE',
@@ -497,23 +509,47 @@ async function processAnnualCardFeeForCustomer({
   let yearsPaid = parseInt(customer.card_annual_fee_years_paid || 0, 10);
   let cyclesCharged = 0;
   let totalDeducted = 0;
+  let holdApplied = false;
   const masked = maskCardNumber(customer.card_number);
+  const hadHoldBefore = Boolean(customer.card_annual_fee_hold);
 
   for (let i = 0; i < cyclesRequested; i++) {
     if (currentBalance < CARD_ANNUAL_FEE) {
-      if (cyclesCharged === 0 && triggerSource !== 'AUTO') {
-        const err = new Error(
-          `Insufficient balance for yearly card maintenance charge (BDT ${CARD_ANNUAL_FEE.toFixed(2)} required, available: BDT ${currentBalance.toFixed(2)}).`
+      // Account balance < BDT 690: keep all account features intact, place HOLD strictly on Debit Card purchases
+      await client.query(
+        `UPDATE customers
+         SET card_annual_fee_hold = TRUE,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [customer.id]
+      );
+      holdApplied = true;
+
+      if (!hadHoldBefore) {
+        await client.query(
+          `INSERT INTO notifications (user_id, title, message, channel)
+           VALUES ($1, $2, $3, 'IN_APP')`,
+          [
+            customer.user_id,
+            '🚫 কার্ড কেনাকাটা সাময়িক স্থগিত (বার্ষিক চার্জ ৳৬৯০ বকেয়া)',
+            `আপনার ডেবিট কার্ড (${masked})-এর বাৎসরিক চার্জ ৳৬৯০.০০ পরিশোধের জন্য অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই। অ্যাকাউন্টের বাকি সব সেবা স্বাভাবিক থাকবে, তবে ৳৬৯০ জমা না দেওয়া পর্যন্ত এই কার্ড দিয়ে কোনো কেনাকাটা/পেমেন্ট করা যাবে না।`
+          ]
         );
-        err.statusCode = 400;
-        err.code = 'INSUFFICIENT_BALANCE';
-        err.required_fee = CARD_ANNUAL_FEE;
-        err.available_balance = currentBalance;
-        throw err;
+        await client.query(
+          `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+           VALUES ($1, 'CARD_ANNUAL_FEE_HOLD_SET', 'customers', $2, $3, $4)`,
+          [
+            adminUserId || customer.user_id,
+            String(customer.id),
+            JSON.stringify({ trigger: triggerSource, card_masked: masked, available_balance: currentBalance, required_fee: CARD_ANNUAL_FEE }),
+            ip || '127.0.0.1',
+          ]
+        );
       }
       break;
     }
 
+    const isLastRequestedCycle = i === cyclesRequested - 1;
     const balRes = await client.query(
       `UPDATE customers
        SET balance = balance - $1,
@@ -534,9 +570,10 @@ async function processAnnualCardFeeForCustomer({
       `UPDATE customers
        SET card_annual_fee_last_charged_at = $1,
            card_annual_fee_years_paid = $2,
+           card_annual_fee_hold = $3,
            updated_at = NOW()
-       WHERE id = $3`,
-      [cursorDate.toISOString(), yearsPaid, customer.id]
+       WHERE id = $4`,
+      [cursorDate.toISOString(), yearsPaid, !isLastRequestedCycle && hadHoldBefore, customer.id]
     );
 
     const txnNum = `TXN-YFEE-${Date.now()}-${customer.id}-${yearsPaid}`;
@@ -561,8 +598,10 @@ async function processAnnualCardFeeForCustomer({
        VALUES ($1, $2, $3, 'IN_APP')`,
       [
         customer.user_id,
-        '💳 বার্ষিক ডেবিট কার্ড চার্জ (৳৬৯০) কর্তন',
-        `আপনার ডেবিট কার্ড (${masked})-এর বাৎসরিক রক্ষণাবেক্ষণ চার্জ (বছর #${yearsPaid}) বাবদ ৳৬৯০.০০ আপনার অ্যাকাউন্ট থেকে কর্তন করা হয়েছে। বর্তমান ব্যালেন্স: ৳${currentBalance.toFixed(2)}।`
+        hadHoldBefore ? '✅ বার্ষিক চার্জ ৳৬৯০ পরিশোধিত — কার্ড কেনাকাটা পুনরায় সচল!' : '💳 বার্ষিক ডেবিট কার্ড চার্জ (৳৬৯০) কর্তন',
+        hadHoldBefore
+          ? `আপনার ডিপোজিট/ব্যালেন্স থেকে বকেয়া বার্ষিক কার্ড চার্জ (বছর #${yearsPaid}) ৳৬৯০.০০ কর্তন করা হয়েছে। এখন আপনার কার্ড (${masked}) দিয়ে পুনরায় কেনাকাটা ও পেমেন্ট করা যাবে! বর্তমান ব্যালেন্স: ৳${currentBalance.toFixed(2)}।`
+          : `আপনার ডেবিট কার্ড (${masked})-এর বাৎসরিক রক্ষণাবেক্ষণ চার্জ (বছর #${yearsPaid}) বাবদ ৳৬৯০.০০ আপনার অ্যাকাউন্ট থেকে কর্তন করা হয়েছে। বর্তমান ব্যালেন্স: ৳${currentBalance.toFixed(2)}।`
       ]
     );
 
@@ -577,6 +616,7 @@ async function processAnnualCardFeeForCustomer({
           year_number: yearsPaid,
           fee: CARD_ANNUAL_FEE,
           card_masked: masked,
+          hold_cleared: hadHoldBefore && isLastRequestedCycle,
           balance_after: currentBalance,
         }),
         ip || '127.0.0.1',
@@ -586,16 +626,20 @@ async function processAnnualCardFeeForCustomer({
 
   return {
     charged: cyclesCharged > 0,
+    holdApplied,
+    holdCleared: hadHoldBefore && !holdApplied && cyclesCharged > 0,
     cyclesCharged,
     totalDeducted,
     yearsPaid,
     newBalance: currentBalance,
+    availableBalance: currentBalance,
     nextDueAt: addCalendarYears(cursorDate, 1),
+    reason: holdApplied ? 'INSUFFICIENT_BALANCE_HOLD_SET' : (cyclesCharged > 0 ? 'CHARGED' : 'NOT_DUE'),
   };
 }
 
 /**
- * Background / startup sweep: collects due BDT 690 yearly charges for any customer whose 1-year anniversary elapsed.
+ * Background / startup sweep: checks 1-year card anniversaries and settles pending BDT 690 holds.
  */
 async function collectAllDueAnnualCardFees(db) {
   let processed = 0;
@@ -607,7 +651,10 @@ async function collectAllDueAnnualCardFees(db) {
        WHERE card_number IS NOT NULL
          AND card_status NOT IN ('Not Issued', 'Closed')
          AND COALESCE(account_operational_status, 'Active') != 'Closed'
-         AND COALESCE(card_annual_fee_last_charged_at, card_issued_at, card_delivered_at, created_at) + INTERVAL '1 year' <= NOW()`
+         AND (
+           COALESCE(card_annual_fee_hold, FALSE) = TRUE
+           OR COALESCE(card_annual_fee_last_charged_at, card_issued_at, card_delivered_at, created_at) + INTERVAL '1 year' <= NOW()
+         )`
     );
 
     for (const row of dueRes.rows) {

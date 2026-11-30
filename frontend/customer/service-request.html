@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>New Service Request - Smart Banking Portal</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.6">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.7">
 </head>
 <body>
   <div class="app-layout">
@@ -130,7 +130,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.6"></script>
+  <script src="/assets/js/common.js?v=4.7"></script>
   <script>
     window.Auth.requireAuth('CUSTOMER');
     window.UI.renderCustomerSidebar('new-request');
@@ -261,7 +261,7 @@
       } else if (isRenew) {
         currentFeeAmount = 0;
         titleEl.innerText = '🔁 ৫-বছর মেয়াদী ডেবিট কার্ড নবায়ন (Card Renewal)';
-        subEl.innerText = 'কার্ডের ৫ বছর মেয়াদ শেষে নবায়ন করলে আপনার ১৬-ডিজিট কার্ড নম্বর হুবহু একই থাকবে, শুধু নতুন CVC ও পরবর্তী ৫ বছরের মেয়াদ যুক্ত হবে। (বার্ষিক রক্ষণাবেক্ষণ চার্জ: ৳৬৯০/বছর)';
+        subEl.innerText = 'কার্ডের ৫ বছর মেয়াদ শেষে নবায়ন করলে আপনার ১৬-ডিজিট কার্ড নম্বর ও CVC নম্বর দুটোই হুবহু একই থাকবে, শুধু পরবর্তী ৫ বছরের মেয়াদ যুক্ত হবে। (বার্ষিক রক্ষণাবেক্ষণ চার্জ: ৳৬৯০/বছর — অ্যাকাউন্টে ৳৬৯০ না থাকলে জমা হওয়া পর্যন্ত কার্ডে কেনাকাটা বন্ধ থাকবে)।';
         leavesGrp.style.display = 'none';
         bundleWrap.style.display = 'none';
       } else if (isActivate) {
@@ -330,7 +330,7 @@
           ACC_OPEN: '💡 <strong>Smart Banking PLC নিয়ম:</strong> আবেদনকারীর NID/পাসপোর্ট, ২ কপি ছবি, নমিনির NID ও ছবি, ইউটিলিটি বিল এবং আয়ের প্রমাণ (Salary Certificate / Trade License)। প্রাথমিক জমা ৫০০ টাকা।',
           CARD_NEW: '💡 <strong>কার্ড সেবা নিয়ম:</strong> নতুন অ্যাকাউন্টের সাথে ৫ বছর মেয়াদী প্রথম কার্ড বিনামূল্যে ইস্যু হয় (বার্ষিক রক্ষণাবেক্ষণ চার্জ ৳৬৯০/বছর)। ডেলিভারির পর ড্যাশবোর্ডে গিয়ে অ্যাক্টিভ করুন।',
           CARD_REPLACE: '💡 <strong>কার্ড রি-ইস্যু / রিপ্লেসমেন্ট নিয়ম (ফি: ৳৩৪৫):</strong> অ্যাকাউন্টে ৳৩৪৫ থাকলে আবেদন করতে পারবেন। পুরনো কার্ডের হুবহু একই ১৬-ডিজিট নম্বর থাকবে, শুধু নতুন CVC পরিবর্তন হয়ে শাখা পিকআপ ও ডেলিভারি প্রসেস সম্পন্ন হবে।',
-          CARD_RENEW: '💡 <strong>৫-বছর মেয়াদী কার্ড নবায়ন (Renewal):</strong> কার্ডের ৫ বছর মেয়াদ শেষে একই কার্ড নম্বর অপরিবর্তিত রেখে নতুন CVC ও পরবর্তী ৫ বছরের মেয়াদ দিয়ে কার্ড নবায়ন করা হয়।',
+          CARD_RENEW: '💡 <strong>৫-বছর মেয়াদী কার্ড নবায়ন (Renewal):</strong> কার্ডের ৫ বছর মেয়াদ শেষে কার্ড নম্বর ও CVC দুটোই অপরিবর্তিত রেখে শুধু পরবর্তী ৫ বছরের মেয়াদ বাড়িয়ে নবায়ন করা হয় (CVC শুধু রি-ইস্যুতে পরিবর্তন হয়)।',
           CHEQUE_BOOK: '💡 <strong>চেকবই রিকোয়েস্ট নিয়ম (ফি: ৳৩৪৫):</strong> প্রথম ১০ পাতার চেকবই নতুন অ্যাকাউন্টে বিনামূল্যে দেওয়া হয়। অতিরিক্ত চেকবইয়ের জন্য ৩৪৫ টাকা অ্যাকাউন্ট ব্যালেন্স থেকে কাটা হবে।',
           CARD_AND_CHEQUE: '💡 <strong>কার্ড ও চেকবই বান্ডেল (ফি: ৳৬৯০):</strong> কার্ড রি-ইস্যু (একই নম্বর, নতুন CVC — ৳৩৪৫) এবং অতিরিক্ত চেকবই (৳৩৪৫) একসাথে পেতে অ্যাকাউন্ট থেকে ৬৯০ টাকা কাটা হবে।',
           CARD_ACTIVATE: '💡 <strong>ব্লক কার্ড অ্যাক্টিভেশন:</strong> নিরাপত্তা যাচাইয়ের জন্য নিচের কমেন্ট বক্সে কার্ডটি অ্যাক্টিভ করার কারণ বিস্তারিত লিখুন।',

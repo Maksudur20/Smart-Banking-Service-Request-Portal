@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>কার্ড ও চেকবই ডেস্ক - Smart Banking PLC Admin</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.6">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=4.7">
   <style>
     .desk-actions-col {
       display: flex;
@@ -92,7 +92,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.6"></script>
+  <script src="/assets/js/common.js?v=4.7"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('cards-cheques');
@@ -158,11 +158,12 @@
                 </div>
                 <div style="margin-top:4px;">${window.UI.renderStatusBadge(cStatus)}</div>
                 ${lc.has_card ? `
-                  <div style="font-size:0.72rem; margin-top:5px; color:${lc.is_annual_fee_due ? '#b91c1c' : '#475569'};">
+                  <div style="font-size:0.72rem; margin-top:5px; color:${lc.is_annual_fee_due || lc.annual_fee_hold ? '#b91c1c' : '#475569'};">
                     💳 ${isBn ? 'বার্ষিক ৳৬৯০:' : 'Yearly 690:'} ${isBn ? `${yearsPaid} বছর পরিশোধিত` : `${yearsPaid} yr paid`} (${isBn ? 'পরবর্তী:' : 'Next:'} ${nextDueStr})
-                    ${lc.is_annual_fee_due ? `<span style="background:#fee2e2;color:#b91c1c;padding:0 5px;border-radius:4px;font-weight:700;">DUE ৳${lc.due_amount}</span>` : ''}
+                    ${lc.is_annual_fee_due || lc.annual_fee_hold ? `<span style="background:#fee2e2;color:#b91c1c;padding:0 5px;border-radius:4px;font-weight:700;">HOLD (DUE ৳${lc.due_amount || 690})</span>` : ''}
                   </div>
                 ` : ''}
+                ${lc.annual_fee_hold ? `<div style="font-size:0.71rem; color:#b91c1c; font-weight:700; margin-top:2px;">🚫 ${isBn ? 'কেনাকাটা বন্ধ (৳৬৯০ বকেয়া)' : 'Card Shopping Blocked (690 Hold)'}</div>` : ''}
                 ${lc.is_renewal_due ? `<div style="font-size:0.71rem; color:#b91c1c; font-weight:700; margin-top:2px;">⚠️ ${isBn ? '৫-বছর মেয়াদ শেষ (Renewal)' : '5-Yr Expired (Renewal Due)'}</div>` : ''}
                 ${c.card_ready_email_sent ? `<div style="font-size:0.72rem; color:#0284c7; margin-top:4px; font-weight:600;">📧 Ready Email Sent</div>` : ''}
               </td>
@@ -178,10 +179,10 @@
                   <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'রি-ইস্যু করবেন? কার্ড নম্বর হুবহু এক থাকবে, শুধু নতুন CVC পরিবর্তন হয়ে Pending Pickup হবে।' : 'Re-issue card? Exact same Card Number will be kept and only CVC will rotate.'}')" class="mini-btn mini-btn-replace">
                     🔄 ${isBn ? 'রি-ইস্যু (একই নম্বর, নতুন CVC)' : 'Re-issue (Same No, New CVC)'}
                   </button>
-                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/renew-card', {}, true, '${isBn ? '৫-বছর মেয়াদী কার্ড রিনিউ করবেন? একই কার্ড নম্বর থাকবে, নতুন CVC ও +৫ বছর মেয়াদ সেট হবে।' : 'Process 5-Year Renewal? Keeps same Card Number, sets new CVC & +5 yrs validity.'}')" class="mini-btn mini-btn-email">
-                    🔁 ${isBn ? '৫-বছর কার্ড রিনিউয়াল (+৫ বছর)' : 'Renew Card (+5 Yrs, New CVC)'}
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/renew-card', {}, true, '${isBn ? '৫-বছর মেয়াদী কার্ড রিনিউ করবেন? কার্ড নম্বর ও CVC দুটোই হুবহু এক থাকবে, শুধু +৫ বছর মেয়াদ বাড়বে।' : 'Process 5-Year Renewal? Keeps same Card Number & same CVC, extending expiry +5 yrs.'}')" class="mini-btn mini-btn-email">
+                    🔁 ${isBn ? '৫-বছর রিনিউয়াল (একই নম্বর ও CVC)' : 'Renew Card (Same No & CVC, +5 Yr)'}
                   </button>
-                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/charge-annual-fee', { force: true }, true, '${isBn ? 'গ্রাহকের অ্যাকাউন্ট থেকে বার্ষিক কার্ড রক্ষণাবেক্ষণ চার্জ ৳৬৯০ কর্তন করবেন?' : 'Collect Yearly Debit Card charge of BDT 690 from customer balance?'}')" class="mini-btn mini-btn-block" style="background:#fffbeb; color:#b45309; border-color:#fde68a;">
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/charge-annual-fee', { force: true }, true, '${isBn ? 'বার্ষিক কার্ড চার্জ ৳৬৯০ কর্তন করবেন? অ্যাকাউন্টে ৳৬৯০ না থাকলে বাকি সব সেবা সচল রেখে শুধু কার্ডে কেনাকাটা বন্ধ (Hold) হবে।' : 'Collect Yearly Card fee BDT 690? If balance < 690, account stays normal while Card Purchases go on Hold.'}')" class="mini-btn mini-btn-block" style="background:#fffbeb; color:#b45309; border-color:#fde68a;">
                     💰 ${isBn ? 'বার্ষিক চার্জ কর্তন (৳৬৯০)' : 'Charge Yearly Fee (BDT 690)'}
                   </button>
                   ${cStatus === 'Blocked' ? `
