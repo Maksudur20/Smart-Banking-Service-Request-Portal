@@ -14,6 +14,16 @@ const { t } = require('../utils/i18n');
 
 const activeAdminOTPs = new Map(); // Admin 2FA OTPs: email -> { otp, expiresAt, attempts, user }
 const passwordResetOTPs = new Map(); // Password Reset OTPs: email -> { otp, expiresAt, attempts, user }
+const cardPinOTPs = new Map(); // Card PIN Set / Change / Recovery OTPs: otpToken -> { otp, customerId, userId, email, maskedCard, mode, expiresAt, attempts }
+
+function maskEmailAddress(email) {
+  const s = String(email || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 1) return s;
+  const local = s.slice(0, at);
+  const domain = s.slice(at);
+  return `${local.slice(0, 2)}${'*'.repeat(Math.max(2, local.length - 2))}${domain}`;
+}
 
 /**
  * Verify a 6-digit OTP against an in-memory OTP store with expiry and attempt limit
@@ -656,15 +666,19 @@ async function getMe(req, res) {
 
   const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(u.card_status);
   const maskedCard = u.card_number ? maskCardNumber(u.card_number) : null;
+  const hasCardPin = Boolean(u.card_pin_hash);
+  const safeUser = { ...u };
+  delete safeUser.card_pin_hash;
   const cardLifecycle = computeCardLifecycleInfo(u);
 
   res.json({
     success: true,
     user: {
-      ...u,
+      ...safeUser,
       card_number: cardDelivered ? u.card_number : null,
       card_number_masked: maskedCard,
       card_cvc: cardDelivered ? (u.card_cvc || null) : null,
+      has_card_pin: hasCardPin,
       card_lifecycle: cardLifecycle,
       customer: {
         id: u.customer_id,
@@ -688,6 +702,7 @@ async function getMe(req, res) {
         card_number: cardDelivered ? u.card_number : null,
         card_number_masked: maskedCard,
         card_cvc: cardDelivered ? (u.card_cvc || null) : null,
+        has_card_pin: hasCardPin,
         card_status: u.card_status || 'Not Issued',
         card_expiry_date: u.card_expiry_date || null,
         card_issued_at: u.card_issued_at || null,
@@ -1006,7 +1021,10 @@ async function activateMyCard(req, res, next) {
     }
 
     await db.query(
-      `UPDATE customers SET card_status = 'Active', updated_at = NOW() WHERE id = $1`,
+      `UPDATE customers
+       SET card_status = 'Active',
+           updated_at = NOW()
+       WHERE id = $1`,
       [customer.id]
     );
 
@@ -1049,6 +1067,223 @@ async function activateMyCard(req, res, next) {
       success: true,
       card_status: 'Active',
       message: t(req, '✅ আপনার ডেবিট কার্ড সফলভাবে অ্যাক্টিভ করা হয়েছে!', '✅ Your debit card has been activated successfully!')
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Step 1: Request 6-Digit Email OTP to Set (new card), Change, or Recover Forgotten 4-Digit Debit Card PIN
+ */
+async function requestMyCardPinOTP(req, res, next) {
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
+    }
+
+    const custRes = await db.query(
+      `SELECT c.id, c.user_id, c.account_number, c.card_number, c.card_status, c.card_pin_hash,
+              u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.id = $1`,
+      [req.user.customer_id]
+    );
+
+    if (custRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
+    }
+
+    const customer = custRes.rows[0];
+    if (!customer.card_number || ['Not Issued', 'Pending Pickup', 'Closed'].includes(customer.card_status)) {
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'পিন সেট করতে আগে ব্রাঞ্চ থেকে ডেলিভারিকৃত একটি ডেবিট কার্ড থাকতে হবে।', 'A delivered debit card is required before setting or recovering a PIN.')
+      });
+    }
+    if (customer.card_status === 'Blocked') {
+      return res.status(403).json({
+        success: false,
+        message: t(req, 'ব্লককৃত কার্ডের পিন সেট বা রিকভার করা যাবে না।', 'Cannot set or recover PIN for a blocked debit card.')
+      });
+    }
+
+    const requestedMode = String(req.body?.mode || '').trim().toUpperCase();
+    const mode = requestedMode === 'RECOVERY'
+      ? 'RECOVERY'
+      : (customer.card_pin_hash ? 'CHANGE' : 'SET');
+    const maskedCard = maskCardNumber(customer.card_number);
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpToken = crypto.randomBytes(16).toString('hex');
+
+    cardPinOTPs.set(otpToken, {
+      otp,
+      customerId: customer.id,
+      userId: customer.user_id,
+      email: customer.email,
+      maskedCard,
+      mode,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
+    });
+
+    const mailRes = await emailService.sendCardPinOTP(customer.email, customer.full_name, otp, { maskedCard, mode });
+    const maskedEmail = maskEmailAddress(customer.email);
+
+    const payload = {
+      success: true,
+      mode,
+      otp_token: otpToken,
+      masked_email: maskedEmail,
+      email_delivered: Boolean(mailRes?.delivered),
+      expires_in_seconds: 600,
+      message: mode === 'RECOVERY'
+        ? t(req, `📧 পিন রিকভারি OTP আপনার ইমেইল (${maskedEmail})-এ পাঠানো হয়েছে। OTP ও নতুন ৪-ডিজিট পিন দিন।`, `📧 Card PIN recovery OTP sent to ${maskedEmail}. Enter the OTP and your new 4-digit PIN.`)
+        : t(req, `📧 ৪-ডিজিটের কার্ড পিন সেট করার OTP আপনার ইমেইল (${maskedEmail})-এ পাঠানো হয়েছে।`, `📧 Card PIN verification OTP sent to ${maskedEmail}.`),
+    };
+    if (mailRes && mailRes.dev_otp) {
+      payload.dev_otp = mailRes.dev_otp;
+    }
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Step 2: Verify 6-Digit Email OTP and Set / Recover 4-Digit Debit Card PIN
+ */
+async function confirmMyCardPinWithOTP(req, res, next) {
+  try {
+    if (!req.user.customer_id) {
+      return res.status(403).json({ success: false, message: t(req, 'গ্রাহক অ্যাকাউন্ট আবশ্যক।', 'Customer account required.') });
+    }
+
+    const rawPin = String(req.body?.pin || req.body?.new_pin || '').trim();
+    const confirmPin = req.body?.confirm_pin !== undefined ? String(req.body.confirm_pin).trim() : rawPin;
+    const otp = String(req.body?.otp || '').trim();
+    const otpToken = String(req.body?.otp_token || '').trim();
+
+    if (!/^\d{4}$/.test(rawPin)) {
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'ডেবিট কার্ড পিন অবশ্যই ৪ ডিজিটের সংখ্যা হতে হবে (যেমন: 4829)।', 'Debit Card PIN must be exactly 4 digits (e.g. 4829).')
+      });
+    }
+    if (rawPin !== confirmPin) {
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'নতুন পিন এবং কনফার্ম পিন মিলছে না।', 'PIN and Confirm PIN do not match.')
+      });
+    }
+    if (!otpToken || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        code: 'OTP_REQUIRED',
+        message: t(req, 'অনুগ্রহ করে প্রথমে ইমেইলে OTP পাঠান এবং প্রাপ্ত ৬-ডিজিটের কোডটি লিখুন।', 'Please request an Email OTP first and enter the 6-digit verification code.')
+      });
+    }
+
+    const rec = cardPinOTPs.get(otpToken);
+    if (!rec || rec.customerId !== req.user.customer_id) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_OTP',
+        message: t(req, 'OTP সেশন পাওয়া যায়নি বা মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার OTP পাঠান।', 'OTP session not found or expired. Please request a new OTP.')
+      });
+    }
+    if (Date.now() > rec.expiresAt) {
+      cardPinOTPs.delete(otpToken);
+      return res.status(400).json({
+        success: false,
+        code: 'OTP_EXPIRED',
+        message: t(req, 'OTP কোডের মেয়াদ উত্তীর্ণ হয়েছে। নতুন OTP পাঠান।', 'OTP code expired. Please request a new OTP.')
+      });
+    }
+    if (rec.otp !== otp) {
+      rec.attempts = (rec.attempts || 0) + 1;
+      const left = 5 - rec.attempts;
+      if (rec.attempts >= 5) {
+        cardPinOTPs.delete(otpToken);
+        return res.status(429).json({
+          success: false,
+          code: 'OTP_LOCKED',
+          message: t(req, 'একাধিকবার ভুল OTP দেওয়ায় কোড বাতিল হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।', 'Too many wrong OTP attempts. Code invalidated; please request a new OTP.')
+        });
+      }
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_OTP',
+        message: t(req, `ভুল OTP কোড (${left} বার চেষ্টা বাকি)। আপনার ইমেইল চেক করে ৬-ডিজিট কোড লিখুন।`, `Invalid OTP code (${left} attempt(s) remaining).`)
+      });
+    }
+
+    const custRes = await db.query(
+      `SELECT c.id, c.user_id, c.account_number, c.card_number, c.card_status, u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.id = $1`,
+      [req.user.customer_id]
+    );
+    if (custRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: t(req, 'গ্রাহক তথ্য পাওয়া যায়নি।', 'Customer profile not found.') });
+    }
+    const customer = custRes.rows[0];
+    if (!customer.card_number || ['Not Issued', 'Pending Pickup', 'Closed', 'Blocked'].includes(customer.card_status)) {
+      return res.status(400).json({
+        success: false,
+        message: t(req, 'কার্ডটি সক্রিয় বা ডেলিভারিকৃত অবস্থায় নেই।', 'Card is not eligible for PIN update.')
+      });
+    }
+
+    cardPinOTPs.delete(otpToken);
+
+    const pinHash = await bcrypt.hash(rawPin, 10);
+    await db.query(`UPDATE customers SET card_pin_hash = $1, updated_at = NOW() WHERE id = $2`, [pinHash, customer.id]);
+
+    const masked = maskCardNumber(customer.card_number);
+    const isRecovery = rec.mode === 'RECOVERY';
+    const auditAction = isRecovery ? 'CUSTOMER_CARD_PIN_RECOVERED' : 'CUSTOMER_CARD_PIN_SET';
+
+    await db.query(
+      `INSERT INTO notifications (user_id, title, message, channel)
+       VALUES ($1, $2, $3, 'IN_APP')`,
+      [
+        customer.user_id,
+        isRecovery ? '🔓 কার্ড পিন রিকভারি সফল — কেনাকাটা সচল' : '🔢 নতুন কার্ডের পিন সেট সফল — কেনাকাটা সচল',
+        isRecovery
+          ? `Email OTP যাচাইয়ের মাধ্যমে আপনার ডেবিট কার্ড (${masked})-এর নতুন ৪-ডিজিট পিন রিকভারি সম্পন্ন হয়েছে। এখন সহজেই কেনাকাটা করতে পারবেন।`
+          : `Email OTP যাচাইয়ের মাধ্যমে আপনার ডেবিট কার্ড (${masked})-এর ৪-ডিজিটের পিন সেট করা হয়েছে। এখন E-Commerce বা POS কেনাকাটা করতে পারবেন।`
+      ]
+    );
+
+    await db.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details, ip_address)
+       VALUES ($1, $2, 'customers', $3, $4, $5)`,
+      [
+        req.user.id,
+        auditAction,
+        String(customer.id),
+        JSON.stringify({ card_masked: masked, account_number: customer.account_number, mode: rec.mode }),
+        req.ip || '127.0.0.1'
+      ]
+    );
+
+    try {
+      await emailService.sendCardPinChangedNotice(customer.email, customer.full_name, masked, rec.mode);
+    } catch (mailErr) {
+      console.error('[Card PIN Notice Email Error]:', mailErr.message);
+    }
+
+    res.json({
+      success: true,
+      has_card_pin: true,
+      mode: rec.mode,
+      message: isRecovery
+        ? t(req, '✅ কার্ড পিন সফলভাবে রিকভার ও সেট হয়েছে! এখন নতুন পিন দিয়ে কেনাকাটা করতে পারবেন।', '✅ Card PIN recovered successfully! You can now shop with your new PIN.')
+        : t(req, '✅ আপনার নতুন কার্ডের ৪-ডিজিট পিন সফলভাবে সেট হয়েছে! এখন কেনাকাটা করতে পারবেন।', '✅ Your new 4-digit Card PIN is set! You can now make purchases.')
     });
   } catch (err) {
     next(err);
@@ -1244,12 +1479,13 @@ async function purchaseWithMyCard(req, res, next) {
     });
 
     const custRes = await client.query(
-      `SELECT id, user_id, account_number, balance, account_operational_status,
-              card_number, card_status, card_expiry_date, card_annual_fee_hold,
-              card_issued_at, card_annual_fee_last_charged_at, card_annual_fee_years_paid,
-              card_renewal_count, created_at
-       FROM customers
-       WHERE id = $1 FOR UPDATE`,
+      `SELECT c.id, c.user_id, c.account_number, c.balance, c.account_operational_status,
+              c.card_number, c.card_status, c.card_expiry_date, c.card_annual_fee_hold,
+              c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid,
+              c.card_renewal_count, c.created_at, u.full_name, u.email
+       FROM customers c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.id = $1 FOR UPDATE`,
       [req.user.customer_id]
     );
     const customer = custRes.rows[0];
@@ -1372,12 +1608,31 @@ async function purchaseWithMyCard(req, res, next) {
 
     await client.query('COMMIT');
 
+    const orderId = `POS-${Date.now().toString().slice(-6)}`;
+    let mailRes = null;
+    try {
+      mailRes = await emailService.sendEcommerceReceiptEmail(customer.email, customer.full_name, {
+        orderId,
+        transactionNumber: txnNum,
+        storeName: merchant,
+        items: [{ name: merchant, qty: 1, price: amountNum }],
+        totalAmount: amountNum,
+        remainingBalance: newBal,
+        maskedCard: masked,
+        verificationMethod: 'PORTAL_POS',
+        purchasedAt: new Date(),
+      });
+    } catch (mailErr) {
+      console.error('[Card Purchase Receipt Email Error]:', mailErr.message);
+    }
+
     res.json({
       success: true,
       transaction_number: txnNum,
       merchant,
       amount: amountNum,
       balance: newBal,
+      email_sent: Boolean(mailRes?.delivered),
       message: t(
         req,
         `✅ ${merchant}-এ ডেবিট কার্ড দিয়ে ৳${amountNum.toFixed(2)} কেনাকাটা সফল হয়েছে! বর্তমান ব্যালেন্স: ৳${newBal.toFixed(2)}`,
@@ -1412,6 +1667,9 @@ module.exports = {
   getMe,
   updateProfile,
   activateMyCard,
+  requestMyCardPinOTP,
+  confirmMyCardPinWithOTP,
+  setMyCardPin: confirmMyCardPinWithOTP,
   blockMyCard,
   payMyCardAnnualFee,
   purchaseWithMyCard,

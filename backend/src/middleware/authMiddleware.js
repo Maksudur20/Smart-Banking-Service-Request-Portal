@@ -32,7 +32,7 @@ async function authenticateToken(req, res, next) {
              c.monthly_income, c.source_of_funds, c.account_type, c.kyc_status,
              c.kyc_rejection_reason, c.account_operational_status, c.balance,
              c.nominee_name, c.nominee_relation, c.nominee_nid, c.nid_number,
-             c.card_number, c.card_cvc, c.card_status, c.card_expiry_date,
+             c.card_number, c.card_cvc, c.card_pin_hash, c.card_status, c.card_expiry_date,
              c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid, c.card_annual_fee_hold, c.card_renewal_count,
              c.cheque_book_leaves_remaining, c.initial_card_issued, c.initial_cheque_book_issued, c.created_at,
              a.id AS admin_id, a.staff_reference, a.department
@@ -103,7 +103,7 @@ async function optionalAuth(req, res, next) {
              c.monthly_income, c.source_of_funds, c.account_type, c.kyc_status,
              c.kyc_rejection_reason, c.account_operational_status, c.balance,
              c.nominee_name, c.nominee_relation, c.nominee_nid, c.nid_number,
-             c.card_number, c.card_cvc, c.card_status, c.card_expiry_date,
+             c.card_number, c.card_cvc, c.card_pin_hash, c.card_status, c.card_expiry_date,
              c.card_issued_at, c.card_annual_fee_last_charged_at, c.card_annual_fee_years_paid, c.card_annual_fee_hold, c.card_renewal_count,
              c.cheque_book_leaves_remaining, c.initial_card_issued, c.initial_cheque_book_issued, c.created_at,
              a.id AS admin_id, a.staff_reference, a.department

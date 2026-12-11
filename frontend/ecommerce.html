@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartMart Demo E-Commerce Store — Smart Banking Debit Card Pay</title>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=5.2">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body.ec-body {
+      background: #f1f5f9;
+      min-height: 100vh;
+      margin: 0;
+      color: #0f172a;
+    }
+    .ec-topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #065f46 100%);
+      color: #ffffff;
+      padding: 16px 28px;
+      border-bottom: 3px solid #10b981;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+    }
+    .ec-topbar-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .ec-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ec-logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+      flex-shrink: 0;
+    }
+    .ec-container {
+      max-width: 1460px;
+      margin: 26px auto;
+      padding: 0 24px 72px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(340px, 440px);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .ec-container { grid-template-columns: 1fr; padding: 0 16px 64px; }
+    }
+    .ec-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .ec-cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .ec-pill {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ec-pill.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .ec-products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .ec-prod-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ec-prod-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+    .ec-prod-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ecfdf5, #eff6ff);
+      border: 1px solid #d1fae5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+    }
+    .ec-checkout-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      position: sticky;
+      top: 20px;
+    }
+    .ec-method-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .ec-method-btn {
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .ec-method-btn.active {
+      border-color: #0284c7;
+      background: #eff6ff;
+      color: #0369a1;
+    }
+    .ec-cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 0.84rem;
+    }
+    .ec-qty-btn {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 6px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .ec-receipt-card {
+      margin-top: 16px;
+      background: #f0fdf4;
+      border: 2px solid #86efac;
+      border-radius: 12px;
+      padding: 16px;
+      color: #14532d;
+      line-height: 1.6;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body class="ec-body">
+  <header class="ec-topbar">
+    <div class="ec-topbar-inner">
+      <div class="ec-brand">
+        <div class="ec-logo">🛍️</div>
+        <div>
+          <div style="font-size:1.25rem; font-weight:800; letter-spacing:-0.01em;" data-bn="SmartMart ডেমো ই-কমার্স স্টোর" data-en="SmartMart Demo E-Commerce Store">SmartMart ডেমো ই-কমার্স স্টোর</div>
+          <div style="font-size:0.78rem; color:#cbd5e1;" data-bn="Smart Banking PLC ডেবিট কার্ড গেটওয়ে — Card PIN অথবা Email OTP পেমেন্ট" data-en="Powered by Smart Banking PLC Debit Card Gateway — Pay via Card PIN or Email OTP">Smart Banking PLC ডেবিট কার্ড গেটওয়ে — Card PIN অথবা Email OTP পেমেন্ট</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <a href="/customer/dashboard.html" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.3); font-weight:700;" data-bn="🏦 কাস্টমার ড্যাশবোর্ড" data-en="🏦 Customer Dashboard">🏦 কাস্টমার ড্যাশবোর্ড</a>
+        <a href="/other-bank-portal.html" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.3); font-weight:700;" data-bn="🏛️ পার্টনার ব্যাংক" data-en="🏛️ Partner Banks">🏛️ পার্টনার ব্যাংক</a>
+        <a href="/" class="btn btn-sm" style="background:#10b981; color:#fff; border:none; font-weight:700;" data-bn="🏠 হোম" data-en="🏠 Home">🏠 হোম</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="ec-container">
+    <!-- Left Column: Product Catalog -->
+    <section>
+      <div class="ec-filters">
+        <div class="ec-cat-pills" id="categoryPills"></div>
+        <input type="text" id="productSearchInput" class="form-control" style="max-width:240px; padding:7px 12px; font-size:0.84rem;" placeholder="পণ্য খুঁজুন..." data-bn="পণ্য খুঁজুন..." data-en="Search products...">
+      </div>
+      <div class="ec-products-grid" id="productsGrid">
+        <div style="grid-column:1/-1; text-align:center; padding:48px; color:#64748b;">Loading SmartMart catalog...</div>
+      </div>
+    </section>
+
+    <!-- Right Column: Cart & Debit Card Checkout -->
+    <aside class="ec-checkout-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; font-size:1.1rem; font-weight:800;" data-bn="🛒 শপিং কার্ট ও কার্ড পেমেন্ট" data-en="🛒 Cart &amp; Debit Card Checkout">🛒 শপিং কার্ট ও কার্ড পেমেন্ট</h3>
+        <span id="cartCountBadge" style="background:#0284c7; color:#fff; padding:2px 9px; border-radius:999px; font-size:0.75rem; font-weight:800;">0 items</span>
+      </div>
+
+      <div id="cartItemsContainer" style="max-height:190px; overflow-y:auto; margin-bottom:12px;"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:14px;">
+        <span style="font-weight:700; color:#475569; font-size:0.9rem;" data-bn="সর্বমোট মূল্য:" data-en="Total Payable:">সর্বমোট মূল্য:</span>
+        <span id="cartTotalDisplay" style="font-size:1.25rem; font-weight:900; color:#0f172a;">BDT 0.00</span>
+      </div>
+
+      <!-- Logged-in Helper Strip (shown when a Smart Banking token exists) -->
+      <div id="loggedInCardHelper" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:0.78rem; color:#1e3a8a;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="helperCustomerSummary">Loading logged-in card...</span>
+          <button type="button" id="btnAutoFillCard" class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:0.74rem; font-weight:700;" data-bn="⚡ আমার কার্ড বসান" data-en="⚡ Fill My Card">⚡ আমার কার্ড বসান</button>
+        </div>
+      </div>
+
+      <form id="checkoutForm">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label required" style="font-size:0.8rem;" data-bn="১৬-ডিজিটের ডেবিট কার্ড নম্বর" data-en="16-Digit Debit Card Number">১৬-ডিজিটের ডেবিট কার্ড নম্বর</label>
+          <input type="text" id="chkCardNumber" class="form-control" maxlength="19" placeholder="4532 1234 5678 9012" required style="font-family:ui-monospace, monospace; font-weight:700; letter-spacing:1px;">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label required" style="font-size:0.8rem;" data-bn="মেয়াদ (MM/YY)" data-en="Valid Thru (MM/YY)">মেয়াদ (MM/YY)</label>
+            <input type="text" id="chkExpiry" class="form-control" maxlength="7" placeholder="12/31" required style="font-family:ui-monospace, monospace; font-weight:700;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label required" style="font-size:0.8rem;" data-bn="নিরাপত্তা CVC (৩ ডিজিট)" data-en="Security CVC (3 Digits)">নিরাপত্তা CVC (৩ ডিজিট)</label>
+            <input type="password" id="chkCvc" class="form-control" maxlength="3" inputmode="numeric" placeholder="123" required style="font-family:ui-monospace, monospace; font-weight:700;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label" style="font-size:0.8rem;" data-bn="ডেলিভারি ঠিকানা (ঐচ্ছিক)" data-en="Shipping Address (Optional)">ডেলিভারি ঠিকানা (ঐচ্ছিক)</label>
+          <input type="text" id="chkAddress" class="form-control" placeholder="Dhaka, Bangladesh" data-bn="যেমন: ধানমন্ডি, ঢাকা" data-en="e.g. Dhanmondi, Dhaka">
+        </div>
+
+        <label class="form-label required" style="font-size:0.8rem; margin-bottom:6px; display:block;" data-bn="পেমেন্ট ভেরিফিকেশন মাধ্যম নির্বাচন করুন:" data-en="Select Payment Verification Method:">পেমেন্ট ভেরিফিকেশন মাধ্যম নির্বাচন করুন:</label>
+        <div class="ec-method-tabs">
+          <button type="button" class="ec-method-btn active" id="tabVerifyPin" onclick="setVerifyMethod('PIN')">
+            🔢 <span data-bn="Card PIN দিয়ে" data-en="With Card PIN">Card PIN দিয়ে</span>
+          </button>
+          <button type="button" class="ec-method-btn" id="tabVerifyOtp" onclick="setVerifyMethod('OTP')">
+            📧 <span data-bn="Email OTP দিয়ে" data-en="With Email OTP">Email OTP দিয়ে</span>
+          </button>
+        </div>
+
+        <!-- PIN Verification Box -->
+        <div id="pinVerifyBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <label class="form-label required" style="font-size:0.78rem; margin:0;" data-bn="৪-ডিজিটের কার্ড পিন (Card PIN)" data-en="4-Digit Debit Card PIN">৪-ডিজিটের কার্ড পিন (Card PIN)</label>
+            <button type="button" id="btnToggleEcomPinRecovery" style="background:none; border:none; color:#b45309; font-size:0.74rem; font-weight:700; cursor:pointer; padding:0; text-decoration:underline;" data-bn="🔓 পিন ভুলে গেছেন / Recovery PIN (OTP)" data-en="🔓 Forgot / Set PIN (Email OTP)">
+              🔓 পিন ভুলে গেছেন / Recovery PIN (OTP)
+            </button>
+          </div>
+          <input type="password" id="chkPin" class="form-control" maxlength="4" inputmode="numeric" placeholder="••••" style="font-family:ui-monospace, monospace; font-weight:800; font-size:1.1rem; letter-spacing:4px;">
+
+          <!-- Inline PIN Recovery / Setup via Email OTP -->
+          <div id="ecomPinRecoveryBox" style="display:none; margin-top:10px; padding:10px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">
+            <div style="font-size:0.76rem; font-weight:800; color:#92400e; margin-bottom:6px;" data-bn="🔓 Email OTP-র মাধ্যমে নতুন ৪-ডিজিট PIN সেট / রিকভার করুন:" data-en="🔓 Set or Recover 4-Digit Card PIN via Email OTP:">
+              🔓 Email OTP-র মাধ্যমে নতুন ৪-ডিজিট PIN সেট / রিকভার করুন:
+            </div>
+            <button type="button" id="btnSendEcomRecoveryOtp" class="btn btn-sm btn-block" style="background:#d97706; color:#fff; border:none; font-weight:700; margin-bottom:8px;">
+              📨 <span data-bn="কার্ডধারীর ইমেইলে Recovery OTP পাঠান" data-en="Send PIN OTP to Cardholder Email">কার্ডধারীর ইমেইলে Recovery OTP পাঠান</span>
+            </button>
+            <div id="ecomRecOtpBanner" style="display:none; font-size:0.73rem; color:#0369a1; background:#fff; border:1px solid #bae6fd; border-radius:6px; padding:6px 8px; margin-bottom:8px;"></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+              <input type="text" id="ecomRecOtp" class="form-control" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" style="font-size:0.78rem; padding:6px 8px;">
+              <input type="password" id="ecomRecNewPin" class="form-control" maxlength="4" inputmode="numeric" placeholder="নতুন PIN" data-bn="নতুন PIN" data-en="New PIN" style="font-size:0.78rem; padding:6px 8px;">
+              <input type="password" id="ecomRecConfPin" class="form-control" maxlength="4" inputmode="numeric" placeholder="কনফার্ম" data-bn="কনফার্ম" data-en="Confirm" style="font-size:0.78rem; padding:6px 8px;">
+            </div>
+            <button type="button" id="btnConfirmEcomPinRecovery" class="btn btn-sm btn-success btn-block" style="font-weight:700;">
+              ✅ <span data-bn="OTP যাচাই করে নতুন PIN সেট করুন" data-en="Verify OTP &amp; Save New PIN">OTP যাচাই করে নতুন PIN সেট করুন</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Email OTP Verification Box -->
+        <div id="otpVerifyBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:12px; margin-bottom:14px;">
+          <button type="button" id="btnRequestPayOtp" class="btn btn-secondary btn-sm btn-block" style="background:#0284c7; color:#fff; border:none; font-weight:700; margin-bottom:10px;">
+            📨 <span data-bn="কার্ডধারীর ইমেইলে ৬-ডিজিট OTP পাঠান" data-en="Send 6-Digit OTP to Cardholder Email">কার্ডধারীর ইমেইলে ৬-ডিজিট OTP পাঠান</span>
+          </button>
+          <div id="otpStatusBanner" style="display:none; font-size:0.75rem; color:#0369a1; background:#ffffff; border:1px solid #bae6fd; border-radius:6px; padding:7px 9px; margin-bottom:8px;"></div>
+          <label class="form-label required" style="font-size:0.78rem;" data-bn="ইমেইলে পাওয়া ৬-ডিজিট OTP" data-en="6-Digit Email OTP Code">ইমেইলে পাওয়া ৬-ডিজিট OTP</label>
+          <input type="text" id="chkOtp" class="form-control" maxlength="6" inputmode="numeric" placeholder="123456" style="font-family:ui-monospace, monospace; font-weight:800; font-size:1.05rem; letter-spacing:3px;">
+        </div>
+
+        <div id="checkoutErrorBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:8px; padding:10px 12px; font-size:0.8rem; margin-bottom:12px; line-height:1.45;"></div>
+
+        <button type="submit" id="btnPayNow" class="btn btn-success btn-block btn-lg" style="font-weight:800;">
+          💳 <span data-bn="মূল ব্যালেন্স থেকে পেমেন্ট করুন" data-en="Pay from Main Account Balance">মূল ব্যালেন্স থেকে পেমেন্ট করুন</span>
+        </button>
+      </form>
+
+      <div id="orderReceiptBox" style="display:none;" class="ec-receipt-card"></div>
+    </aside>
+  </main>
+
+  <script src="/assets/js/api.js?v=4.4"></script>
+  <script src="/assets/js/auth.js?v=4.4"></script>
+  <script src="/assets/js/common.js?v=5.2"></script>
+  <script>
+    let allProducts = [];
+    let activeCategory = 'ALL';
+    let cart = []; // [{ product_id, name_bn, name_en, price, icon, qty }]
+    let verifyMethod = 'PIN';
+    let currentOtpToken = '';
+    let currentRecoveryOtpToken = '';
+    let loggedInCardMeta = null;
+
+    function isBn() {
+      return window.UI ? window.UI.getLanguage() === 'bn' : true;
+    }
+
+    function escapeHtml(str) {
+      return window.UI ? window.UI.escapeHtml(str) : String(str || '');
+    }
+
+    function setVerifyMethod(method) {
+      verifyMethod = method === 'OTP' ? 'OTP' : 'PIN';
+      document.getElementById('tabVerifyPin').classList.toggle('active', verifyMethod === 'PIN');
+      document.getElementById('tabVerifyOtp').classList.toggle('active', verifyMethod === 'OTP');
+      document.getElementById('pinVerifyBox').style.display = verifyMethod === 'PIN' ? 'block' : 'none';
+      document.getElementById('otpVerifyBox').style.display = verifyMethod === 'OTP' ? 'block' : 'none';
+      document.getElementById('checkoutErrorBox').style.display = 'none';
+    }
+    window.setVerifyMethod = setVerifyMethod;
+
+    // Auto-space card number digits 4-4-4-4
+    document.getElementById('chkCardNumber').addEventListener('input', (e) => {
+      const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+      e.target.value = digits.replace(/(.{4})/g, '$1 ').trim();
+    });
+
+    // Auto-insert slash in MM/YY
+    document.getElementById('chkExpiry').addEventListener('input', (e) => {
+      let digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+      if (digits.length >= 3) {
+        digits = digits.slice(0, 2) + '/' + digits.slice(2);
+      }
+      e.target.value = digits;
+    });
+
+    function addToCart(prodId) {
+      const p = allProducts.find((item) => item.id === prodId);
+      if (!p) return;
+      const existing = cart.find((c) => c.product_id === prodId);
+      if (existing) existing.qty = Math.min(20, existing.qty + 1);
+      else cart.push({ product_id: p.id, name_bn: p.name_bn, name_en: p.name_en, price: p.price, icon: p.icon, qty: 1 });
+      renderCart();
+      window.showToast(isBn() ? `🛒 ${p.name_bn} কার্টে যোগ হয়েছে` : `🛒 Added ${p.name_en} to cart`, 'info');
+    }
+
+    function changeCartQty(prodId, delta) {
+      const idx = cart.findIndex((c) => c.product_id === prodId);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+    window.addToCart = addToCart;
+    window.changeCartQty = changeCartQty;
+
+    function getCartTotal() {
+      return Number(cart.reduce((sum, item) => sum + item.price * item.qty, 0).toFixed(2));
+    }
+
+    function renderCart() {
+      const wrap = document.getElementById('cartItemsContainer');
+      const totalEl = document.getElementById('cartTotalDisplay');
+      const badgeEl = document.getElementById('cartCountBadge');
+      const totalItems = cart.reduce((s, c) => s + c.qty, 0);
+      const total = getCartTotal();
+
+      badgeEl.innerText = isBn() ? `${totalItems} টি পণ্য` : `${totalItems} item(s)`;
+      totalEl.innerText = `BDT ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      if (cart.length === 0) {
+        wrap.innerHTML = `<div style="text-align:center; padding:18px 8px; color:#94a3b8; font-size:0.84rem;">${isBn() ? 'আপনার কার্ট খালি — বাম পাশ থেকে পণ্য যোগ করুন' : 'Your cart is empty — add items from the store'}</div>`;
+        return;
+      }
+
+      wrap.innerHTML = cart.map((c) => `
+        <div class="ec-cart-row">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.icon} ${escapeHtml(isBn() ? c.name_bn : c.name_en)}</div>
+            <div style="font-size:0.74rem; color:#64748b;">৳${Number(c.price).toLocaleString()} &times; ${c.qty} = <strong>৳${Number(c.price * c.qty).toLocaleString()}</strong></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <button type="button" class="ec-qty-btn" onclick="changeCartQty('${escapeHtml(c.product_id)}', -1)">-</button>
+            <span style="min-width:18px; text-align:center; font-weight:700;">${c.qty}</span>
+            <button type="button" class="ec-qty-btn" onclick="changeCartQty('${escapeHtml(c.product_id)}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderCategories() {
+      const pills = document.getElementById('categoryPills');
+      const seen = new Map();
+      seen.set('ALL', isBn() ? 'সকল পণ্য' : 'All');
+      allProducts.forEach((p) => {
+        seen.set(p.category_en, isBn() ? p.category_bn : p.category_en);
+      });
+      pills.innerHTML = [...seen.entries()].map(([key, label]) => `
+        <button type="button" class="ec-pill ${activeCategory === key ? 'active' : ''}" onclick="setCategory('${escapeHtml(key)}')">${escapeHtml(label)}</button>
+      `).join('');
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+    window.setCategory = setCategory;
+
+    function renderProducts() {
+      const grid = document.getElementById('productsGrid');
+      const query = (document.getElementById('productSearchInput').value || '').trim().toLowerCase();
+      const filtered = allProducts.filter((p) => {
+        if (activeCategory !== 'ALL' && p.category_en !== activeCategory) return false;
+        if (!query) return true;
+        return (
+          p.name_bn.toLowerCase().includes(query) ||
+          p.name_en.toLowerCase().includes(query) ||
+          p.category_bn.toLowerCase().includes(query) ||
+          p.category_en.toLowerCase().includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:42px; color:#64748b;">${isBn() ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching products.'}</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((p) => `
+        <div class="ec-prod-card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px;">
+              <div class="ec-prod-icon">${p.icon}</div>
+              <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.7rem; font-weight:700;">
+                ${escapeHtml(isBn() ? p.badge_bn : p.badge_en)}
+              </span>
+            </div>
+            <div style="font-size:0.72rem; color:#64748b; font-weight:600; margin-bottom:2px;">${escapeHtml(isBn() ? p.category_bn : p.category_en)}</div>
+            <h4 style="margin:0 0 6px; font-size:0.95rem; font-weight:800; color:#0f172a;">${escapeHtml(isBn() ? p.name_bn : p.name_en)}</h4>
+            <p style="margin:0; font-size:0.78rem; color:#475569; line-height:1.45;">${escapeHtml(isBn() ? p.desc_bn : p.desc_en)}</p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid #f1f5f9;">
+            <span style="font-size:1.05rem; font-weight:900; color:#0f172a;">৳${Number(p.price).toLocaleString()}</span>
+            <button type="button" onclick="addToCart('${escapeHtml(p.id)}')" class="btn btn-primary btn-sm" style="font-weight:700;">
+              + ${isBn() ? 'কার্টে নিন' : 'Add to Cart'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadProducts() {
+      try {
+        const res = await window.api.get('/api/ecommerce/products');
+        allProducts = res.products || [];
+        // Pre-seed 1 sample item in cart for smooth quick inspection
+        if (allProducts.length > 0 && cart.length === 0) {
+          const first = allProducts.find((x) => x.price <= 500) || allProducts[0];
+          cart.push({ product_id: first.id, name_bn: first.name_bn, name_en: first.name_en, price: first.price, icon: first.icon, qty: 1 });
+        }
+        renderCategories();
+        renderProducts();
+        renderCart();
+      } catch (err) {
+        document.getElementById('productsGrid').innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:#ef4444;">Failed to load products catalog.</div>`;
+      }
+    }
+
+    async function loadLoggedInHelper() {
+      const token = window.api.getToken();
+      if (!token) return;
+      try {
+        const res = await window.api.get('/api/auth/me');
+        const u = res.user;
+        if (!u || !u.customer || !u.customer.card_number) return;
+        loggedInCardMeta = u;
+        const box = document.getElementById('loggedInCardHelper');
+        const txt = document.getElementById('helperCustomerSummary');
+        const c = u.customer;
+        const balStr = Number(c.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        txt.innerHTML = isBn()
+          ? `💳 <strong>${escapeHtml(u.full_name)}</strong> (${c.card_status})<br>ব্যালেন্স: <strong>৳${balStr}</strong> &bull; PIN: ${c.has_card_pin ? '✅ সেট করা' : '⚠️ সেট নেই'}`
+          : `💳 <strong>${escapeHtml(u.full_name)}</strong> (${c.card_status})<br>Balance: <strong>BDT ${balStr}</strong> &bull; PIN: ${c.has_card_pin ? '✅ Set' : '⚠️ Not set'}`;
+        box.style.display = 'block';
+      } catch (e) {}
+    }
+
+    document.getElementById('btnAutoFillCard').addEventListener('click', () => {
+      if (!loggedInCardMeta || !loggedInCardMeta.customer) return;
+      const c = loggedInCardMeta.customer;
+      if (!c.card_number) {
+        window.showToast(isBn() ? 'কার্ড এখনো ডেলিভারি হয়নি বা ইস্যু হয়নি।' : 'Card is not delivered yet.', 'error');
+        return;
+      }
+      document.getElementById('chkCardNumber').value = c.card_number;
+      if (c.card_expiry_date) {
+        const d = new Date(c.card_expiry_date);
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const yy = String(d.getUTCFullYear()).slice(-2);
+        document.getElementById('chkExpiry').value = `${mm}/${yy}`;
+      }
+      if (c.card_cvc) {
+        document.getElementById('chkCvc').value = c.card_cvc;
+      }
+      window.showToast(isBn() ? '✅ কার্ডের তথ্য ফরমে বসানো হয়েছে! এখন PIN বা Email OTP দিয়ে পেমেন্ট করুন।' : '✅ Card details filled! Now authorize with Card PIN or Email OTP.', 'success');
+    });
+
+    // Toggle & Handle Inline Card PIN Setup / Recovery via Email OTP
+    document.getElementById('btnToggleEcomPinRecovery').addEventListener('click', () => {
+      const box = document.getElementById('ecomPinRecoveryBox');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('btnSendEcomRecoveryOtp').addEventListener('click', async () => {
+      const errBox = document.getElementById('checkoutErrorBox');
+      const banner = document.getElementById('ecomRecOtpBanner');
+      const btn = document.getElementById('btnSendEcomRecoveryOtp');
+      errBox.style.display = 'none';
+      try {
+        btn.disabled = true;
+        const res = await window.api.post('/api/ecommerce/card-pin/request-otp', {
+          card_number: document.getElementById('chkCardNumber').value.trim(),
+          expiry_mm_yy: document.getElementById('chkExpiry').value.trim(),
+          cvc: document.getElementById('chkCvc').value.trim(),
+        });
+        currentRecoveryOtpToken = res.otp_token;
+        banner.style.display = 'block';
+        banner.innerHTML = `✅ ${escapeHtml(res.message || '')}${res.dev_otp ? `<br><strong>Dev OTP:</strong> <code>${escapeHtml(res.dev_otp)}</code>` : ''}`;
+        window.showToast(res.message || 'Recovery OTP sent!', 'success');
+      } catch (err) {
+        errBox.innerText = err.message || (isBn() ? 'Recovery OTP পাঠানো যায়নি।' : 'Could not send Recovery OTP.');
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btnConfirmEcomPinRecovery').addEventListener('click', async () => {
+      const errBox = document.getElementById('checkoutErrorBox');
+      const btn = document.getElementById('btnConfirmEcomPinRecovery');
+      errBox.style.display = 'none';
+      const otp = document.getElementById('ecomRecOtp').value.trim();
+      const pin = document.getElementById('ecomRecNewPin').value.trim();
+      const conf = document.getElementById('ecomRecConfPin').value.trim();
+
+      if (!currentRecoveryOtpToken || !/^\d{6}$/.test(otp)) {
+        errBox.innerText = isBn() ? 'প্রথমে Recovery OTP পাঠান এবং ইমেইলে পাওয়া ৬-ডিজিট কোড দিন।' : 'Request a Recovery OTP first and enter the 6-digit code.';
+        errBox.style.display = 'block';
+        return;
+      }
+      if (!/^\d{4}$/.test(pin) || pin !== conf) {
+        errBox.innerText = isBn() ? 'নতুন ৪-ডিজিট PIN এবং কনফার্ম PIN সঠিকভাবে মিলিয়ে দিন।' : 'New 4-digit PIN and Confirm PIN must match.';
+        errBox.style.display = 'block';
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        const res = await window.api.post('/api/ecommerce/card-pin/confirm', {
+          card_number: document.getElementById('chkCardNumber').value.trim(),
+          otp_token: currentRecoveryOtpToken,
+          otp,
+          pin,
+          confirm_pin: conf,
+        });
+        window.showToast(res.message || 'PIN updated!', 'success');
+        document.getElementById('chkPin').value = pin;
+        document.getElementById('ecomRecOtp').value = '';
+        document.getElementById('ecomRecNewPin').value = '';
+        document.getElementById('ecomRecConfPin').value = '';
+        document.getElementById('ecomRecOtpBanner').style.display = 'none';
+        document.getElementById('ecomPinRecoveryBox').style.display = 'none';
+        currentRecoveryOtpToken = '';
+        loadLoggedInHelper();
+      } catch (err) {
+        errBox.innerText = err.message || (isBn() ? 'PIN সেট/রিকভার ব্যর্থ হয়েছে।' : 'Failed to verify OTP & save PIN.');
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Request Email OTP
+    document.getElementById('btnRequestPayOtp').addEventListener('click', async () => {
+      const errBox = document.getElementById('checkoutErrorBox');
+      const statusBox = document.getElementById('otpStatusBanner');
+      const btn = document.getElementById('btnRequestPayOtp');
+      errBox.style.display = 'none';
+      if (cart.length === 0) {
+        window.showToast(isBn() ? 'প্রথমে কার্টে পণ্য যোগ করুন।' : 'Add items to cart first.', 'error');
+        return;
+      }
+      try {
+        btn.disabled = true;
+        const res = await window.api.post('/api/ecommerce/payment/request-otp', {
+          card_number: document.getElementById('chkCardNumber').value.trim(),
+          expiry_mm_yy: document.getElementById('chkExpiry').value.trim(),
+          cvc: document.getElementById('chkCvc').value.trim(),
+          items: cart.map((c) => ({ product_id: c.product_id, qty: c.qty })),
+          store_name: 'SmartMart Online Store',
+        });
+        currentOtpToken = res.otp_token;
+        statusBox.style.display = 'block';
+        statusBox.innerHTML = `✅ ${escapeHtml(res.message || '')}${res.dev_otp ? `<br><strong>Dev OTP:</strong> <code>${escapeHtml(res.dev_otp)}</code>` : ''}`;
+        window.showToast(res.message || 'OTP sent!', 'success');
+      } catch (err) {
+        errBox.innerText = err.message || (isBn() ? 'OTP পাঠানো যায়নি।' : 'Failed to send OTP.');
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Checkout Submit (PIN or Email OTP)
+    document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('checkoutErrorBox');
+      const receiptBox = document.getElementById('orderReceiptBox');
+      const btn = document.getElementById('btnPayNow');
+      errBox.style.display = 'none';
+      receiptBox.style.display = 'none';
+
+      if (cart.length === 0) {
+        window.showToast(isBn() ? 'কার্টে কোনো পণ্য নেই!' : 'Cart is empty!', 'error');
+        return;
+      }
+      if (verifyMethod === 'OTP' && !currentOtpToken) {
+        errBox.innerText = isBn() ? 'অনুগ্রহ করে প্রথমে ইমেইলে OTP পাঠান এবং প্রাপ্ত ৬-ডিজিটের কোডটি দিন।' : 'Please request an Email OTP first and enter the 6-digit code.';
+        errBox.style.display = 'block';
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        btn.innerText = isBn() ? 'পেমেন্ট যাচাই হচ্ছে...' : 'Processing payment...';
+
+        const res = await window.api.post('/api/ecommerce/checkout', {
+          items: cart.map((c) => ({ product_id: c.product_id, qty: c.qty })),
+          card_number: document.getElementById('chkCardNumber').value.trim(),
+          expiry_mm_yy: document.getElementById('chkExpiry').value.trim(),
+          cvc: document.getElementById('chkCvc').value.trim(),
+          verification_method: verifyMethod,
+          card_pin: document.getElementById('chkPin').value.trim(),
+          otp: document.getElementById('chkOtp').value.trim(),
+          otp_token: currentOtpToken,
+          shipping_address: document.getElementById('chkAddress').value.trim(),
+          store_name: 'SmartMart Online Store',
+        });
+
+        const itemsHtml = (res.items || []).map((it) => `
+          <li>${escapeHtml(isBn() && it.name_bn ? it.name_bn : it.name)} &times; ${it.qty} &mdash; <strong>৳${Number(it.price * it.qty).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></li>
+        `).join('');
+
+        receiptBox.innerHTML = `
+          <div style="font-size:1.05rem; font-weight:900; color:#15803d; margin-bottom:6px;">
+            🎉 ${isBn() ? 'Thanks for Shopping! ধন্যবাদ কেনাকাটার জন্য!' : 'Thanks for Shopping! Order Confirmed!'}
+          </div>
+          <div style="font-size:0.8rem; margin-bottom:8px;">
+            Order ID: <strong>${escapeHtml(res.order_id)}</strong> &bull; Txn: <code>${escapeHtml(res.transaction_number)}</code><br>
+            Auth: <strong>${res.verification_method === 'OTP' ? 'Email OTP' : 'Card PIN'}</strong> &bull; Card: <code>${escapeHtml(res.card_masked)}</code>
+          </div>
+          <div style="background:#ffffff; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px; margin-bottom:8px;">
+            <strong style="font-size:0.8rem;">🧾 ${isBn() ? 'কী কিনেছেন (Purchased Items):' : 'Items Purchased:'}</strong>
+            <ul style="margin:4px 0 0; padding-left:18px; font-size:0.8rem;">${itemsHtml}</ul>
+          </div>
+          <div style="font-size:0.86rem;">
+            💸 ${isBn() ? 'মূল ব্যালেন্স থেকে কর্তন (Deducted):' : 'Deducted from Main Balance:'} <strong style="color:#dc2626;">- BDT ${Number(res.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong><br>
+            💰 ${isBn() ? 'অবশিষ্ট ব্যালেন্স (Remaining Balance):' : 'Remaining Balance:'} <strong style="color:#047857;">BDT ${Number(res.remaining_balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div style="margin-top:8px; font-size:0.78rem; color:#0369a1; font-weight:700;">
+            📧 ${isBn() ? `বিস্তারিত রিসিট আপনার ইমেইলে (${escapeHtml(res.recipient_email_masked)}) পাঠানো হয়েছে!` : `Itemized receipt emailed to ${escapeHtml(res.recipient_email_masked)}!`}
+          </div>
+          <div style="margin-top:10px; display:flex; gap:8px;">
+            <a href="/customer/dashboard.html" class="btn btn-primary btn-sm" style="flex:1; text-align:center; font-weight:700;">🏦 ${isBn() ? 'ড্যাশবোর্ড ব্যালেন্স দেখুন' : 'View Dashboard'}</a>
+          </div>
+        `;
+        receiptBox.style.display = 'block';
+        window.showToast(res.message || 'Payment successful!', 'success');
+
+        cart = [];
+        currentOtpToken = '';
+        document.getElementById('chkPin').value = '';
+        document.getElementById('chkOtp').value = '';
+        document.getElementById('otpStatusBanner').style.display = 'none';
+        renderCart();
+        loadLoggedInHelper();
+      } catch (err) {
+        errBox.innerText = err.message || (isBn() ? 'পেমেন্ট ব্যর্থ হয়েছে।' : 'Payment failed.');
+        errBox.style.display = 'block';
+        window.showToast(err.message || 'Payment failed', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `💳 <span>${isBn() ? 'মূল ব্যালেন্স থেকে পেমেন্ট করুন' : 'Pay from Main Account Balance'}</span>`;
+      }
+    });
+
+    document.getElementById('productSearchInput').addEventListener('input', renderProducts);
+    document.addEventListener('portalLanguageChanged', () => {
+      renderCategories();
+      renderProducts();
+      renderCart();
+      loadLoggedInHelper();
+    });
+
+    loadProducts();
+    loadLoggedInHelper();
+  </script>
+</body>
+</html>

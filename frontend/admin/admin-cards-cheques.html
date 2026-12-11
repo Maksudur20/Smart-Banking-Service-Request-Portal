@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>কার্ড ও চেকবই ডেস্ক - Smart Banking PLC Admin</title>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=4.7">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=5.2">
   <style>
     .desk-actions-col {
       display: flex;
@@ -92,7 +92,7 @@
 
   <script src="/assets/js/api.js?v=4.4"></script>
   <script src="/assets/js/auth.js?v=4.4"></script>
-  <script src="/assets/js/common.js?v=4.7"></script>
+  <script src="/assets/js/common.js?v=5.2"></script>
   <script>
     window.Auth.requireAuth('ADMIN');
     window.UI.renderAdminSidebar('cards-cheques');
@@ -176,11 +176,11 @@
                   <button onclick="deskAction(this, '/api/admin/customers/${cid}/card-deliver', {})" class="mini-btn mini-btn-deliver">
                     📦 ${isBn ? 'কার্ড Delivered (ইমেইল)' : 'Mark Card Delivered'}
                   </button>
-                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'রি-ইস্যু করবেন? কার্ড নম্বর হুবহু এক থাকবে, শুধু নতুন CVC পরিবর্তন হয়ে Pending Pickup হবে।' : 'Re-issue card? Exact same Card Number will be kept and only CVC will rotate.'}')" class="mini-btn mini-btn-replace">
-                    🔄 ${isBn ? 'রি-ইস্যু (একই নম্বর, নতুন CVC)' : 'Re-issue (Same No, New CVC)'}
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/issue-card', {}, true, '${isBn ? 'কার্ড রি-ইস্যু করবেন? পুরনো কার্ড বাতিল হয়ে সম্পূর্ণ নতুন ১৬-ডিজিট কার্ড নম্বর ও নতুন CVC সহ Pending Pickup হবে।' : 'Re-issue card? Old card is deactivated and a brand-new 16-digit Card Number & new CVC will be issued.'}')" class="mini-btn mini-btn-replace">
+                    🔄 ${isBn ? 'রি-ইস্যু (নতুন নম্বর ও CVC)' : 'Re-issue (New No & CVC)'}
                   </button>
-                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/renew-card', {}, true, '${isBn ? '৫-বছর মেয়াদী কার্ড রিনিউ করবেন? কার্ড নম্বর ও CVC দুটোই হুবহু এক থাকবে, শুধু +৫ বছর মেয়াদ বাড়বে।' : 'Process 5-Year Renewal? Keeps same Card Number & same CVC, extending expiry +5 yrs.'}')" class="mini-btn mini-btn-email">
-                    🔁 ${isBn ? '৫-বছর রিনিউয়াল (একই নম্বর ও CVC)' : 'Renew Card (Same No & CVC, +5 Yr)'}
+                  <button onclick="deskAction(this, '/api/admin/customers/${cid}/renew-card', {}, true, '${isBn ? '৫-বছর মেয়াদী কার্ড রিনিউ করবেন? কার্ড নম্বর ও CVC উভয়ই সম্পূর্ণ নতুন হবে এবং +৫ বছর মেয়াদ বাড়বে।' : 'Process 5-Year Renewal? Generates brand-new Card Number & new CVC, extending expiry +5 yrs.'}')" class="mini-btn mini-btn-email">
+                    🔁 ${isBn ? '৫-বছর রিনিউয়াল (নতুন নম্বর ও CVC)' : 'Renew Card (New No & CVC, +5 Yr)'}
                   </button>
                   <button onclick="deskAction(this, '/api/admin/customers/${cid}/charge-annual-fee', { force: true }, true, '${isBn ? 'বার্ষিক কার্ড চার্জ ৳৬৯০ কর্তন করবেন? অ্যাকাউন্টে ৳৬৯০ না থাকলে বাকি সব সেবা সচল রেখে শুধু কার্ডে কেনাকাটা বন্ধ (Hold) হবে।' : 'Collect Yearly Card fee BDT 690? If balance < 690, account stays normal while Card Purchases go on Hold.'}')" class="mini-btn mini-btn-block" style="background:#fffbeb; color:#b45309; border-color:#fde68a;">
                     💰 ${isBn ? 'বার্ষিক চার্জ কর্তন (৳৬৯০)' : 'Charge Yearly Fee (BDT 690)'}

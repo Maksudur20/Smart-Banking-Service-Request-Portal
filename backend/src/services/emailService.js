@@ -429,32 +429,30 @@ async function sendChequeBookDeliveredEmail(email, customerName, accountNumber, 
 }
 
 /**
- * Send Card Re-issue Notice Email (Exact Same Card Number, New Security CVC)
+ * Send Card Re-issue Notice Email (Brand-New 16-digit Card Number & New Security CVC)
  */
-async function sendCardReplacedEmail(email, customerName, maskedCardNumber, accountNumber, sameCardPreserved = true) {
+async function sendCardReplacedEmail(email, customerName, maskedCardNumber, accountNumber, sameCardPreserved = false) {
   const safeName = escapeHtml(customerName);
   const safeAcc = escapeHtml(accountNumber);
   const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
-  const subject = `🔄 Smart Banking PLC — Your Re-issued Debit Card is Ready`;
+  const subject = `🔄 Smart Banking PLC — Your Re-issued Debit Card (New Number & CVC) is Ready`;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #7c3aed, #6d28d9); padding: 24px; text-align: center; color: #ffffff;">
         <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
-        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Debit Card Re-issue Notice (Same Card Number, New CVC)</p>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Debit Card Re-issue Notice (New Card Number &amp; New CVC)</p>
       </div>
       <div style="padding: 28px 24px; background: #ffffff;">
         <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
         <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
           Your Debit Card re-issue request has been processed and is <strong>queued for branch pickup</strong>.
-          ${sameCardPreserved
-            ? 'Your <strong>exact 16-digit Card Number remains unchanged</strong>, and a <strong>new security CVC</strong> has been issued for safety.'
-            : 'Your Debit Card has been issued and is ready for pickup.'}
+          Your previous Card Number and CVC have been <strong>permanently deactivated</strong>, and a <strong>brand-new 16-digit Card Number &amp; new security CVC</strong> have been generated for your security.
         </p>
         <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
-          <div style="font-weight: 700; color: #6d28d9; font-size: 0.95rem;">🃏 Re-issued Card Details:</div>
+          <div style="font-weight: 700; color: #6d28d9; font-size: 0.95rem;">🃏 New Re-issued Card Details:</div>
           <div style="font-size: 0.88rem; color: #5b21b6; margin-top: 6px; line-height: 1.8;">
-            Card Number: <strong>${safeCard}</strong> (${sameCardPreserved ? 'Same Number Preserved' : 'Issued'})<br>
-            Security CVC: <strong>Updated (view in Customer Portal after delivery)</strong><br>
+            New Card Number: <strong>${safeCard}</strong> (Brand-New Number Issued)<br>
+            Security CVC: <strong>New CVC Issued (view in Customer Portal after delivery)</strong><br>
             Account Number: <strong>${safeAcc}</strong><br>
             Status: <strong>Pending Pickup at Branch</strong>
           </div>
@@ -462,9 +460,9 @@ async function sendCardReplacedEmail(email, customerName, maskedCardNumber, acco
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 18px; margin: 16px 0;">
           <div style="font-weight: 700; color: #991b1b; font-size: 0.88rem;">⚠️ Important:</div>
           <ul style="font-size: 0.85rem; color: #7f1d1d; margin: 6px 0 0 0; padding-left: 18px; line-height: 1.8;">
-            <li>Your previous CVC is <strong>permanently deactivated</strong></li>
+            <li>Your previous card number &amp; CVC are <strong>permanently deactivated</strong></li>
             <li>Bring your NID to collect the re-issued card from any branch</li>
-            <li>Activate it in your Customer Portal after delivery to view your new CVC</li>
+            <li>Activate it in your Customer Portal after delivery to view your new Card Number &amp; CVC</li>
           </ul>
         </div>
       </div>
@@ -478,30 +476,30 @@ async function sendCardReplacedEmail(email, customerName, maskedCardNumber, acco
 }
 
 /**
- * Send 5-Year Card Renewal Notice Email (Exact Same Card Number & Same CVC preserved, +5 Years Validity)
+ * Send 5-Year Card Renewal Notice Email (Brand-New Card Number & New CVC, +5 Years Validity)
  */
 async function sendCardRenewedEmail(email, customerName, maskedCardNumber, accountNumber, newExpiryDate) {
   const safeName = escapeHtml(customerName);
   const safeAcc = escapeHtml(accountNumber);
   const safeCard = escapeHtml(maskedCardNumber || 'XXXX XXXX XXXX XXXX');
   const safeExp = escapeHtml(newExpiryDate || '5 Years');
-  const subject = `🔁 Smart Banking PLC — Your 5-Year Debit Card Renewal is Ready`;
+  const subject = `🔁 Smart Banking PLC — Your New 5-Year Renewed Debit Card is Ready`;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #0284c7, #1e40af); padding: 24px; text-align: center; color: #ffffff;">
         <h2 style="margin: 0; font-size: 1.5rem;">Smart Banking PLC Bangladesh</h2>
-        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">5-Year Debit Card Renewal Confirmation</p>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">5-Year Debit Card Renewal (Brand-New Card Number &amp; CVC)</p>
       </div>
       <div style="padding: 28px 24px; background: #ffffff;">
         <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
         <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
-          Your Debit Card has been <strong>renewed for another 5 years</strong>. Both your <strong>16-digit Card Number and Security CVC remain identical</strong>, with an extended 5-year validity date.
+          Your Debit Card has been <strong>renewed for another 5 years</strong>. For enhanced security, a <strong>brand-new 16-digit Card Number and a new Security CVC</strong> have been generated along with a 5-year validity date.
         </p>
         <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
           <div style="font-weight: 700; color: #1d4ed8; font-size: 0.95rem;">🔁 Renewed Card Details:</div>
           <div style="font-size: 0.88rem; color: #1e3a8a; margin-top: 6px; line-height: 1.8;">
-            Card Number: <strong>${safeCard}</strong> (Same Number Preserved)<br>
-            Security CVC: <strong>Unchanged (Same CVC Preserved)</strong><br>
+            New Card Number: <strong>${safeCard}</strong> (Brand-New Number Issued)<br>
+            Security CVC: <strong>New CVC Issued (view in Customer Portal after delivery)</strong><br>
             New Valid Thru: <strong>${safeExp} (+5 Years)</strong><br>
             Account Number: <strong>${safeAcc}</strong>
           </div>
@@ -668,6 +666,224 @@ async function sendInterbankTransferEmail(email, customerName, { amount, fee, ba
   return sendEmail({ to: email, subject, html, label: 'Inter-Bank Transfer Notice' });
 }
 
+/**
+ * Send E-Commerce Debit Card 6-Digit Payment Verification OTP
+ */
+async function sendEcommercePaymentOTP(email, customerName, otp, { amount, maskedCard, itemsSummary, storeName = 'SmartMart Online Store' }) {
+  const safeName = escapeHtml(customerName || 'Valued Cardholder');
+  const safeStore = escapeHtml(storeName);
+  const safeCard = escapeHtml(maskedCard || 'XXXX XXXX XXXX XXXX');
+  const safeItems = escapeHtml(itemsSummary || 'Online Shopping Order');
+  const fmtAmt = parseFloat(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const subject = `🔐 Smart Banking PLC — E-Commerce Payment OTP: ${otp} (BDT ${fmtAmt})`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #0f172a, #0284c7); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.45rem;">Smart Banking PLC &bull; 3D Secure OTP</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">Online Debit Card Transaction Verification</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem; margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">
+          A payment of <strong>BDT ${fmtAmt}</strong> was initiated at <strong>${safeStore}</strong> using your Debit Card (<code>${safeCard}</code>).
+        </p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin: 14px 0; font-size: 0.86rem; color: #334155; line-height: 1.6;">
+          <strong>Merchant:</strong> ${safeStore}<br>
+          <strong>Items:</strong> ${safeItems}<br>
+          <strong>Payable Amount:</strong> BDT ${fmtAmt}
+        </div>
+        <div style="margin: 22px 0; text-align: center;">
+          <span style="display: inline-block; background: #eff6ff; border: 2px dashed #0284c7; border-radius: 10px; padding: 12px 30px; font-size: 2.1rem; font-weight: 800; letter-spacing: 6px; color: #0284c7;">
+            ${escapeHtml(otp)}
+          </span>
+        </div>
+        <p style="color: #dc2626; font-size: 0.84rem; font-weight: 600;">
+          ⚠️ Never share this OTP with anyone. Valid for 10 minutes only.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: 'E-Commerce Payment OTP', devOtp: otp });
+}
+
+/**
+ * Send "Thanks for Shopping!" Receipt Email after Debit Card E-Commerce Checkout
+ * Displays purchased items, amount deducted from main balance, and remaining account balance.
+ */
+async function sendEcommerceReceiptEmail(email, customerName, {
+  orderId,
+  transactionNumber,
+  storeName = 'SmartMart Online Store',
+  items = [],
+  totalAmount = 0,
+  remainingBalance = 0,
+  maskedCard = 'XXXX XXXX XXXX XXXX',
+  verificationMethod = 'PIN',
+  purchasedAt = new Date(),
+}) {
+  const safeName = escapeHtml(customerName || 'Valued Customer');
+  const safeStore = escapeHtml(storeName);
+  const safeOrder = escapeHtml(orderId || 'ORD-SHOP');
+  const safeTxn = escapeHtml(transactionNumber || 'TXN-POS');
+  const safeCard = escapeHtml(maskedCard);
+  const fmtTotal = parseFloat(totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtBal = parseFloat(remainingBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const authLabel = verificationMethod === 'OTP'
+    ? 'Email OTP Verification'
+    : (verificationMethod === 'PIN' ? 'Debit Card PIN' : 'Customer Portal POS');
+  const dtStr = new Date(purchasedAt).toLocaleString('en-US', { timeZone: 'Asia/Dhaka' });
+
+  const itemRowsHtml = (Array.isArray(items) && items.length > 0 ? items : [{ name: safeStore, qty: 1, price: totalAmount }])
+    .map((it) => {
+      const qty = Math.max(1, parseInt(it.qty || 1, 10));
+      const unitPrice = parseFloat(it.price || 0);
+      const lineTotal = (unitPrice * qty).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `
+        <tr>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; color: #0f172a; font-weight: 600;">${escapeHtml(it.name || 'Item')}</td>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: center; color: #475569;">${qty}</td>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; color: #0f172a; font-weight: 700;">BDT ${lineTotal}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  const subject = `🛍️ Thanks for Shopping! Paid BDT ${fmtTotal} — Remaining Balance BDT ${fmtBal}`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(15,23,42,0.06);">
+      <div style="background: linear-gradient(135deg, #059669, #0284c7); padding: 26px 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.55rem;">🛍️ Thanks for Shopping!</h2>
+        <p style="margin: 6px 0 0; opacity: 0.95; font-size: 0.92rem;">ধন্যবাদ কেনাকাটার জন্য! Smart Banking PLC &times; ${safeStore}</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem; margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.94rem; line-height: 1.6;">
+          Thank you for shopping at <strong>${safeStore}</strong> using your Smart Banking PLC Debit Card (<code>${safeCard}</code>)! Your payment has been verified via <strong>${escapeHtml(authLabel)}</strong> and deducted from your main account balance.
+        </p>
+
+        <div style="margin: 18px 0;">
+          <div style="font-weight: 800; color: #0f172a; font-size: 0.92rem; margin-bottom: 8px;">🧾 Purchased Items (আপনি যা কিনেছেন):</div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <thead>
+              <tr style="background: #e2e8f0; color: #334155;">
+                <th style="padding: 8px 10px; text-align: left;">Product / Item</th>
+                <th style="padding: 8px 10px; text-align: center;">Qty</th>
+                <th style="padding: 8px 10px; text-align: right;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemRowsHtml}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 16px 20px; margin: 18px 0;">
+          <div style="font-weight: 800; color: #166534; font-size: 0.95rem; margin-bottom: 8px;">💳 Account Deduction &amp; Balance Summary:</div>
+          <div style="font-size: 0.9rem; color: #14532d; line-height: 1.85;">
+            Order ID: <strong>${safeOrder}</strong> &bull; Txn Ref: <code>${safeTxn}</code><br>
+            Amount Deducted (কত টাকা কেটেছে): <strong style="color: #dc2626; font-size: 1rem;">- BDT ${fmtTotal}</strong><br>
+            Remaining Main Balance (অবশিষ্ট ব্যালেন্স): <strong style="color: #047857; font-size: 1.05rem;">BDT ${fmtBal}</strong><br>
+            Date &amp; Time: <strong>${escapeHtml(dtStr)} (BST)</strong>
+          </div>
+        </div>
+
+        <p style="color: #64748b; font-size: 0.82rem; line-height: 1.5; margin-bottom: 0;">
+          If you did not authorize this transaction, please block your card immediately from the Smart Banking Customer Portal or call <strong>16218</strong>.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; Digital Commerce Receipt &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  console.log(`[EMAIL ECOMMERCE RECEIPT] 🛍️ Shopping receipt (BDT ${fmtTotal}, Bal BDT ${fmtBal}) sent to ${email}`);
+  return sendEmail({ to: email, subject, html, label: 'E-Commerce Shopping Receipt' });
+}
+
+/**
+ * Send 6-Digit Email OTP for Setting, Changing, or Recovering a 4-Digit Debit Card PIN
+ */
+async function sendCardPinOTP(email, customerName, otp, { maskedCard = 'XXXX XXXX XXXX XXXX', mode = 'SET' } = {}) {
+  const safeName = escapeHtml(customerName || 'Valued Cardholder');
+  const safeCard = escapeHtml(maskedCard);
+  const normMode = String(mode || 'SET').toUpperCase();
+  const isRecovery = normMode === 'RECOVERY';
+  const isChange = normMode === 'CHANGE';
+
+  const heading = isRecovery
+    ? 'Debit Card PIN Recovery Verification'
+    : (isChange ? 'Debit Card PIN Change Verification' : 'New Debit Card PIN Setup Verification');
+  const subject = isRecovery
+    ? `🔓 Smart Banking PLC — Card PIN Recovery OTP: ${otp}`
+    : (isChange ? `🔑 Smart Banking PLC — Change Card PIN OTP: ${otp}` : `🔢 Smart Banking PLC — Set Card PIN OTP: ${otp}`);
+  const desc = isRecovery
+    ? `We received a request to <strong>recover / reset the PIN</strong> for your Debit Card (<code>${safeCard}</code>). Enter this 6-digit OTP to create your new 4-digit Card PIN and continue shopping:`
+    : (isChange
+      ? `Enter the 6-digit verification OTP below to update the 4-digit PIN for your Debit Card (<code>${safeCard}</code>):`
+      : `Welcome to your Debit Card (<code>${safeCard}</code>)! Enter this 6-digit OTP to set up your 4-digit Card PIN so you can pay safely online and at stores:`);
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, ${isRecovery ? '#b45309, #d97706' : '#0f172a, #0284c7'}); padding: 24px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.45rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.9rem;">${heading}</p>
+      </div>
+      <div style="padding: 28px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem; margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.95rem; line-height: 1.6;">${desc}</p>
+        <div style="margin: 24px 0; text-align: center;">
+          <span style="display: inline-block; background: #f0f9ff; border: 2px dashed #0284c7; border-radius: 10px; padding: 12px 32px; font-size: 2.15rem; font-weight: 800; letter-spacing: 6px; color: #0284c7;">
+            ${escapeHtml(otp)}
+          </span>
+        </div>
+        <p style="color: #dc2626; font-size: 0.84rem; font-weight: 600;">
+          ⚠️ Valid for 10 minutes only. Never share this OTP or your 4-digit Card PIN with anyone.
+        </p>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: `Card PIN ${normMode} OTP`, devOtp: otp });
+}
+
+/**
+ * Send Confirmation Notice when Debit Card PIN is Set or Recovered
+ */
+async function sendCardPinChangedNotice(email, customerName, maskedCard = 'XXXX XXXX XXXX XXXX', mode = 'SET') {
+  const safeName = escapeHtml(customerName || 'Valued Cardholder');
+  const safeCard = escapeHtml(maskedCard);
+  const isRecovery = String(mode || 'SET').toUpperCase() === 'RECOVERY';
+  const subject = isRecovery
+    ? `✅ Smart Banking PLC — Debit Card PIN Recovered Successfully`
+    : `✅ Smart Banking PLC — Debit Card PIN Set Successfully`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #059669, #047857); padding: 22px; text-align: center; color: #ffffff;">
+        <h2 style="margin: 0; font-size: 1.4rem;">Smart Banking PLC Bangladesh</h2>
+        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.88rem;">Debit Card PIN Security Confirmation</p>
+      </div>
+      <div style="padding: 26px 24px; background: #ffffff;">
+        <p style="color: #334155; font-size: 1rem;">Dear <strong>${safeName}</strong>,</p>
+        <p style="color: #475569; font-size: 0.94rem; line-height: 1.6;">
+          The 4-digit Card PIN for your Debit Card (<code>${safeCard}</code>) has been <strong>${isRecovery ? 'recovered and updated' : 'set'}</strong> via Email OTP verification on <strong>${new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })} (BST)</strong>.
+        </p>
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 0.86rem; color: #166534;">
+          🛍️ Your card is ready! You can now make online purchases and e-commerce checkouts using your Card PIN or Email OTP.
+        </div>
+      </div>
+      <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 0.75rem; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+        Smart Banking PLC Bangladesh &bull; 24/7 Helpline: 16218
+      </div>
+    </div>
+  `;
+  return sendEmail({ to: email, subject, html, label: 'Card PIN Confirmation Notice' });
+}
+
 module.exports = {
   sendAdminLoginOTP,
   sendPasswordResetOTP,
@@ -684,4 +900,8 @@ module.exports = {
   sendKycDecisionEmail,
   sendDepositDecisionEmail,
   sendInterbankTransferEmail,
+  sendEcommercePaymentOTP,
+  sendEcommerceReceiptEmail,
+  sendCardPinOTP,
+  sendCardPinChangedNotice,
 };

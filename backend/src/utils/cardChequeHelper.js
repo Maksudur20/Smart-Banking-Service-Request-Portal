@@ -132,12 +132,17 @@ function computeCardLifecycleInfo(customer, now = new Date()) {
 
 /**
  * Generate a unique 16-digit Visa-style Debit Card number starting with 4532
+ * Optionally excludes a specific previous card number so replacement/renewal is guaranteed distinct.
  */
-async function generateUniqueCardNumber(client) {
-  for (let attempt = 0; attempt < 20; attempt++) {
+async function generateUniqueCardNumber(client, excludeCardNumber = null) {
+  const cleanExclude = String(excludeCardNumber || '').replace(/\D/g, '');
+  for (let attempt = 0; attempt < 30; attempt++) {
     let digits = '4532';
     for (let i = 0; i < 12; i++) {
       digits += String(crypto.randomInt(0, 10));
+    }
+    if (cleanExclude && digits === cleanExclude) {
+      continue;
     }
     const formatted = formatCardNumber(digits);
     const dup = await client.query('SELECT id FROM customers WHERE card_number = $1', [formatted]);
@@ -273,6 +278,7 @@ async function provisionStarterKit({ client, customerId, userId, accountNumber, 
     `UPDATE customers
      SET card_number = $1,
          card_cvc = $2,
+         card_pin_hash = NULL,
          card_status = 'Pending Pickup',
          card_expiry_date = $3,
          card_issued_at = NOW(),

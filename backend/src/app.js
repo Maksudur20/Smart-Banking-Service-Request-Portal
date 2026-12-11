@@ -24,6 +24,7 @@ const transferRoutes = require('./routes/transferRoutes');
 const closureRoutes = require('./routes/closureRoutes');
 const withdrawalRoutes = require('./routes/withdrawalRoutes');
 const partnerBankRoutes = require('./routes/partnerBankRoutes');
+const ecommerceRoutes = require('./routes/ecommerceRoutes');
 
 const app = express();
 
@@ -84,6 +85,7 @@ app.use('/api/transfers', transferRoutes);
 app.use('/api/account-closure', closureRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
 app.use('/api/partner-banks', partnerBankRoutes);
+app.use('/api/ecommerce', ecommerceRoutes);
 
 // Fallback to index.html for frontend root access
 app.get('/', (req, res) => {

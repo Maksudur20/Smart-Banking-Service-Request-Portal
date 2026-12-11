@@ -814,6 +814,9 @@ const UI = {
         <a href="/other-bank-portal.html" target="_blank" rel="noopener" class="nav-item">
           <span>🏛️</span> ${isBn ? 'অন্যান্য ব্যাংক (Demo Portal)' : 'Other Bank Portal (Demo)'}
         </a>
+        <a href="/ecommerce.html" target="_blank" rel="noopener" class="nav-item">
+          <span>🛍️</span> ${isBn ? 'ডেমো ই-কমার্স স্টোর (Shop)' : 'Demo E-Commerce Store'}
+        </a>
         <a href="/customer/kyc.html" class="nav-item ${activePage === 'kyc' ? 'active' : ''}">
           <span>🪪</span> ${isBn ? 'আমার কেওয়াইসি' : 'My KYC & Docs'}
         </a>
@@ -1123,30 +1126,34 @@ const UI = {
       chatBody.innerHTML = `
         <div class="ai-msg bot">
           <strong>Smart Banking PLC এআই ব্যাংকিং সহকারী</strong>।<br>
-          প্রয়োজনীয় ডকুমেন্টস, সেবার নিয়ম বা যেকোনো সহায়তার জন্য সরাসরি প্রশ্ন লিখুন বা নিচের অপশন নির্বাচন করুন:
+          ছোট বা বিস্তারিত যেকোনো প্রশ্ন লিখুন (সেবা, সুবিধা, লোন, FDR, DPS, কার্ড বা ট্রান্সফার) অথবা অপশন বেছে নিন:
           <div class="ai-prompt-chips">
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('account')">🏦 অ্যাকাউন্ট খোলার নিয়ম</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('card')">💳 কার্ড সেবা ও রিপ্লেসমেন্ট</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('cheque')">📑 চেকবই রিকোয়েস্ট</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('loan')">💰 লোন আবেদন</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('block')">🚨 কার্ড হারানো / ব্লক</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('overview')">📋 সকল সেবা ও সুবিধা</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('account')">🏦 অ্যাকাউন্ট খোলা</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('card')">💳 কার্ড, পিন ও ই-কমার্স</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('cheque')">📑 চেকবই</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('loan')">💰 লোন</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('fdrdps')">📈 FDR ও DPS</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('block')">🚨 কার্ড ব্লক</span>
           </div>
         </div>
       `;
     } else {
       if (headerTitle) headerTitle.innerText = 'Smart Banking AI';
-      if (input) input.placeholder = 'Ask AI banking assistant...';
+      if (input) input.placeholder = 'Ask any short or detailed banking question...';
 
       chatBody.innerHTML = `
         <div class="ai-msg bot">
           <strong>Smart Banking PLC AI Banking Assistant</strong>.<br>
-          Please type your specific banking question or select a service option below:
+          Ask any short or detailed question (services, facilities, loans, FDR, DPS, cards, transfers) or pick an option:
           <div class="ai-prompt-chips">
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('account')">Account Opening Docs</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('card')">Card Replacement</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('cheque')">Cheque Book</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('loan')">Loan Inquiry</span>
-            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('block')">Lost Card / Block</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('overview')">📋 All Services &amp; Facilities</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('account')">🏦 Open Account</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('card')">💳 Card, PIN &amp; E-Shop</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('cheque')">📑 Cheque Book</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('loan')">💰 Loans</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('fdrdps')">📈 FDR &amp; DPS</span>
+            <span class="ai-chip" onclick="UI.sendQuickAIQuestion('block')">🚨 Block Card</span>
           </div>
         </div>
       `;
@@ -1237,6 +1244,36 @@ const UI = {
   sendQuickAIQuestion(topicKey) {
     // Exact Bangladesh Banking Guidelines customized for Smart Banking PLC
     const guides = {
+      overview: {
+        queryBn: 'এই পোর্টালে কী কী সেবা, ডিজিটাল সুবিধা, লোন, FDR ও DPS আছে?',
+        queryEn: 'What banking services, digital facilities, Loans, FDR & DPS are available here?',
+        bn: `📋 <strong>Smart Banking PLC — পোর্টালের সকল সেবা ও সুবিধা</strong><br><br>
+1. <strong>ডিজিটাল লেনদেন:</strong> ডিপোজিট (৳১০০+ — Bank, bKash, Nagad, Rocket, CDM), চেক উত্তোলন ও প্রিন্ট রসিদ, ফ্রি P2P ট্রান্সফার, এবং <strong>৬টি পার্টনার ব্যাংকে ইন্টার-ব্যাংক</strong> (BEFTN ফ্রি / NPSB ৳১০ / RTGS ৳১০০ + <code>/other-bank-portal.html</code>)।<br>
+2. <strong>ডেবিট কার্ড ও ই-কমার্স:</strong> স্টার্টার কিট ফ্রি (১০ পাতার চেকবই + ৫-বছর কার্ড), Email OTP-তে PIN সেট ও Recovery PIN, রি-ইস্যু (৳৩৪৫) ও ৫-বছর রিনিউয়ালে <strong>নতুন কার্ড নম্বর ও নতুন CVC</strong>, বার্ষিক ফি ৳৬৯০/বছর, এবং <code>/ecommerce.html</code> শপিং।<br>
+3. <strong>সার্ভিস রিকোয়েস্ট ও ক্লোজার:</strong> ১৬টি অনলাইন সেবা (Savings/Current/Retail/50+, তথ্য/নমিনি আপডেট, কার্ড/চেকবই, লোন ইনকোয়ারি, KYC, ইন্টারনেট/মোবাইল ব্যাংকিং) ও অ্যাকাউন্ট ক্লোজার/Reopen।<br>
+4. <strong>লোন (বয়স ২২–৬৫):</strong> রিটেইল ও ৬টি CMSME লোন স্কিম (স্মার্ট সহজ, সম্ভাবনা, সম্পদ, ইমারত, আঁচল ঋণ, চলতি)।<br>
+5. <strong>FDR ও DPS:</strong> DPS মাসিক ৳৫০০ থেকে (১–১০ বছর), FDR ন্যূনতম ৳১০,০০০ (৮০–৯০% লোন সুবিধা); ক্লোজিং ফি ৳০।<br><br>
+<a href="/customer/services.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:4px; color:#fff; text-decoration:none;">🏦 সকল সেবা দেখুন</a>`,
+        en: `📋 <strong>Smart Banking PLC — Complete Services &amp; Facilities</strong><br><br>
+1. <strong>Deposits, Withdrawals &amp; Transfers:</strong> Deposits from BDT 100 (Bank/bKash/Nagad/Rocket/CDM), Cheque Withdrawals + official receipt, Free Same-Bank P2P transfers, and <strong>Inter-Bank to 6 Partner Banks</strong> (BEFTN Free / NPSB BDT 10 / RTGS BDT 100 + <code>/other-bank-portal.html</code>).<br>
+2. <strong>Debit Cards &amp; E-Commerce:</strong> Free Starter Kit (10-leaf Cheque + 5-Yr Card), Email OTP Card PIN &amp; Recovery PIN, brand-new Card Number &amp; CVC on Re-issue (BDT 345) &amp; 5-Year Renewal, Yearly Fee BDT 690/yr, plus <code>/ecommerce.html</code> checkout.<br>
+3. <strong>Service Requests &amp; AI:</strong> 16 catalog services, Account Closure &amp; Reopen, AI Document Validation, Bilingual Chat, Complaints Desk, and Admin 2FA Audit Logs.<br>
+4. <strong>Loans (Age 22-65):</strong> Retail &amp; 6 CMSME schemes.<br>
+5. <strong>FDR &amp; DPS:</strong> DPS from BDT 500/mo (1-10 yrs), FDR from BDT 10,000 (up to 90% loan); BDT 0 closure.<br><br>
+<a href="/customer/services.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:4px; color:#fff; text-decoration:none;">🏦 Explore Services</a>`
+      },
+      fdrdps: {
+        queryBn: 'FDR ও DPS সঞ্চয় স্কিমের নিয়ম ও সুবিধা কী কী?',
+        queryEn: 'What are the rules and benefits of FDR & DPS deposit schemes?',
+        bn: `📈 <strong>Smart Banking PLC — FDR ও DPS সুবিধা</strong><br><br>
+• <strong>ডিপিএস (DPS):</strong> মাসিক সর্বনিম্ন <strong>৳৫০০</strong> কিস্তিতে <strong>১ থেকে ১০ বছর</strong> মেয়াদী সঞ্চয়; মেয়াদ শেষে চক্রবৃদ্ধি মুনাফা ও ক্লোজিং ফি <strong>৳০</strong>।<br>
+• <strong>এফডিআর (FDR):</strong> এককালীন ন্যূনতম <strong>৳১০,০০০</strong> জমায় <strong>১ মাস–১+ বছর</strong> মেয়াদ; মাসিক/ত্রৈমাসিক বা মেয়াদান্তে মুনাফা এবং বিপরীতে <strong>৮০%–৯০% লোন/SOD</strong> সুবিধা (ক্লোজিং ফি <strong>৳০</strong>)।<br><br>
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:4px; color:#fff; text-decoration:none;">📝 অনলাইনে আবেদন/তথ্য নিন</a>`,
+        en: `📈 <strong>Smart Banking PLC — FDR &amp; DPS Schemes</strong><br><br>
+• <strong>DPS:</strong> Monthly installments starting from <strong>BDT 500/month</strong> across <strong>1-10 years</strong>; compounded maturity return &amp; <strong>BDT 0</strong> closure fee.<br>
+• <strong>FDR:</strong> One-time lump sum starting from <strong>BDT 10,000</strong> (<strong>1 month-1+ yr</strong>) with monthly/quarterly/maturity profit payout and up to <strong>80%-90% Loan-against-FDR</strong> (<strong>BDT 0</strong> closure fee).<br><br>
+<a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:4px; color:#fff; text-decoration:none;">📝 Inquire / Apply</a>`
+      },
       account: {
         queryBn: 'সেভিংস অ্যাকাউন্ট খোলার নিয়ম ও প্রয়োজনীয় ডকুমেন্টস কী কী?',
         queryEn: 'What are the rules and required documents to open a Savings Account?',
@@ -1274,19 +1311,21 @@ const UI = {
 <a href="/customer/service-request.html" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">📝 Apply Online</a>`
       },
       card: {
-        queryBn: 'কার্ড সেবা, রি-ইস্যু, রিনিউয়াল ও বার্ষিক চার্জের নিয়ম কী?',
-        queryEn: 'What are the Debit Card Re-issue, Renewal & Yearly Fee rules?',
+        queryBn: 'কার্ড সেবা, রি-ইস্যু, রিনিউয়াল, পিন ও ই-কমার্স নিয়ম কী?',
+        queryEn: 'What are the Debit Card Re-issue, Renewal, PIN & Yearly Fee rules?',
         bn: `💳 <strong>Smart Banking PLC — ডেবিট কার্ড নিয়মাবলী (৫ বছর মেয়াদী)</strong><br><br>
-🏦 <strong>নতুন কার্ড:</strong> KYC অনুমোদনে ৫ বছর মেয়াদী ফ্রি ডেবিট কার্ড ইস্যু হয়। ডেলিভারির পর ড্যাশবোর্ডে নম্বর ও <strong>CVC</strong> দেখে অ্যাক্টিভ করুন।<br><br>
-🔄 <strong>হারানো / রি-ইস্যু (ফি: ৳৩৪৫):</strong> অ্যাকাউন্টে ৩৪৫ টাকা থাকলে আবেদন করা যাবে — <strong>কার্ড নম্বর একই থাকবে</strong>, শুধু নতুন <strong>CVC</strong> পরিবর্তন হবে।<br>
-💰 <strong>বার্ষিক চার্জ (৳৬৯০/বছর):</strong> প্রতি বছর পূর্ণ হলে <strong>৳৬৯০</strong> চার্জ প্রযোজ্য। অ্যাকাউন্টে ৳৬৯০ না থাকলে বাকি সব ব্যাংকিং সেবা স্বাভাবিক থাকবে, কিন্তু ডিপোজিট করে ৳৬৯০ পরিশোধ না হওয়া পর্যন্ত <strong>কার্ড দিয়ে কেনাকাটা বন্ধ</strong> থাকবে।<br>
-🔁 <strong>৫ বছর পর রিনিউয়াল:</strong> মেয়াদ শেষে <strong>একই কার্ড নম্বর ও একই CVC</strong> অক্ষুণ্ণ রেখে +৫ বছর মেয়াদসহ নবায়ন হয় (রিনিউয়ালে CVC পরিবর্তন হয় না)।<br><br>
+🏦 <strong>নতুন কার্ড ও পিন (Email OTP):</strong> KYC অনুমোদনে ৫ বছর মেয়াদী ফ্রি ডেবিট কার্ড ইস্যু হয়। ডেলিভারির পর অ্যাক্টিভ করে নিবন্ধিত <strong>ইমেইলে ৬-ডিজিট OTP</strong> বসিয়ে ৪-ডিজিট <strong>PIN সেট</strong> করুন ও কেনাকাটা শুরু করুন। পিন ভুলে গেলে <strong>Recovery PIN (OTP)</strong> দিয়ে রিসেট করা যায়।<br><br>
+🔄 <strong>হারানো / রি-ইস্যু (ফি: ৳৩৪৫):</strong> অ্যাকাউন্টে ৩৪৫ টাকা থাকলে আবেদন করা যাবে — <strong>কার্ড নম্বর ও CVC উভয়ই সম্পূর্ণ নতুন হবে</strong>।<br>
+🔁 <strong>৫ বছর পর রিনিউয়াল:</strong> মেয়াদ শেষে নবায়ন করলেও <strong>নতুন ১৬-ডিজিট কার্ড নম্বর ও নতুন CVC</strong> সহ +৫ বছর মেয়াদ পাওয়া যাবে।<br>
+💰 <strong>বার্ষিক চার্জ (৳৬৯০/বছর):</strong> ব্যালেন্স ৳৬৯০-এর কম হলে বাকি সব ব্যাংকিং সেবা স্বাভাবিক থাকবে, তবে ৳৬৯০ জমা হওয়া পর্যন্ত <strong>কার্ড কেনাকাটা বন্ধ</strong> থাকবে।<br>
+🛍️ <strong>ই-কমার্স শপিং:</strong> <a href="/ecommerce.html" target="_blank" style="color:#0284c7; font-weight:700;">Demo E-Commerce Store</a>-এ <strong>Card PIN</strong> অথবা <strong>Email OTP</strong> দিয়ে পেমেন্ট করলে মূল ব্যালেন্স থেকে টাকা কাটবে ও ইমেইল রিসিট যাবে।<br><br>
 <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 রি-ইস্যু / রিনিউ আবেদন</a>`,
         en: `💳 <strong>Smart Banking PLC — Debit Card Rules (5-Yr Validity)</strong><br><br>
-🏦 <strong>Starter Card:</strong> FREE 5-year Debit Card on KYC approval. View number &amp; <strong>CVC</strong> in Dashboard after delivery.<br><br>
-🔄 <strong>Re-issue / Lost (BDT 345):</strong> Requires BDT 345 balance — preserves your exact <strong>same Card Number</strong> and rotates only the <strong>CVC</strong>.<br>
-💰 <strong>Yearly Fee (BDT 690/yr):</strong> Maintenance fee due every year. If balance is below BDT 690, normal banking stays open, but <strong>Debit Card purchases are blocked</strong> until deposited &amp; settled.<br>
-🔁 <strong>5-Year Renewal:</strong> Preserves your <strong>same Card Number AND same CVC</strong> (CVC does not change on renewal) with +5 yrs validity.<br><br>
+🏦 <strong>Starter Card &amp; PIN (Email OTP):</strong> FREE 5-year Debit Card on KYC approval. Activate in Dashboard, request a <strong>6-digit Email OTP</strong> to set your 4-digit <strong>PIN</strong>, and start shopping! Forgot PIN? Use <strong>Recovery PIN (OTP)</strong> anytime.<br><br>
+🔄 <strong>Re-issue / Lost (BDT 345):</strong> Requires BDT 345 balance — generates a <strong>brand-new Card Number AND new CVC</strong>.<br>
+🔁 <strong>5-Year Renewal:</strong> Issues a <strong>brand-new Card Number AND new CVC</strong> with +5 yrs validity.<br>
+💰 <strong>Yearly Fee (BDT 690/yr):</strong> If balance is below BDT 690, normal banking stays open, while <strong>Debit Card purchases are blocked</strong> until BDT 690 is deposited.<br>
+🛍️ <strong>Online Shopping:</strong> Pay on <a href="/ecommerce.html" target="_blank" style="color:#0284c7; font-weight:700;">Demo E-Commerce Store</a> via <strong>Card PIN</strong> or <strong>Email OTP</strong>.<br><br>
 <a href="/customer/service-request.html?code=CARD_REPLACE" class="btn btn-primary btn-sm" style="display:inline-block; margin-top:6px; color:#fff; text-decoration:none;">💳 Card Re-issue / Renew</a>`
       },
       cheque: {
@@ -1715,6 +1754,7 @@ const UI = {
     const fullCardNo = cust.card_number || null;
     const maskedCardNo = cust.card_number_masked || (isBn ? 'এখনো ইস্যু হয়নি' : 'Not Issued');
     const cardCvc = cust.card_cvc || null;
+    const hasCardPin = Boolean(cust.has_card_pin ?? u.has_card_pin);
     const cardDelivered = ['Inactive', 'Active', 'Blocked'].includes(cardStatus);
     const expiryDate = cust.card_expiry_date
       ? new Date(cust.card_expiry_date).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })
@@ -1746,7 +1786,7 @@ const UI = {
     const cardPolicyStripHtml = fullCardNo || cardStatus !== 'Not Issued' ? `
       <div style="background:${annualFeeHold || isRenewalDue ? '#fef2f2' : (isRenewalEligible ? '#fffbeb' : '#f8fafc')}; border:1px solid ${annualFeeHold || isRenewalDue ? '#fca5a5' : (isRenewalEligible ? '#fcd34d' : '#e2e8f0')}; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#334155; margin-bottom:10px; line-height:1.55;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <span>📅 <strong>${isBn ? 'মেয়াদকাল:' : 'Validity:'}</strong> ${isBn ? '৫ বছর' : '5 Years'}${renewalCount > 0 ? ` (${isBn ? `রিনিউ #${renewalCount} · একই নম্বর ও CVC` : `Renewed #${renewalCount} · Same No & CVC`})` : ''}</span>
+          <span>📅 <strong>${isBn ? 'মেয়াদকাল:' : 'Validity:'}</strong> ${isBn ? '৫ বছর' : '5 Years'}${renewalCount > 0 ? ` (${isBn ? `রিনিউ #${renewalCount} · নতুন নম্বর ও CVC` : `Renewed #${renewalCount} · New No & CVC`})` : ''}</span>
           ${isRenewalDue
             ? `<span style="background:#fee2e2; color:#b91c1c; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">⚠️ ${isBn ? '৫-বছর মেয়াদ উত্তীর্ণ — Renewal প্রয়োজন' : 'Expired — 5-Yr Renewal Due'}</span>`
             : (isRenewalEligible ? `<span style="background:#fef3c7; color:#92400e; padding:1px 7px; border-radius:999px; font-weight:700; font-size:0.71rem;">🔁 ${isBn ? 'Renewal উইন্ডো চালু' : 'Renewal Window Open'}</span>` : '')}
@@ -1772,16 +1812,61 @@ const UI = {
               : 'All other banking services remain normal, but Debit Card shopping is blocked until BDT 690 is deposited and settled.'}
           </div>
         ` : ''}
+        ${cardDelivered && cardStatus !== 'Blocked' ? `
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span>🔑 <strong>${isBn ? 'কার্ড পিন (PIN):' : 'Card PIN:'}</strong>
+              ${hasCardPin
+                ? `<span style="color:#059669; font-weight:700;">✅ ${isBn ? 'সেট করা আছে (****)' : 'Set (****)'}</span>`
+                : `<span style="color:#b45309; font-weight:700;">⚠️ ${isBn ? 'সেট নেই — Email OTP দিয়ে সেট করুন' : 'Not Set — Verify Email OTP to Set'}</span>`}
+            </span>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" id="btnToggleCardPinPanel" style="background:#0f172a; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:0.71rem; font-weight:700; cursor:pointer;">
+                🔢 ${hasCardPin ? (isBn ? 'পিন পরিবর্তন (OTP)' : 'Change PIN') : (isBn ? 'পিন সেট করুন (OTP)' : 'Set Card PIN (OTP)')}
+              </button>
+              ${hasCardPin ? `
+                <button type="button" id="btnToggleCardPinRecovery" style="background:#b45309; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:0.71rem; font-weight:700; cursor:pointer;">
+                  🔓 ${isBn ? 'পিন ভুলে গেছেন? (Recovery PIN)' : 'Recovery PIN'}
+                </button>
+              ` : ''}
+            </div>
+          </div>
+          <div id="cardPinSetupPanel" data-mode="${hasCardPin ? 'CHANGE' : 'SET'}" style="display:${!hasCardPin && cardStatus === 'Active' ? 'block' : 'none'}; margin-top:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px;">
+            <div id="cardPinPanelTitle" style="font-size:0.74rem; font-weight:800; color:#0f172a; margin-bottom:7px;">
+              ${hasCardPin
+                ? (isBn ? '🔑 ইমেইল OTP যাচাইয়ের মাধ্যমে কার্ড পিন পরিবর্তন করুন' : '🔑 Change Debit Card PIN via Email OTP')
+                : (isBn ? '🔢 নতুন কার্ডের ৪-ডিজিট পিন সেট করুন (নিবন্ধিত ইমেইলে OTP যাবে)' : '🔢 Set New Card 4-Digit PIN via Email OTP')}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:7px;">
+              <button type="button" id="btnSendCardPinOtp" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:5px 11px; font-size:0.73rem; font-weight:700; cursor:pointer;">
+                📨 ${isBn ? 'ইমেইলে OTP পাঠান' : 'Send Email OTP'}
+              </button>
+              <span id="cardPinOtpStatus" style="display:none; font-size:0.71rem; color:#047857; font-weight:700;"></span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <input type="text" id="cardPinOtpInput" maxlength="6" inputmode="numeric" placeholder="${isBn ? '৬-ডিজিট OTP' : '6-digit OTP'}" style="width:108px; padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:0.74rem; font-weight:700;" />
+              <input type="password" id="cardPinNew" maxlength="4" inputmode="numeric" placeholder="${isBn ? 'নতুন পিন (৪ ডিজিট)' : 'New 4-digit PIN'}" style="width:118px; padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:0.74rem;" />
+              <input type="password" id="cardPinConfirm" maxlength="4" inputmode="numeric" placeholder="${isBn ? 'কনফার্ম পিন' : 'Confirm PIN'}" style="width:105px; padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:0.74rem;" />
+              <button type="button" id="btnSaveCardPin" style="background:#059669; color:#fff; border:none; border-radius:5px; padding:5px 11px; font-size:0.73rem; font-weight:700; cursor:pointer;">
+                ✅ ${isBn ? 'OTP দিয়ে সেভ করুন' : 'Verify & Save PIN'}
+              </button>
+            </div>
+          </div>
+        ` : ''}
       </div>
     ` : '';
 
     const cardPurchaseBoxHtml = cardStatus === 'Active' ? `
       <div style="background:${canMakePurchases ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${canMakePurchases ? '#bbf7d0' : '#fca5a5'}; border-radius:8px; padding:10px 12px; margin-top:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
-          <strong style="font-size:0.78rem; color:${canMakePurchases ? '#166534' : '#991b1b'};">🛒 ${isBn ? 'কার্ড কেনাকাটা (POS / Shopping)' : 'Debit Card Purchase (POS / Shopping)'}</strong>
-          <span style="font-size:0.7rem; font-weight:700; padding:1px 7px; border-radius:999px; background:${canMakePurchases ? '#dcfce7' : '#fee2e2'}; color:${canMakePurchases ? '#166534' : '#991b1b'};">
-            ${canMakePurchases ? (isBn ? '✅ কেনাকাটা চালু' : '✅ Shopping Active') : (isBn ? '🚫 কেনাকাটা বন্ধ' : '🚫 Purchases Blocked')}
-          </span>
+          <strong style="font-size:0.78rem; color:${canMakePurchases ? '#166534' : '#991b1b'};">🛒 ${isBn ? 'দ্রুত কার্ড পেমেন্ট / ডেমো শপ' : 'Quick POS / Demo E-Commerce'}</strong>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span style="font-size:0.7rem; font-weight:700; padding:1px 7px; border-radius:999px; background:${canMakePurchases ? '#dcfce7' : '#fee2e2'}; color:${canMakePurchases ? '#166534' : '#991b1b'};">
+              ${canMakePurchases ? (isBn ? '✅ কেনাকাটা চালু' : '✅ Shopping Active') : (isBn ? '🚫 কেনাকাটা বন্ধ' : '🚫 Purchases Blocked')}
+            </span>
+            <a href="/ecommerce.html" target="_blank" rel="noopener" style="background:#0f172a; color:#fff; text-decoration:none; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:700;">
+              🛍️ ${isBn ? 'ই-কমার্স স্টোর' : 'E-Commerce Shop'}
+            </a>
+          </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
           <input type="text" id="cardPurchaseMerchant" value="Smart Mart POS" placeholder="${isBn ? 'দোকানের নাম' : 'Merchant'}" style="flex:1.4; min-width:110px; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.75rem;" />
@@ -1797,7 +1882,7 @@ const UI = {
     if (cardStatus === 'Inactive') {
       cardActionsHtml = `
         <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#1e40af; margin-bottom:10px;">
-          ${isBn ? '📦 আপনার কার্ড ডেলিভারি সম্পন্ন হয়েছে! ব্যবহার শুরু করতে নিচের বাটনে ক্লিক করে কার্ডটি অ্যাক্টিভ করুন।' : '📦 Your card has been delivered! Click below to activate it for use.'}
+          ${isBn ? '📦 আপনার কার্ড ডেলিভারি সম্পন্ন হয়েছে! ব্যবহার শুরু করতে নিচের বাটনে ক্লিক করে কার্ডটি অ্যাক্টিভ করুন, তারপর ইমেইলে OTP নিয়ে ৪-ডিজিট PIN সেট করে কেনাকাটা শুরু করুন।' : '📦 Your card has been delivered! Activate it below, then verify an Email OTP to set your 4-digit Card PIN for shopping.'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="btnCustActivateCard" class="btn btn-success btn-sm" style="flex:1; font-weight:700;">
@@ -1811,9 +1896,12 @@ const UI = {
     } else if (cardStatus === 'Active') {
       cardActionsHtml = `
         <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#065f46; margin-bottom:10px;">
-          ${isBn ? '🟢 আপনার ডেবিট কার্ড বর্তমানে সম্পূর্ণ সক্রিয় ও ব্যবহারযোগ্য। কার্ড হারিয়ে গেলে বা রি-ইস্যু করতে চাইলে কার্ড নম্বর একই রেখে শুধু CVC পরিবর্তন হবে।' : '🟢 Your Debit Card is Active. Re-issue preserves the exact same Card Number and updates only CVC.'}
+          ${isBn ? '🟢 আপনার ডেবিট কার্ড সম্পূর্ণ সক্রিয়। কার্ড হারিয়ে রি-ইস্যু বা ৫ বছর পর রিনিউ করলে কার্ড নম্বর ও CVC উভয়ই সম্পূর্ণ নতুন হবে।' : '🟢 Your Debit Card is Active. Both Re-issue and 5-Year Renewal issue a brand-new Card Number & new CVC.'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="/ecommerce.html" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:#0f172a; border-color:#0f172a; font-weight:700;">
+            🛍️ ${isBn ? 'ডেমো শপে পেমেন্ট (PIN/OTP)' : 'Shop Online (PIN/OTP)'}
+          </a>
           <button type="button" id="btnCustBlockCard" class="btn btn-danger btn-sm" style="flex:1; font-weight:700;">
             ${isBn ? '🔒 কার্ড ব্লক করুন (হারিয়ে গেলে)' : '🔒 Block Card (If Lost)'}
           </button>
@@ -1829,7 +1917,7 @@ const UI = {
       cardActionsHtml = `
         <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#991b1b; margin-bottom:10px; line-height:1.5;">
           <strong>${isBn ? '🔒 কার্ডটি ব্লক অবস্থায় আছে:' : '🔒 Card is Blocked:'}</strong>
-          ${isBn ? 'ব্লক করা কার্ড নিজে থেকে অ্যাক্টিভ করা সম্ভব নয়। পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করুন, অথবা ৳৩৪৫ ব্যালেন্সে রি-ইস্যু করুন (একই কার্ড নম্বর থাকবে, শুধু CVC পরিবর্তন হবে)।' : 'Blocked cards cannot be self-activated. Submit a service request comment for Admin reactivation, or re-issue for BDT 345 (same card number, new CVC).'}
+          ${isBn ? 'ব্লক করা কার্ড নিজে থেকে অ্যাক্টিভ করা সম্ভব নয়। পুনরায় অ্যাক্টিভ করতে সার্ভিস রিকোয়েস্টে কমেন্ট করে আবেদন করুন, অথবা ৳৩৪৫ ব্যালেন্সে রি-ইস্যু করুন (সম্পূর্ণ নতুন কার্ড নম্বর ও নতুন CVC পাবেন)।' : 'Blocked cards cannot be self-activated. Submit a service request comment for Admin reactivation, or re-issue for BDT 345 (brand-new Card Number & new CVC).'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a href="/customer/service-request.html?code=CARD_ACTIVATE" class="btn btn-primary btn-sm" style="flex:1; background:#0284c7; border-color:#0284c7; text-align:center; font-weight:700;">
@@ -1944,8 +2032,8 @@ const UI = {
             <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#0369a1; line-height:1.5;">
               💰 <strong>${isBn ? 'ফি নির্দেশিকা:' : 'Card & Cheque Fees:'}</strong>
               ${isBn
-                ? 'কার্ড রি-ইস্যু <strong>৳৩৪৫</strong> (একই নম্বর, নতুন CVC) &bull; বার্ষিক কার্ড চার্জ <strong>৳৬৯০/বছর</strong> &bull; চেকবই <strong>৳৩৪৫</strong> &bull; বান্ডেল <strong>৳৬৯০</strong>'
-                : 'Card Re-issue <strong>BDT 345</strong> (Same No, New CVC) &bull; Yearly Card Charge <strong>BDT 690/yr</strong> &bull; Cheque Book <strong>BDT 345</strong>'}
+                ? 'কার্ড রি-ইস্যু <strong>৳৩৪৫</strong> (নতুন নম্বর ও CVC) &bull; বার্ষিক কার্ড চার্জ <strong>৳৬৯০/বছর</strong> &bull; চেকবই <strong>৳৩৪৫</strong> &bull; বান্ডেল <strong>৳৬৯০</strong>'
+                : 'Card Re-issue <strong>BDT 345</strong> (New No & CVC) &bull; Yearly Card Charge <strong>BDT 690/yr</strong> &bull; Cheque Book <strong>BDT 345</strong>'}
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2017,6 +2105,107 @@ const UI = {
       });
     }
 
+    // Wire 4-Digit Card PIN Set / Change / Recovery via Registered Email OTP
+    let activePinMode = hasCardPin ? 'CHANGE' : 'SET';
+    let cardPinOtpToken = '';
+    const togglePinBtn = document.getElementById('btnToggleCardPinPanel');
+    const recoveryPinBtn = document.getElementById('btnToggleCardPinRecovery');
+    const pinPanel = document.getElementById('cardPinSetupPanel');
+    const pinTitleEl = document.getElementById('cardPinPanelTitle');
+    const sendPinOtpBtn = document.getElementById('btnSendCardPinOtp');
+    const pinOtpStatusEl = document.getElementById('cardPinOtpStatus');
+
+    const openPinPanel = (targetMode) => {
+      if (!pinPanel) return;
+      const isSameOpen = pinPanel.style.display !== 'none' && activePinMode === targetMode;
+      if (isSameOpen) {
+        pinPanel.style.display = 'none';
+        return;
+      }
+      activePinMode = targetMode;
+      cardPinOtpToken = '';
+      if (pinOtpStatusEl) {
+        pinOtpStatusEl.style.display = 'none';
+        pinOtpStatusEl.innerHTML = '';
+      }
+      if (pinTitleEl) {
+        if (targetMode === 'RECOVERY') {
+          pinTitleEl.innerText = isBn
+            ? '🔓 পিন ভুলে গেছেন? (Recovery PIN — নিবন্ধিত ইমেইলে OTP পাঠিয়ে নতুন পিন সেট করুন)'
+            : '🔓 Forgot Card PIN? Recover via 6-Digit Email OTP';
+        } else if (hasCardPin) {
+          pinTitleEl.innerText = isBn ? '🔑 ইমেইল OTP যাচাইয়ের মাধ্যমে কার্ড পিন পরিবর্তন করুন' : '🔑 Change Debit Card PIN via Email OTP';
+        } else {
+          pinTitleEl.innerText = isBn ? '🔢 নতুন কার্ডের ৪-ডিজিট পিন সেট করুন (নিবন্ধিত ইমেইলে OTP যাবে)' : '🔢 Set New Card 4-Digit PIN via Email OTP';
+        }
+      }
+      pinPanel.style.display = 'block';
+    };
+
+    if (togglePinBtn) {
+      togglePinBtn.addEventListener('click', () => openPinPanel(hasCardPin ? 'CHANGE' : 'SET'));
+    }
+    if (recoveryPinBtn) {
+      recoveryPinBtn.addEventListener('click', () => openPinPanel('RECOVERY'));
+    }
+    if (sendPinOtpBtn) {
+      sendPinOtpBtn.addEventListener('click', async () => {
+        try {
+          sendPinOtpBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-pin/request-otp', { mode: activePinMode });
+          cardPinOtpToken = res.otp_token || '';
+          if (pinOtpStatusEl) {
+            pinOtpStatusEl.style.display = 'inline-block';
+            pinOtpStatusEl.innerHTML = `${isBn ? '✅ OTP পাঠানো হয়েছে:' : '✅ OTP sent:'} <strong>${this.escapeHtml(res.masked_email || '')}</strong>${res.dev_otp ? ` (Dev OTP: <code>${this.escapeHtml(res.dev_otp)}</code>)` : ''}`;
+          }
+          window.showToast(res.message || (isBn ? '📧 ইমেইলে ৬-ডিজিট OTP পাঠানো হয়েছে!' : '📧 6-digit OTP sent to your email!'), 'success');
+        } catch (err) {
+          window.showToast(err.message || (isBn ? 'OTP পাঠানো যায়নি।' : 'Failed to send OTP.'), 'error');
+        } finally {
+          sendPinOtpBtn.disabled = false;
+        }
+      });
+    }
+
+    const savePinBtn = document.getElementById('btnSaveCardPin');
+    if (savePinBtn) {
+      savePinBtn.addEventListener('click', async () => {
+        const otpEl = document.getElementById('cardPinOtpInput');
+        const newPinEl = document.getElementById('cardPinNew');
+        const confPinEl = document.getElementById('cardPinConfirm');
+        const otp = otpEl ? otpEl.value.trim() : '';
+        const newPin = newPinEl ? newPinEl.value.trim() : '';
+        const confPin = confPinEl ? confPinEl.value.trim() : '';
+
+        if (!cardPinOtpToken || !/^\d{6}$/.test(otp)) {
+          window.showToast(isBn ? 'প্রথমে "ইমেইলে OTP পাঠান" ক্লিক করে ৬-ডিজিট OTP লিখুন।' : 'Click "Send Email OTP" first and enter the 6-digit OTP.', 'error');
+          return;
+        }
+        if (!/^\d{4}$/.test(newPin)) {
+          window.showToast(isBn ? 'নতুন পিন অবশ্যই ঠিক ৪ ডিজিটের সংখ্যা হতে হবে।' : 'New PIN must be exactly 4 digits.', 'error');
+          return;
+        }
+        if (newPin !== confPin) {
+          window.showToast(isBn ? 'নতুন পিন এবং কনফার্ম পিন মিলছে না।' : 'PIN and Confirm PIN do not match.', 'error');
+          return;
+        }
+        try {
+          savePinBtn.disabled = true;
+          const res = await window.api.post('/api/auth/me/card-pin/confirm', {
+            otp_token: cardPinOtpToken,
+            otp,
+            pin: newPin,
+            confirm_pin: confPin,
+          });
+          window.showToast(res.message || (isBn ? '✅ কার্ড পিন সফলভাবে সেট হয়েছে!' : '✅ Card PIN saved!'), 'success');
+          if (typeof onRefreshCallback === 'function') await onRefreshCallback();
+        } catch (err) {
+          window.showToast(err.message || (isBn ? 'OTP যাচাই বা পিন সেভ করা যায়নি।' : 'Failed to verify OTP & save PIN.'), 'error');
+          savePinBtn.disabled = false;
+        }
+      });
+    }
+
     // Wire Block Card button
     const blkBtn = document.getElementById('btnCustBlockCard');
     if (blkBtn) {
@@ -2060,6 +2249,158 @@ const UI = {
         }
       });
     }
+  },
+
+  /**
+   * Attaches a sticky synced horizontal scrollbar above every .table-responsive container
+   * so users never need to scroll down long tables just to move the horizontal scrollbar.
+   */
+  initTopTableScrollbars() {
+    if (typeof document === 'undefined') return;
+
+    const attachTopBar = (wrap) => {
+      if (!wrap || wrap.dataset.topScrollAttached === '1') return;
+      wrap.dataset.topScrollAttached = '1';
+
+      const topBar = document.createElement('div');
+      topBar.className = 'table-top-scrollbar';
+      const inner = document.createElement('div');
+      inner.className = 'table-top-scrollbar-inner';
+      topBar.appendChild(inner);
+
+      if (wrap.parentNode) {
+        wrap.parentNode.insertBefore(topBar, wrap);
+      }
+
+      let activeLeader = null; // 'top' | 'wrap' | null
+      let isDraggingThumb = false;
+      let ignoreTopUntil = 0;
+      let ignoreWrapUntil = 0;
+      let clearLeaderTimer = null;
+      let lastInnerWidth = -1;
+
+      const scheduleIdleReset = () => {
+        clearTimeout(clearLeaderTimer);
+        clearLeaderTimer = setTimeout(() => {
+          if (!isDraggingThumb) activeLeader = null;
+        }, 200);
+      };
+
+      const refreshTopBar = () => {
+        const sw = wrap.scrollWidth || 0;
+        const cw = wrap.clientWidth || 0;
+        const maxWrapScroll = Math.max(0, sw - cw);
+
+        if (maxWrapScroll > 2) {
+          topBar.style.display = 'block';
+          wrap.classList.add('has-top-scrollbar');
+
+          const topCw = topBar.clientWidth || cw;
+          const exactWidth = Math.ceil(topCw + maxWrapScroll);
+          if (Math.abs(exactWidth - lastInnerWidth) >= 1) {
+            inner.style.width = `${exactWidth}px`;
+            lastInnerWidth = exactWidth;
+          }
+
+          if (activeLeader !== 'top' && !isDraggingThumb && Math.abs(topBar.scrollLeft - wrap.scrollLeft) > 2) {
+            ignoreTopUntil = performance.now() + 120;
+            topBar.scrollLeft = wrap.scrollLeft;
+          }
+        } else {
+          topBar.style.display = 'none';
+          wrap.classList.remove('has-top-scrollbar');
+          lastInnerWidth = -1;
+        }
+      };
+
+      const setLeader = (src, force = false) => {
+        if (!force && isDraggingThumb) return;
+        activeLeader = src;
+        scheduleIdleReset();
+      };
+
+      topBar.addEventListener('pointerdown', () => {
+        isDraggingThumb = true;
+        setLeader('top', true);
+      }, { passive: true });
+      topBar.addEventListener('touchstart', () => setLeader('top', true), { passive: true });
+      topBar.addEventListener('wheel', () => setLeader('top', true), { passive: true });
+      topBar.addEventListener('mouseenter', (e) => {
+        if (!e.buttons) setLeader('top');
+      }, { passive: true });
+
+      wrap.addEventListener('pointerdown', () => {
+        isDraggingThumb = false;
+        setLeader('wrap', true);
+      }, { passive: true });
+      wrap.addEventListener('touchstart', () => setLeader('wrap', true), { passive: true });
+      wrap.addEventListener('wheel', () => setLeader('wrap', true), { passive: true });
+      wrap.addEventListener('keydown', () => setLeader('wrap', true), { passive: true });
+      wrap.addEventListener('mouseenter', (e) => {
+        if (!e.buttons) setLeader('wrap');
+      }, { passive: true });
+
+      const clearDrag = () => {
+        isDraggingThumb = false;
+        scheduleIdleReset();
+      };
+      window.addEventListener('pointerup', clearDrag, { passive: true });
+      window.addEventListener('pointercancel', clearDrag, { passive: true });
+      window.addEventListener('mouseup', clearDrag, { passive: true });
+      window.addEventListener('blur', clearDrag, { passive: true });
+
+      topBar.addEventListener('scroll', () => {
+        if (activeLeader === 'wrap' || performance.now() < ignoreTopUntil) return;
+        activeLeader = 'top';
+        scheduleIdleReset();
+        ignoreWrapUntil = performance.now() + 140;
+        if (Math.abs(wrap.scrollLeft - topBar.scrollLeft) >= 0.5) {
+          wrap.scrollLeft = topBar.scrollLeft;
+        }
+      }, { passive: true });
+
+      wrap.addEventListener('scroll', () => {
+        if (activeLeader === 'top' || performance.now() < ignoreWrapUntil) return;
+        activeLeader = 'wrap';
+        scheduleIdleReset();
+        ignoreTopUntil = performance.now() + 140;
+        if (Math.abs(topBar.scrollLeft - wrap.scrollLeft) >= 0.5) {
+          topBar.scrollLeft = wrap.scrollLeft;
+        }
+      }, { passive: true });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(refreshTopBar);
+        ro.observe(wrap);
+        if (wrap.firstElementChild) ro.observe(wrap.firstElementChild);
+      }
+
+      if (typeof MutationObserver === 'function') {
+        const mo = new MutationObserver(() => requestAnimationFrame(refreshTopBar));
+        mo.observe(wrap, { childList: true, subtree: true });
+      }
+
+      window.addEventListener('resize', refreshTopBar);
+      requestAnimationFrame(refreshTopBar);
+    };
+
+    const scanAllTables = () => {
+      document.querySelectorAll('.table-responsive').forEach(attachTopBar);
+    };
+
+    scanAllTables();
+
+    if (!this._topScrollBodyObserver && typeof MutationObserver === 'function' && document.body) {
+      this._topScrollBodyObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.addedNodes && m.addedNodes.length > 0) {
+            scanAllTables();
+            break;
+          }
+        }
+      });
+      this._topScrollBodyObserver.observe(document.body, { childList: true, subtree: true });
+    }
   }
 };
 
@@ -2082,6 +2423,7 @@ if (typeof document !== 'undefined') {
       window.UI.mountLanguageSwitcher();
       window.UI.applyPortalTranslations();
       window.UI.initFloatingAIAssistant();
+      window.UI.initTopTableScrollbars();
     }
   };
 

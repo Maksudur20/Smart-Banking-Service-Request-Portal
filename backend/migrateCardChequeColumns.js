@@ -13,6 +13,7 @@ async function migrate() {
       ALTER TABLE customers
         ADD COLUMN IF NOT EXISTS card_number VARCHAR(25),
         ADD COLUMN IF NOT EXISTS card_cvc VARCHAR(4),
+        ADD COLUMN IF NOT EXISTS card_pin_hash TEXT,
         ADD COLUMN IF NOT EXISTS card_status VARCHAR(30) DEFAULT 'Not Issued',
         ADD COLUMN IF NOT EXISTS card_expiry_date DATE,
         ADD COLUMN IF NOT EXISTS card_issued_at TIMESTAMPTZ,
@@ -80,15 +81,15 @@ async function migrate() {
     await client.query(`
       UPDATE services
       SET name = 'Debit Card Re-issue / Replacement',
-          description = 'Request re-issue for a lost, stolen, or damaged card (Fee: BDT 345 deducted from balance). Keeps exact same Card Number and updates only security CVC.'
+          description = 'Request re-issue for a lost, stolen, or damaged card (Fee: BDT 345 deducted from balance). Generates a brand-new 16-digit Card Number and a new security CVC.'
       WHERE service_code = 'CARD_REPLACE';
     `);
     await client.query(`
       INSERT INTO services (service_code, name, description, category, processing_time_days, is_active)
       VALUES
-        ('CARD_AND_CHEQUE', 'Card Re-issue & Cheque Book Bundle', 'Request both a Debit Card re-issue (same card number, new CVC) and an additional Cheque Book together (Total Fee: BDT 690 deducted from balance).', 'Cards', 3, TRUE),
+        ('CARD_AND_CHEQUE', 'Card Re-issue & Cheque Book Bundle', 'Request both a Debit Card re-issue (new 16-digit card number & new CVC) and an additional Cheque Book together (Total Fee: BDT 690 deducted from balance).', 'Cards', 3, TRUE),
         ('CARD_ACTIVATE', 'Blocked Card Activation Request', 'Submit a request with comment for bank officer verification to reactivate your blocked Debit Card.', 'Cards', 1, TRUE),
-        ('CARD_RENEW', 'Debit Card 5-Year Renewal Request', 'Renew your 5-year validity Debit Card with the exact same 16-digit Card Number and exact same security CVC, extending validity by +5 years.', 'Cards', 2, TRUE)
+        ('CARD_RENEW', 'Debit Card 5-Year Renewal Request', 'Renew your 5-year validity Debit Card after expiry with a brand-new 16-digit Card Number and a new security CVC, extending validity by +5 years.', 'Cards', 2, TRUE)
       ON CONFLICT (service_code) DO UPDATE
       SET name = EXCLUDED.name,
           description = EXCLUDED.description,
